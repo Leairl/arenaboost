@@ -41,13 +41,13 @@ public class AdminController(
     [HttpGet("GetOrders")]
     [HasPermission(Permissions.AdminTickets)]
     public Task<ActionResult<AdminOrderPageDto>> GetOrders(OrderStatus? status, ServiceKind? kind,
-        TicketSort sort = TicketSort.Newest, int page = 1, int pageSize = 50) =>
-        Run<AdminOrderPageDto>(async () => Ok(await requests.AdminPage(status, kind, sort, page, pageSize)), "load orders");
+        TicketSort sort = TicketSort.Newest, int page = 1, int pageSize = 50, bool refundRequestsOnly = false) =>
+        Run<AdminOrderPageDto>(async () => Ok(await requests.AdminPage(status, kind, sort, page, pageSize, refundRequestsOnly)), "load orders");
 
     [HttpGet("GetOrderSummary")]
     [HasPermission(Permissions.AdminTickets)]
-    public Task<ActionResult<AdminOrderSummaryDto>> GetOrderSummary(ServiceKind? kind) =>
-        Run<AdminOrderSummaryDto>(async () => Ok(await orders.AdminSummary(kind)), "load the order summary");
+    public Task<ActionResult<AdminOrderSummaryDto>> GetOrderSummary(ServiceKind? kind, bool refundRequestsOnly = false) =>
+        Run<AdminOrderSummaryDto>(async () => Ok(await orders.AdminSummary(kind, refundRequestsOnly)), "load the order summary");
 
     [HttpPost("SetOrderStatus")]
     [HasPermission(Permissions.AdminTickets)]
@@ -61,8 +61,21 @@ public class AdminController(
         Run<AdminOrderDto>(async () =>
         {
             await payments.Refund(request.TrackingCode, request.Amount, request.Cancel, MyId());
-            return Ok(await requests.AdminOne((await orders.Find(request.TrackingCode))!));
+            var order = (await orders.Find(request.TrackingCode))!;
+            await notify.Refunded(order, Math.Round(request.Amount, 2));
+            return Ok(await requests.AdminOne(order));
         }, "refund an order");
+
+    [HttpPost("DeclineRefundRequest")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> DeclineRefundRequest(DeclineRefundRequest request) =>
+        Run<AdminOrderDto>(async () =>
+        {
+            var order = await orders.DeclineRefundRequest(request.TrackingCode, request.Reply);
+            await notify.RefundDeclined(order);
+            logger.LogInformation("User {AdminId} declined the refund request on ticket {Reference}", MyId(), order.Reference);
+            return Ok(await requests.AdminOne(order));
+        }, "decline a refund request");
 
     [HttpPost("DecideRequest")]
     [HasPermission(Permissions.AdminTickets)]

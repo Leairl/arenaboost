@@ -8,6 +8,11 @@ namespace ArenaBoost.Server.Services;
 public class ReviewService(AppDbContext db, OrderService orders, CatalogService catalog, AccountService accounts,
     ILogger<ReviewService> logger)
 {
+    // the buyer deleted their account: their reviews stay, without their name
+    public Task AnonymizeAuthor(List<long> orderIds) => db.Reviews
+        .Where(r => orderIds.Contains(r.OrderId))
+        .ExecuteUpdateAsync(s => s.SetProperty(r => r.AuthorName, "Former customer"));
+
     // the review on a ticket, if the customer has written one
     public async Task<ReviewDto?> ForTicket(Guid trackingCode)
     {
