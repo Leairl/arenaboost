@@ -21,6 +21,7 @@ public static class Permissions
     public const string AdminServices = "admin.services";
     public const string AdminUsers = "admin.users";
     public const string AdminRoles = "admin.roles";
+    public const string AdminReviews = "admin.reviews";
 
     public static readonly IReadOnlyList<PermissionInfo> All =
     [
@@ -37,6 +38,7 @@ public static class Permissions
         new(AdminServices, "Admin", "Add and edit services"),
         new(AdminUsers, "Admin", "Change users' roles and decide role requests"),
         new(AdminRoles, "Admin", "Change which permissions each role has"),
+        new(AdminReviews, "Admin", "Hide or show customer reviews"),
     ];
 
     public static bool Exists(string name) => All.Any(p => p.Name == name);

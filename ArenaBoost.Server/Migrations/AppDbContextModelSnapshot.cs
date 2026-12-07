@@ -276,7 +276,7 @@ namespace ArenaBoost.Server.Migrations
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "GuaranteedRating",
-                            MaxRating = 2400,
+                            MaxRating = 2100,
                             MinRating = 0,
                             Name = "2v2 Guaranteed rating",
                             PricePerHour = 0m,
@@ -290,7 +290,7 @@ namespace ArenaBoost.Server.Migrations
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "GuaranteedRating",
-                            MaxRating = 2700,
+                            MaxRating = 2100,
                             MinRating = 0,
                             Name = "3v3 Guaranteed rating",
                             PricePerHour = 0m,
@@ -304,7 +304,7 @@ namespace ArenaBoost.Server.Migrations
                             Game = "World of Warcraft",
                             IsActive = false,
                             Kind = "GuaranteedRating",
-                            MaxRating = 2400,
+                            MaxRating = 2100,
                             MinRating = 0,
                             Name = "Solo Shuffle",
                             PricePerHour = 0m,
@@ -401,9 +401,19 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("discord_id");
 
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("discount_percent");
+
                     b.Property<int?>("Hours")
                         .HasColumnType("integer")
                         .HasColumnName("hours");
+
+                    b.Property<decimal>("ListPrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("list_price");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
@@ -413,6 +423,15 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<DateTimeOffset?>("PaidAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
+
+                    b.Property<DateTimeOffset?>("PolicyAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("policy_accepted_at");
+
+                    b.Property<string>("PolicyVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("policy_version");
 
                     b.Property<decimal>("QuotedPrice")
                         .HasPrecision(10, 2)
@@ -476,6 +495,62 @@ namespace ArenaBoost.Server.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("orders", (string)null);
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.Review", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("author_name");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("body");
+
+                    b.Property<long?>("CoachId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("coach_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_hidden");
+
+                    b.Property<long>("OrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoachId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("IsHidden", "CreatedAt");
+
+                    b.ToTable("reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reviews_rating", "rating BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketMessage", b =>
@@ -805,6 +880,20 @@ namespace ArenaBoost.Server.Migrations
                         .WithMany()
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.Review", b =>
+                {
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CoachId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ArenaBoost.Server.Data.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

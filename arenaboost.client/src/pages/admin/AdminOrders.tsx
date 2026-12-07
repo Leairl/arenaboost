@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
-import { Badge, Button, Callout, Card, DataList, Dialog, Flex, Link, Select, Table, Text } from "@radix-ui/themes";
+import { Badge, Button, Callout, Card, Code, DataList, Dialog, Flex, Link, Select, Table, Text } from "@radix-ui/themes";
 import type { AdminOrderDto, OrderStatus } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage, formatPrice } from "../../api";
 import { orderStatuses, statusColor, statusLabel } from "../../orderStatus";
@@ -97,9 +97,9 @@ export default function AdminOrders() {
                   </Table.Cell>
                   <Table.Cell>
                     <Text as="div" size="1">Coach {formatPrice(o.boosterEarning)}</Text>
-                    {o.advertiserName && (
-                      <Text as="div" size="1" color="gray">{o.advertiserName} {formatPrice(o.advertiserEarning)}</Text>
-                    )}
+                    <Text as="div" size="1" color="gray">
+                      {o.advertiserName ? `${o.advertiserName} ${formatPrice(o.advertiserEarning)}` : "No advertiser"}
+                    </Text>
                   </Table.Cell>
                   <Table.Cell>
                     {o.boosterName ?? (pending > 0
@@ -178,15 +178,28 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         <DataList.Item>
           <DataList.Label>Price</DataList.Label>
           <DataList.Value>
-            {formatPrice(order.quotedPrice)}: coach {formatPrice(order.boosterEarning)}
-            {order.advertiserName && <>, advertiser {order.advertiserName} {formatPrice(order.advertiserEarning)}</>}
+            {formatPrice(order.quotedPrice)}
+            {!!order.discountPercent && <Text color="green"> ({order.discountPercent}% off {formatPrice(order.listPrice)})</Text>}
+            : coach {formatPrice(order.boosterEarning)}
+            {order.advertiserName
+              ? <>, advertiser {order.advertiserName} {formatPrice(order.advertiserEarning)}</>
+              : <Text color="gray">, no advertiser (customer came directly)</Text>}
           </DataList.Value>
         </DataList.Item>
         <DataList.Item>
           <DataList.Label>Paid</DataList.Label>
+          <DataList.Value>{order.paidAt ? formatDate(order.paidAt) : "Not yet"}</DataList.Value>
+        </DataList.Item>
+        {order.stripePaymentIntentId && (
+          <DataList.Item>
+            <DataList.Label>Stripe payment</DataList.Label>
+            <DataList.Value><StripePayment id={order.stripePaymentIntentId} url={order.stripePaymentUrl} /></DataList.Value>
+          </DataList.Item>
+        )}
+        <DataList.Item>
+          <DataList.Label>Policy accepted</DataList.Label>
           <DataList.Value>
-            {order.paidAt ? formatDate(order.paidAt) : "Not yet"}
-            {order.stripePaymentIntentId && <Text color="gray" size="1" className="ml-2">{order.stripePaymentIntentId}</Text>}
+            {order.policyAcceptedAt ? `${formatDate(order.policyAcceptedAt)} (version ${order.policyVersion})` : "Not yet"}
           </DataList.Value>
         </DataList.Item>
         <DataList.Item>
@@ -259,6 +272,25 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
 
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>
+    </Flex>
+  );
+}
+
+// the Stripe payment id, shortened, with copy and a link to it in the Stripe dashboard
+function StripePayment({ id, url }: { id: string; url?: string }) {
+  const [copied, setCopied] = useState(false);
+  const short = id.length > 18 ? `${id.slice(0, 10)}…${id.slice(-6)}` : id;
+  return (
+    <Flex align="center" gap="3" wrap="wrap">
+      <Code size="2" variant="soft" title={id}>{short}</Code>
+      <Button size="1" variant="ghost" color="gray" onClick={async () => {
+        await navigator.clipboard.writeText(id);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}>
+        {copied ? "Copied" : "Copy"}
+      </Button>
+      {url && <Link href={url} target="_blank" rel="noopener noreferrer" size="2">View in Stripe ↗</Link>}
     </Flex>
   );
 }

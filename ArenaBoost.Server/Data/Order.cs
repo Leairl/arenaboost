@@ -35,7 +35,11 @@ public class Order
     public int TargetRating { get; set; }
     // null for guaranteed-rating tickets
     public int? Hours { get; set; }
+    // what the customer pays, after any discount
     public decimal QuotedPrice { get; set; }
+    // the price before the discount, and the discount in percent (0 when none)
+    public decimal ListPrice { get; set; }
+    public decimal DiscountPercent { get; set; }
     // the split of QuotedPrice, fixed when the ticket is placed
     public decimal AdvertiserEarning { get; set; }
     public decimal BoosterEarning { get; set; }
@@ -47,6 +51,9 @@ public class Order
     public DateTimeOffset? PaidAt { get; set; }
     // when an admin set up the Discord group chat for the customer and booster
     public DateTimeOffset? DiscordGroupReadyAt { get; set; }
+    // the service policy the payer agreed to at checkout (ServicePolicy.Version) and when
+    public string? PolicyVersion { get; set; }
+    public DateTimeOffset? PolicyAcceptedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

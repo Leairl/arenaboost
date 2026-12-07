@@ -29,7 +29,7 @@ public class PaymentService(
     private StripeClient Client => new(opt.SecretKey);
 
     // returns the URL of a Stripe Checkout page for an order that still needs paying
-    public async Task<string> StartCheckout(Guid trackingCode, string requestOrigin)
+    public async Task<string> StartCheckout(Guid trackingCode, bool acceptPolicy, string requestOrigin)
     {
         if (!Enabled) throw new PaymentUnavailableException();
 
@@ -37,6 +37,10 @@ public class PaymentService(
             ?? throw new OrderNotFoundException();
         if (order.Status != OrderStatus.AwaitingPayment)
             throw new OrderValidationException("This order doesn't need paying.");
+        // paying makes the ticket a binding agreement, so the payer has to accept the policy first
+        if (!acceptPolicy)
+            throw new OrderValidationException("Please read and accept the service policy before paying.");
+        await orders.RecordPolicyAcceptance(order.Id);
 
         var sessions = new SessionService(Client);
 
@@ -75,7 +79,9 @@ public class PaymentService(
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
                             Name = service is null ? "Coaching" : $"{service.Game}: {service.Name}",
-                            Description = $"{OrderService.Describe(order)} (ticket {order.Reference})",
+                            Description = order.DiscountPercent > 0
+                                ? $"{OrderService.Describe(order)}, {order.DiscountPercent:0.##}% returning-customer discount (ticket {order.Reference})"
+                                : $"{OrderService.Describe(order)} (ticket {order.Reference})",
                         },
                     },
                 },

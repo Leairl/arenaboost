@@ -45,6 +45,12 @@ public class UpdateProfileRequest
     public string? DiscordId { get; set; }
 }
 
+public class AddReferralRequest
+{
+    [Required, StringLength(16, MinimumLength = 1)]
+    public string Code { get; set; } = "";
+}
+
 // who is signed in; SignedIn is false and the rest empty for visitors
 public class CurrentUserDto
 {
@@ -55,6 +61,8 @@ public class CurrentUserDto
     public string Role { get; set; } = "";
     // a role asked for at sign-up that an admin hasn't decided yet
     public string? RequestedRole { get; set; }
+    // display name of the advertiser who referred this user, if any
+    public string? ReferredBy { get; set; }
     public List<string> Permissions { get; set; } = [];
 }
 

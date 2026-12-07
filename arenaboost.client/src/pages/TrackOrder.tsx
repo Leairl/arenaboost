@@ -6,7 +6,9 @@ import { errorMessage, formatPrice, orderClient, paymentClient } from "../api";
 import { statusColor, statusLabel } from "../orderStatus";
 import { describeTicket, formatDate, kindLabel } from "../tickets";
 import TicketMessages from "./TicketMessages";
+import TicketReview from "./TicketReview";
 import PageHeader from "../components/PageHeader";
+import PolicyConsent from "../components/PolicyConsent";
 
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,6 +19,7 @@ export default function TrackOrder() {
   // Stripe sends the customer back with ?paid=1
   const returnedFromStripe = search.get("paid") === "1";
   const [input, setInput] = useState(code ?? "");
+  const [acceptPolicy, setAcceptPolicy] = useState(false);
   const [order, setOrder] = useState<OrderStatusDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
@@ -66,7 +69,7 @@ export default function TrackOrder() {
     setPayError(null);
     setPaying(true);
     try {
-      const checkout = await paymentClient.startCheckout(order.trackingCode);
+      const checkout = await paymentClient.startCheckout(order.trackingCode, acceptPolicy);
       window.location.assign(checkout.url!);
     } catch (err) {
       setPayError(errorMessage(err));
@@ -133,25 +136,44 @@ export default function TrackOrder() {
             </DataList.Item>
             <DataList.Item>
               <DataList.Label>Price</DataList.Label>
-              <DataList.Value>{formatPrice(order.quotedPrice)}</DataList.Value>
+              <DataList.Value>
+                {formatPrice(order.quotedPrice)}
+                {!!order.discountPercent && (
+                  <Text color="green" className="ml-2">
+                    {order.discountPercent}% returning-customer discount (was {formatPrice(order.listPrice)})
+                  </Text>
+                )}
+              </DataList.Value>
             </DataList.Item>
             <DataList.Item>
               <DataList.Label>Paid</DataList.Label>
               <DataList.Value>{order.paidAt ? formatDate(order.paidAt) : <Text color="gray">Not yet</Text>}</DataList.Value>
             </DataList.Item>
+            {order.policyAcceptedAt && (
+              <DataList.Item>
+                <DataList.Label>Policy</DataList.Label>
+                <DataList.Value>
+                  Accepted {formatDate(order.policyAcceptedAt)} (<a href="/policy" className="underline">version {order.policyVersion}</a>)
+                </DataList.Value>
+              </DataList.Item>
+            )}
             <DataList.Item>
               <DataList.Label>Opened</DataList.Label>
               <DataList.Value>{formatDate(order.createdAt)}</DataList.Value>
             </DataList.Item>
           </DataList.Root>
           {order.status === "AwaitingPayment" && !returnedFromStripe && (
-            <Button mt="4" onClick={pay} disabled={paying}>
-              {paying ? "Opening payment…" : `Pay ${formatPrice(order.quotedPrice)}`}
-            </Button>
+            <Flex direction="column" gap="3" mt="4">
+              <PolicyConsent checked={acceptPolicy} onChange={setAcceptPolicy} />
+              <Button className="self-start" onClick={pay} disabled={paying || !acceptPolicy}>
+                {paying ? "Opening payment…" : `Pay ${formatPrice(order.quotedPrice)}`}
+              </Button>
+            </Flex>
           )}
         </Card>
       )}
 
+      {order?.trackingCode && order.status === "Completed" && <TicketReview trackingCode={order.trackingCode} />}
       {order?.trackingCode && <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"} />}
     </Flex>
   );

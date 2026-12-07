@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
     public DbSet<TicketRequest> TicketRequests => Set<TicketRequest>();
+    public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -88,9 +89,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // sample catalog; replace with your real services. No Blitz for now.
             var seeded = new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero);
             e.HasData(
-                new BoostService { Id = 1, Game = "World of Warcraft", Name = "2v2 Guaranteed rating", Description = "We get you to the target rating in the 2v2 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2400, PricePerPoint = 0.10m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2700, PricePerPoint = 0.12m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating coaching in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2400, PricePerPoint = 0.15m, IsActive = false, CreatedAt = seeded },
+                new BoostService { Id = 1, Game = "World of Warcraft", Name = "2v2 Guaranteed rating", Description = "We get you to the target rating in the 2v2 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.10m, IsActive = true, CreatedAt = seeded },
+                new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.12m, IsActive = true, CreatedAt = seeded },
+                new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating coaching in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.15m, IsActive = false, CreatedAt = seeded },
                 new BoostService { Id = 4, Game = "World of Warcraft", Name = "2v2 Hourly", Description = "Play 2v2 with a coach, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2400, PricePerHour = 20m, IsActive = true, CreatedAt = seeded },
                 new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Play 3v3 with coaches, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded });
         });
@@ -112,6 +113,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.TargetRating).HasColumnName("target_rating");
             e.Property(x => x.Hours).HasColumnName("hours");
             e.Property(x => x.QuotedPrice).HasColumnName("quoted_price").HasPrecision(10, 2);
+            e.Property(x => x.ListPrice).HasColumnName("list_price").HasPrecision(10, 2);
+            e.Property(x => x.DiscountPercent).HasColumnName("discount_percent").HasPrecision(5, 2);
             e.Property(x => x.AdvertiserEarning).HasColumnName("advertiser_earning").HasPrecision(10, 2);
             e.Property(x => x.BoosterEarning).HasColumnName("booster_earning").HasPrecision(10, 2);
             e.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
@@ -120,6 +123,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.StripePaymentIntentId).HasColumnName("stripe_payment_intent_id").HasMaxLength(255);
             e.Property(x => x.PaidAt).HasColumnName("paid_at");
             e.Property(x => x.DiscordGroupReadyAt).HasColumnName("discord_group_ready_at");
+            e.Property(x => x.PolicyVersion).HasColumnName("policy_version").HasMaxLength(20);
+            e.Property(x => x.PolicyAcceptedAt).HasColumnName("policy_accepted_at");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(x => x.TrackingCode).IsUnique();
@@ -166,7 +171,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BoosterId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.DecidedById).OnDelete(DeleteBehavior.SetNull);
         });
+
+        ConfigureReviews(b);
     }
+
+    private static void ConfigureReviews(ModelBuilder b) => b.Entity<Review>(e =>
+    {
+        e.ToTable("reviews");
+        e.Property(x => x.Id).HasColumnName("id");
+        e.Property(x => x.OrderId).HasColumnName("order_id");
+        e.Property(x => x.AuthorName).HasColumnName("author_name").HasMaxLength(80);
+        e.Property(x => x.Rating).HasColumnName("rating");
+        e.Property(x => x.Body).HasColumnName("body").HasMaxLength(1000);
+        e.Property(x => x.CoachId).HasColumnName("coach_id");
+        e.Property(x => x.IsHidden).HasColumnName("is_hidden");
+        e.Property(x => x.CreatedAt).HasColumnName("created_at");
+        e.ToTable(t => t.HasCheckConstraint("ck_reviews_rating", "rating BETWEEN 1 AND 5"));
+        // one review per ticket
+        e.HasIndex(x => x.OrderId).IsUnique();
+        e.HasIndex(x => new { x.IsHidden, x.CreatedAt });
+        e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CoachId).OnDelete(DeleteBehavior.SetNull);
+    });
 
     private static string SnakeCase(string name) =>
         Regex.Replace(name, "(?<=[a-z0-9])([A-Z])", "_$1").ToLowerInvariant();

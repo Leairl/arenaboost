@@ -166,6 +166,43 @@ export class AccountClient {
         return Promise.resolve<CurrentUserDto>(null as any);
     }
 
+    addReferral(request: AddReferralRequest): Promise<CurrentUserDto> {
+        let url_ = this.baseUrl + "/api/Account/AddReferral";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAddReferral(_response);
+        });
+    }
+
+    protected processAddReferral(response: Response): Promise<CurrentUserDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as CurrentUserDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<CurrentUserDto>(null as any);
+    }
+
     me(): Promise<CurrentUserDto> {
         let url_ = this.baseUrl + "/api/Account/Me";
         url_ = url_.replace(/[?&]$/, "");
@@ -465,6 +502,76 @@ export class AdminClient {
             });
         }
         return Promise.resolve<AdminOrderDto>(null as any);
+    }
+
+    getReviews(): Promise<AdminReviewDto[]> {
+        let url_ = this.baseUrl + "/api/Admin/GetReviews";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetReviews(_response);
+        });
+    }
+
+    protected processGetReviews(response: Response): Promise<AdminReviewDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminReviewDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminReviewDto[]>(null as any);
+    }
+
+    setReviewHidden(request: SetReviewHiddenRequest): Promise<boolean> {
+        let url_ = this.baseUrl + "/api/Admin/SetReviewHidden";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSetReviewHidden(_response);
+        });
+    }
+
+    protected processSetReviewHidden(response: Response): Promise<boolean> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as boolean;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<boolean>(null as any);
     }
 
     getUsers(): Promise<UserDto[]> {
@@ -773,6 +880,39 @@ export class OrderClient {
         return Promise.resolve<AdvertisedTicketDto>(null as any);
     }
 
+    myDiscount(): Promise<DiscountDto> {
+        let url_ = this.baseUrl + "/api/Order/MyDiscount";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processMyDiscount(_response);
+        });
+    }
+
+    protected processMyDiscount(response: Response): Promise<DiscountDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as DiscountDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<DiscountDto>(null as any);
+    }
+
     mine(): Promise<OrderStatusDto[]> {
         let url_ = this.baseUrl + "/api/Order/Mine";
         url_ = url_.replace(/[?&]$/, "");
@@ -928,12 +1068,16 @@ export class PaymentClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    startCheckout(trackingCode: string | undefined): Promise<CheckoutDto> {
+    startCheckout(trackingCode: string | undefined, acceptPolicy: boolean | undefined): Promise<CheckoutDto> {
         let url_ = this.baseUrl + "/api/Payment/StartCheckout?";
         if (trackingCode === null)
             throw new globalThis.Error("The parameter 'trackingCode' cannot be null.");
         else if (trackingCode !== undefined)
             url_ += "trackingCode=" + encodeURIComponent("" + trackingCode) + "&";
+        if (acceptPolicy === null)
+            throw new globalThis.Error("The parameter 'acceptPolicy' cannot be null.");
+        else if (acceptPolicy !== undefined)
+            url_ += "acceptPolicy=" + encodeURIComponent("" + acceptPolicy) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -1000,6 +1144,124 @@ export class PaymentClient {
             });
         }
         return Promise.resolve<OrderStatusDto>(null as any);
+    }
+}
+
+export class ReviewClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    public(): Promise<ReviewSummaryDto> {
+        let url_ = this.baseUrl + "/api/Review/Public";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processPublic(_response);
+        });
+    }
+
+    protected processPublic(response: Response): Promise<ReviewSummaryDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ReviewSummaryDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReviewSummaryDto>(null as any);
+    }
+
+    forTicket(trackingCode: string | undefined): Promise<ReviewDto> {
+        let url_ = this.baseUrl + "/api/Review/ForTicket?";
+        if (trackingCode === null)
+            throw new globalThis.Error("The parameter 'trackingCode' cannot be null.");
+        else if (trackingCode !== undefined)
+            url_ += "trackingCode=" + encodeURIComponent("" + trackingCode) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processForTicket(_response);
+        });
+    }
+
+    protected processForTicket(response: Response): Promise<ReviewDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ReviewDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReviewDto>(null as any);
+    }
+
+    create(request: CreateReviewRequest): Promise<ReviewDto> {
+        let url_ = this.baseUrl + "/api/Review/Create";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreate(_response);
+        });
+    }
+
+    protected processCreate(response: Response): Promise<ReviewDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ReviewDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReviewDto>(null as any);
     }
 }
 
@@ -1157,6 +1419,7 @@ export interface CurrentUserDto {
     discordId?: string | undefined;
     role?: string;
     requestedRole?: string | undefined;
+    referredBy?: string | undefined;
     permissions?: string[];
 }
 
@@ -1178,6 +1441,10 @@ export interface LoginRequest {
 export interface UpdateProfileRequest {
     displayName: string;
     discordId?: string | undefined;
+}
+
+export interface AddReferralRequest {
+    code: string;
 }
 
 export interface BoostService {
@@ -1219,8 +1486,12 @@ export interface OrderStatusDto {
     hours?: number | undefined;
     characterUrl?: string;
     quotedPrice?: number;
+    listPrice?: number;
+    discountPercent?: number;
     status?: OrderStatus;
     paidAt?: string | undefined;
+    policyVersion?: string | undefined;
+    policyAcceptedAt?: string | undefined;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -1230,6 +1501,7 @@ export interface AdminOrderDto extends OrderStatusDto {
     discordId?: string;
     notes?: string | undefined;
     stripePaymentIntentId?: string | undefined;
+    stripePaymentUrl?: string | undefined;
     buyerName?: string | undefined;
     advertiserName?: string | undefined;
     boosterName?: string | undefined;
@@ -1264,6 +1536,27 @@ export interface DecideRequestRequest {
 
 export interface TicketActionRequest {
     trackingCode?: string;
+}
+
+export interface ReviewDto {
+    rating?: number;
+    body?: string;
+    authorName?: string;
+    serviceName?: string;
+    coachName?: string | undefined;
+    createdAt?: string;
+}
+
+export interface AdminReviewDto extends ReviewDto {
+    id?: number;
+    reference?: string;
+    trackingCode?: string;
+    isHidden?: boolean;
+}
+
+export interface SetReviewHiddenRequest {
+    id?: number;
+    hidden?: boolean;
 }
 
 export interface UserDto {
@@ -1322,6 +1615,10 @@ export interface AdvertisedTicketDto extends OrderStatusDto {
     earning?: number | undefined;
 }
 
+export interface DiscountDto {
+    percent?: number;
+}
+
 export interface TicketMessageDto {
     authorName?: string;
     authorRole?: string;
@@ -1337,6 +1634,18 @@ export interface PostMessageRequest {
 
 export interface CheckoutDto {
     url?: string;
+}
+
+export interface ReviewSummaryDto {
+    average?: number;
+    count?: number;
+    reviews?: ReviewDto[];
+}
+
+export interface CreateReviewRequest {
+    trackingCode?: string;
+    rating?: number;
+    body: string;
 }
 
 export interface AdvertiserDashboardDto {

@@ -7,7 +7,7 @@ namespace ArenaBoost.Server.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AccountController(AccountService accounts, ILogger<AccountController> logger) : ControllerBase
+public class AccountController(AccountService accounts, OrderService orders, ILogger<AccountController> logger) : ControllerBase
 {
     [HttpPost("Register")]
     public Task<ActionResult<CurrentUserDto>> Register(RegisterRequest request) =>
@@ -28,6 +28,17 @@ public class AccountController(AccountService accounts, ILogger<AccountControlle
     [Authorize]
     public Task<ActionResult<CurrentUserDto>> UpdateProfile(UpdateProfileRequest request) =>
         Run(() => accounts.UpdateProfile(User, request), "update a profile");
+
+    // a buyer who signed up without an advertiser's link enters the advertiser's code here
+    [HttpPost("AddReferral")]
+    [Authorize]
+    public Task<ActionResult<CurrentUserDto>> AddReferral(AddReferralRequest request) =>
+        Run(async () =>
+        {
+            var (user, advertiserId) = await accounts.AddReferral(User, request.Code);
+            await orders.CreditUnpaidToAdvertiser(AccountService.Id(User)!.Value, advertiserId);
+            return user;
+        }, "add a referral");
 
     [HttpGet("Me")]
     public Task<ActionResult<CurrentUserDto>> Me() =>

@@ -47,8 +47,14 @@ public class OrderStatusDto
     public int? Hours { get; set; }
     public string CharacterUrl { get; set; } = "";
     public decimal QuotedPrice { get; set; }
+    // before the returning-customer discount; equal to QuotedPrice when there was none
+    public decimal ListPrice { get; set; }
+    public decimal DiscountPercent { get; set; }
     public OrderStatus Status { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+    // the service policy version agreed to at checkout, and when
+    public string? PolicyVersion { get; set; }
+    public DateTimeOffset? PolicyAcceptedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
@@ -150,3 +156,9 @@ public class TicketForbiddenException() : Exception("You can't do that on this t
 
 // Stripe keys aren't configured, returned as 503
 public class PaymentUnavailableException() : Exception("Online payment isn't available right now. Please try again later.");
+
+// the returning-customer discount the signed-in buyer would get on a new ticket
+public class DiscountDto
+{
+    public decimal Percent { get; set; }
+}
