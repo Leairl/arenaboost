@@ -7,6 +7,7 @@ import { statusColor, statusLabel } from "../orderStatus";
 import { describeTicket, formatDate, kindLabel } from "../tickets";
 import TicketMessages from "./TicketMessages";
 import TicketReview from "./TicketReview";
+import TicketRefundRequest from "./TicketRefundRequest";
 import PageHeader from "../components/PageHeader";
 import PolicyConsent from "../components/PolicyConsent";
 
@@ -182,6 +183,7 @@ export default function TrackOrder() {
         </Card>
       )}
 
+      {order?.trackingCode && <TicketRefundRequest order={order} onChange={setOrder} />}
       {order?.trackingCode && order.status === "Completed" && <TicketReview trackingCode={order.trackingCode} />}
       {order?.trackingCode && <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"} />}
     </Flex>

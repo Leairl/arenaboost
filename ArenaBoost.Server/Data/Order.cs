@@ -55,6 +55,12 @@ public class Order
     public decimal RefundedAmount { get; set; }
     public DateTimeOffset? RefundedAt { get; set; }
     public string? StripeRefundId { get; set; }
+    // the customer's latest refund request: they give a reason, an admin refunds through Stripe or declines with a reply
+    public RefundRequestStatus? RefundRequestStatus { get; set; }
+    public string? RefundRequestReason { get; set; }
+    public DateTimeOffset? RefundRequestedAt { get; set; }
+    public DateTimeOffset? RefundRequestDecidedAt { get; set; }
+    public string? RefundRequestReply { get; set; }
     // when an admin set up the Discord group chat for the customer and booster
     public DateTimeOffset? DiscordGroupReadyAt { get; set; }
     // the coach says the work is done; an admin confirms it by moving the ticket to Completed
@@ -80,6 +86,16 @@ public class TicketMessage
     public string AuthorRole { get; set; } = "";
     public string Body { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public enum RefundRequestStatus
+{
+    // waiting for an admin
+    Pending,
+    // an admin gave money back (all or part of what was asked)
+    Refunded,
+    // an admin said no, with a reply the customer sees
+    Declined,
 }
 
 public enum TicketRequestStatus

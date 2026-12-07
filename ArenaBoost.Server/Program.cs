@@ -72,6 +72,7 @@ builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<TicketRequestService>();
 builder.Services.AddScoped<TicketMessageService>();
 builder.Services.AddScoped<ReviewService>();
+builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddSingleton<EmailQueue>();
 builder.Services.AddHostedService<EmailSender>();

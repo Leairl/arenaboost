@@ -15,7 +15,8 @@ public class EmailOptions
     public string From { get; set; } = "ConquestCoaching <no-reply@localhost>";
 }
 
-public record EmailMessage(string To, string Subject, string Text);
+// Text is the plain-text version; Html, when set, is the styled one that most mail apps show
+public record EmailMessage(string To, string Subject, string Text, string? Html = null);
 
 // emails wait here and are sent in the background, so a slow or broken mail server never holds up a page
 public class EmailQueue
@@ -50,10 +51,28 @@ public class EmailSender(EmailQueue queue, Microsoft.Extensions.Options.IOptions
                 }
                 using var client = new SmtpClient(opt.Host, opt.Port) { EnableSsl = true };
                 if (!string.IsNullOrWhiteSpace(opt.User)) client.Credentials = new NetworkCredential(opt.User, opt.Password);
-                using var mail = new MailMessage { From = new MailAddress(opt.From), Subject = message.Subject, Body = message.Text };
+                using var mail = new MailMessage
+                {
+                    From = new MailAddress(opt.From),
+                    Subject = message.Subject,
+                    Body = message.Text,
+                    BodyEncoding = System.Text.Encoding.UTF8,
+                    SubjectEncoding = System.Text.Encoding.UTF8,
+                };
+                // sent as multipart/alternative: the plain text first, the styled HTML after it (preferred by mail apps)
+                if (message.Html is not null)
+                    mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                        message.Html, System.Text.Encoding.UTF8, System.Net.Mime.MediaTypeNames.Text.Html));
                 mail.To.Add(message.To);
                 await client.SendMailAsync(mail, stoppingToken);
                 logger.LogInformation("Email sent to {To}: {Subject}", message.To, message.Subject);
+            }
+            catch (SmtpException ex)
+            {
+                // the mail server refused it (e.g. Resend before your domain is verified only sends to your own address);
+                // one line is enough, the site carries on
+                logger.LogWarning("Couldn't send email to {To}: {Subject}. The mail server said: {Reason}",
+                    message.To, message.Subject, ex.InnerException?.Message ?? ex.Message);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

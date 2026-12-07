@@ -55,6 +55,12 @@ public class OrderStatusDto
     // given back through Stripe so far
     public decimal RefundedAmount { get; set; }
     public DateTimeOffset? RefundedAt { get; set; }
+    // the customer's latest refund request, if any, and the admin's answer
+    public RefundRequestStatus? RefundRequestStatus { get; set; }
+    public string? RefundRequestReason { get; set; }
+    public DateTimeOffset? RefundRequestedAt { get; set; }
+    public DateTimeOffset? RefundRequestDecidedAt { get; set; }
+    public string? RefundRequestReply { get; set; }
     // the service policy version agreed to at checkout, and when
     public string? PolicyVersion { get; set; }
     public DateTimeOffset? PolicyAcceptedAt { get; set; }
@@ -138,6 +144,15 @@ public class PostMessageRequest
 
     [Required, StringLength(2000, MinimumLength = 1)]
     public string Body { get; set; } = "";
+}
+
+// the customer asking for their money back, from the ticket page
+public class RequestRefundRequest
+{
+    public Guid TrackingCode { get; set; }
+
+    [Required, StringLength(1000, MinimumLength = 10, ErrorMessage = "Tell us in a sentence or two why you'd like a refund.")]
+    public string Reason { get; set; } = "";
 }
 
 public class RequestTicketRequest

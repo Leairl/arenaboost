@@ -13,6 +13,7 @@ public class OrderController(
     OrderService orders,
     TicketMessageService messages,
     AccountService accounts,
+    NotificationService notify,
     ILogger<OrderController> logger) : AppControllerBase(logger)
 {
     [HttpPost("Place")]
@@ -48,6 +49,16 @@ public class OrderController(
     [HttpPost("PostMessage")]
     public Task<ActionResult<TicketMessageDto>> PostMessage(PostMessageRequest request) =>
         Run<TicketMessageDto>(async () => Ok(await messages.Post(request, User)), "post a message");
+
+    // the customer asks for their money back; anyone with the tracking code can, like paying and messaging
+    [HttpPost("RequestRefund")]
+    public Task<ActionResult<OrderStatusDto>> RequestRefund(RequestRefundRequest request) =>
+        Run<OrderStatusDto>(async () =>
+        {
+            var order = await orders.RequestRefund(request.TrackingCode, request.Reason);
+            await notify.RefundRequested(order);
+            return Ok(await orders.GetByTrackingCode(request.TrackingCode));
+        }, "request a refund");
 
     private async Task<AppUser> Me() =>
         await accounts.Get(User) ?? throw new AccountException("Please sign in again.");

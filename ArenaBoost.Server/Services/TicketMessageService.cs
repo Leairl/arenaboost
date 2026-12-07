@@ -7,9 +7,13 @@ namespace ArenaBoost.Server.Services;
 
 // the only class that reads and writes ticket_messages. The tracking code is the key to a ticket's
 // conversation, so a customer without an account can still talk to their advertiser.
-public class TicketMessageService(AppDbContext db, OrderService orders, AccountService accounts, PermissionService permissions,
-    NotificationService notify)
+public class TicketMessageService(AppDbContext db, OrderService orders, AccountService accounts, PermissionService permissions)
 {
+    // someone deleted their account: their messages stay on the ticket, under "Deleted user"
+    public Task AnonymizeAuthor(long userId) => db.TicketMessages
+        .Where(m => m.AuthorId == userId)
+        .ExecuteUpdateAsync(s => s.SetProperty(m => m.AuthorName, AccountService.DeletedName));
+
     public async Task<List<TicketMessageDto>> List(Guid trackingCode, ClaimsPrincipal viewer)
     {
         var order = await orders.Find(trackingCode) ?? throw new OrderNotFoundException();
@@ -47,7 +51,6 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
         };
         db.TicketMessages.Add(message);
         await db.SaveChangesAsync();
-        await notify.TicketMessagePosted(order, user?.Id, role, name, message.Body);
         return new TicketMessageDto
         {
             AuthorName = name, AuthorRole = role, Body = message.Body, Mine = true, CreatedAt = message.CreatedAt,

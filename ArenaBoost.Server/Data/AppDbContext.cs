@@ -126,6 +126,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.RefundedAmount).HasColumnName("refunded_amount").HasPrecision(10, 2);
             e.Property(x => x.RefundedAt).HasColumnName("refunded_at");
             e.Property(x => x.StripeRefundId).HasColumnName("stripe_refund_id").HasMaxLength(255);
+            e.Property(x => x.RefundRequestStatus).HasColumnName("refund_request_status").HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.RefundRequestReason).HasColumnName("refund_request_reason").HasMaxLength(1000);
+            e.Property(x => x.RefundRequestedAt).HasColumnName("refund_requested_at");
+            e.Property(x => x.RefundRequestDecidedAt).HasColumnName("refund_request_decided_at");
+            e.Property(x => x.RefundRequestReply).HasColumnName("refund_request_reply").HasMaxLength(1000);
             e.Property(x => x.DiscordGroupReadyAt).HasColumnName("discord_group_ready_at");
             e.Property(x => x.DiscordChannelId).HasColumnName("discord_channel_id").HasMaxLength(32);
             e.Property(x => x.CoachFinishedAt).HasColumnName("coach_finished_at");
@@ -139,6 +144,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.BuyerId);
             e.HasIndex(x => x.AdvertiserId);
             e.HasIndex(x => x.BoosterId);
+            e.HasIndex(x => x.RefundRequestStatus);
             e.HasOne<BoostService>().WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AdvertiserId).OnDelete(DeleteBehavior.Restrict);

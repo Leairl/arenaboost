@@ -18,7 +18,7 @@ export default function Privacy() {
       <LegalSection title="Why we use it">
         <ul>
           <li>To run your tickets: match you with a coach, set up your Discord group, take payment and give refunds.</li>
-          <li>To email you about your tickets and account (new messages, your coach, confirmations, password resets).</li>
+          <li>To email you about your tickets and account (your coach, confirmations, password resets).</li>
           <li>To pay coaches and advertisers their share, and keep the records the law requires.</li>
           <li>To keep the site secure and stop abuse.</li>
         </ul>
@@ -42,14 +42,16 @@ export default function Privacy() {
 
       <LegalSection title="How long we keep it">
         <p>
-          Account details for as long as you have an account. Tickets and payment records for as long as the law requires
+          Account details for as long as you have an account. When you delete it (Profile → Delete account), your
+          email, name and Discord ID are wiped straight away, and your messages and reviews stay without your name.
+          Tickets and payment records for as long as the law requires
           for accounting (usually several years). Server logs for a short time unless needed to look into abuse.
         </p>
       </LegalSection>
 
       <LegalSection title="Your rights">
         <p>
-          You can ask to see, correct or delete your data, or object to how we use it, by emailing {b.contactEmail}. We'll
+          You can delete your account yourself from your profile. You can also ask to see, correct or delete your data, or object to how we use it, by emailing {b.contactEmail}. We'll
           answer within a month. Some records (like payments) may have to be kept by law. You can also complain to your
           local data protection authority.
         </p>

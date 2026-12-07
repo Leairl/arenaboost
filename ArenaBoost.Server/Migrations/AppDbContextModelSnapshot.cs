@@ -107,6 +107,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<string>("DiscordId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -453,6 +457,29 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(12)")
                         .HasColumnName("reference");
 
+                    b.Property<DateTimeOffset?>("RefundRequestDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refund_request_decided_at");
+
+                    b.Property<string>("RefundRequestReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("refund_request_reason");
+
+                    b.Property<string>("RefundRequestReply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("refund_request_reply");
+
+                    b.Property<string>("RefundRequestStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("refund_request_status");
+
+                    b.Property<DateTimeOffset?>("RefundRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refund_requested_at");
+
                     b.Property<decimal>("RefundedAmount")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
@@ -514,6 +541,8 @@ namespace ArenaBoost.Server.Migrations
 
                     b.HasIndex("Reference")
                         .IsUnique();
+
+                    b.HasIndex("RefundRequestStatus");
 
                     b.HasIndex("ServiceId");
 

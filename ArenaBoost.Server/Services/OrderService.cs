@@ -28,6 +28,18 @@ public class OrderService(
     Microsoft.Extensions.Options.IOptions<StripeOptions> stripe,
     DiscordService discord)
 {
+    // tickets someone is still part of: paid and not finished, as the buyer or the coach
+    public Task<List<string>> ActiveTicketsOf(long userId) => db.Orders.AsNoTracking()
+        .Where(o => (o.BuyerId == userId || o.BoosterId == userId)
+            && (o.Status == OrderStatus.Open || o.Status == OrderStatus.InProgress))
+        .OrderBy(o => o.Id)
+        .Select(o => o.Reference)
+        .ToListAsync();
+
+    // ids of every ticket this user bought
+    public Task<List<long>> BoughtBy(long userId) =>
+        db.Orders.AsNoTracking().Where(o => o.BuyerId == userId).Select(o => o.Id).ToListAsync();
+
     // the returning-customer discount this buyer gets on their next ticket, in percent (0 when none)
     public async Task<decimal> DiscountFor(long buyerId)
     {
@@ -119,9 +131,9 @@ public class OrderService(
 
     // one page of tickets for the admin area; requests are filled in by TicketRequestService
     public async Task<(List<(Order Order, AdminOrderDto Dto)> Items, int Total)> PageForAdmin(
-        OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize)
+        OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize, bool refundRequestsOnly = false)
     {
-        var query = await AdminQuery(status, kind);
+        var query = await AdminQuery(status, kind, refundRequestsOnly);
         var total = await query.CountAsync();
         query = sort switch
         {
@@ -138,9 +150,9 @@ public class OrderService(
     }
 
     // ticket counts per status and money totals, over every ticket of that kind
-    public async Task<AdminOrderSummaryDto> AdminSummary(ServiceKind? kind)
+    public async Task<AdminOrderSummaryDto> AdminSummary(ServiceKind? kind, bool refundRequestsOnly = false)
     {
-        var query = await AdminQuery(null, kind);
+        var query = await AdminQuery(null, kind, refundRequestsOnly);
         var counts = await query.GroupBy(o => o.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
         var paid = query.Where(o => o.PaidAt != null && o.Status != OrderStatus.Cancelled);
         var money = await paid.GroupBy(_ => 1).Select(g => new
@@ -158,12 +170,15 @@ public class OrderService(
             AdvertiserEarnings = money?.Advertiser ?? 0,
             SiteEarnings = money?.Site ?? 0,
             Refunded = await query.SumAsync(o => o.RefundedAmount),
+            // over every kind and status, so the admin sees requests waiting whatever the filter
+            PendingRefundRequests = await db.Orders.CountAsync(o => o.RefundRequestStatus == RefundRequestStatus.Pending),
         };
     }
 
-    private async Task<IQueryable<Order>> AdminQuery(OrderStatus? status, ServiceKind? kind)
+    private async Task<IQueryable<Order>> AdminQuery(OrderStatus? status, ServiceKind? kind, bool refundRequestsOnly)
     {
         var query = db.Orders.AsNoTracking();
+        if (refundRequestsOnly) query = query.Where(o => o.RefundRequestStatus == RefundRequestStatus.Pending);
         if (status is not null) query = query.Where(o => o.Status == status);
         if (kind is not null)
         {
@@ -242,8 +257,53 @@ public class OrderService(
         order.RefundedAt = now;
         order.StripeRefundId = refundId;
         if (cancel) order.Status = OrderStatus.Cancelled;
+        // a refund answers the customer's request, if they made one
+        if (order.RefundRequestStatus == RefundRequestStatus.Pending)
+        {
+            order.RefundRequestStatus = RefundRequestStatus.Refunded;
+            order.RefundRequestDecidedAt = now;
+        }
         order.UpdatedAt = now;
         await db.SaveChangesAsync();
+    }
+
+    // the customer (whoever holds the tracking code) asks for money back; an admin decides
+    public async Task<Order> RequestRefund(Guid trackingCode, string reason)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode) ?? throw new OrderNotFoundException();
+        if (order.PaidAt is null || order.StripePaymentIntentId is null)
+            throw new OrderValidationException("This ticket hasn't been paid online, so there's nothing to refund.");
+        if (order.Status == OrderStatus.Cancelled)
+            throw new OrderValidationException("This ticket is cancelled. Message us on the ticket if something's wrong with your refund.");
+        if (order.RefundedAmount >= order.QuotedPrice)
+            throw new OrderValidationException("This ticket is already fully refunded.");
+        if (order.RefundRequestStatus == RefundRequestStatus.Pending)
+            throw new OrderValidationException("You've already asked for a refund on this ticket. An admin will get back to you.");
+
+        // a new request replaces the last one's answer (after a decline, or a partial refund)
+        var now = DateTimeOffset.UtcNow;
+        order.RefundRequestStatus = RefundRequestStatus.Pending;
+        order.RefundRequestReason = reason.Trim();
+        order.RefundRequestedAt = now;
+        order.RefundRequestDecidedAt = null;
+        order.RefundRequestReply = null;
+        order.UpdatedAt = now;
+        await db.SaveChangesAsync();
+        return order;
+    }
+
+    public async Task<Order> DeclineRefundRequest(Guid trackingCode, string reply)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode) ?? throw new OrderNotFoundException();
+        if (order.RefundRequestStatus != RefundRequestStatus.Pending)
+            throw new OrderValidationException("There's no refund request waiting on this ticket.");
+        var now = DateTimeOffset.UtcNow;
+        order.RefundRequestStatus = RefundRequestStatus.Declined;
+        order.RefundRequestDecidedAt = now;
+        order.RefundRequestReply = reply.Trim();
+        order.UpdatedAt = now;
+        await db.SaveChangesAsync();
+        return order;
     }
 
     // the bot made the ticket's channel; when it could add both people, the Discord step is done
@@ -458,6 +518,11 @@ public class OrderService(
         dto.PaidAt = o.PaidAt;
         dto.RefundedAmount = o.RefundedAmount;
         dto.RefundedAt = o.RefundedAt;
+        dto.RefundRequestStatus = o.RefundRequestStatus;
+        dto.RefundRequestReason = o.RefundRequestReason;
+        dto.RefundRequestedAt = o.RefundRequestedAt;
+        dto.RefundRequestDecidedAt = o.RefundRequestDecidedAt;
+        dto.RefundRequestReply = o.RefundRequestReply;
         dto.PolicyVersion = o.PolicyVersion;
         dto.PolicyAcceptedAt = o.PolicyAcceptedAt;
         dto.CreatedAt = o.CreatedAt;
