@@ -5,11 +5,13 @@ import type { BoostService, ReviewSummaryDto } from "../clients/ArenaBoost";
 import { catalogClient, errorMessage, reviewClient } from "../api";
 import Stars from "../components/Stars";
 import ServiceCard from "../components/ServiceCard";
+import HeroCarousel from "../components/HeroCarousel";
+import MeetTheElite from "../components/MeetTheElite";
 
 // things the site actually does; no invented review counts or stats
 const trust = [
   { title: "Secure checkout", text: "Card payments through Stripe. We never see your card." },
-  { title: "No account sharing", text: "We never ask for your password. You play your own character." },
+  { title: "Your choice of how you play", text: "Play alongside your coach, or choose account sharing, where coaches connect through VPN services." },
   { title: "Approved coaches", text: "Every coach is approved by our admins before they take a ticket." },
   { title: "Private Discord group", text: "You, your coach and an admin in one chat for the whole session." },
 ];
@@ -22,23 +24,12 @@ const steps = [
 ];
 
 // what every coaching session should feel like
-const promises = [
-  { title: "Respectful, every session", text: "Our coaches are patient and professional with you and your teammates, win or lose." },
-  { title: "Feedback that sticks", text: "Coaches explain why games are won or lost and what to work on next, so you improve, not just climb." },
-];
-
-// our lead coaches; only what we can stand behind, no invented ratings or titles
-const coaches = [
-  { name: "Dopamine", text: "An elite arena player for years who has helped many clients earn the PvP rewards they were chasing." },
-  { name: "Awaken", text: "An elite arena player for years who has helped many clients earn the PvP rewards they were chasing." },
-];
-
 const faqs = [
-  { q: "Do I have to share my account?", a: "No. Every session is played with you on your own character. We never ask for your password, and you should never give it to anyone." },
+  { q: "Do I have to share my account?", a: "No. You can play alongside your coach on your own character. Account sharing is also available if you'd rather your coach play on your account. It carries more risk, so our coaches connect through VPN services to keep it as safe as possible. If you share, change your password once your service is finished." },
   { q: "What's the difference between hourly and guaranteed?", a: "Hourly buys play time with a coach at a rate per hour; the rating range is a recommendation. Guaranteed rating is priced per point, and we play until you reach your target." },
   { q: "How do I talk to my coach?", a: "Once an admin approves a coach for your ticket, they set up a private Discord group with you, the coach and the admin. You can also message us on the ticket page at any time." },
   { q: "When does my coaching start?", a: "Your ticket opens to coaches as soon as it's paid. Start times depend on coach availability; your ticket page shows where things are." },
-  { q: "Can my account get banned?", a: "It's possible, and we'd rather you hear it from us. Blizzard can act against accounts involved in real-money trading (RMT), up to a ban. You always play your own character and we never log in, but that doesn't remove the risk. We've had no confirmed bans among our clients so far; that's our record, not a guarantee. Our service policy explains more." },
+  { q: "Can my account get banned?", a: "It's possible, and we'd rather you hear it from us. Blizzard can act against accounts involved in real-money trading (RMT), up to a ban. Account sharing adds to that risk; if you choose it, our coaches connect through VPN services to keep your account as safe as possible. No client has been recorded as banned from using our services; that's our record, not a guarantee. Our service policy explains more." },
   { q: "Can I check on my order without an account?", a: "Yes. Every ticket has a private tracking link. Anyone with the link can see the ticket and message on it, so keep it to yourself." },
 ];
 
@@ -54,28 +45,67 @@ export default function Home() {
   }, []);
 
   const hourly = services?.filter((s) => s.kind === "Hourly") ?? [];
-  const guaranteed = services?.filter((s) => s.kind !== "Hourly") ?? [];
+  const guaranteed = services?.filter((s) => s.kind === "GuaranteedRating") ?? [];
+  const pilots = services?.filter((s) => s.kind === "Pilot") ?? [];
 
   return (
     <>
-      <section className="hero-bg border-b border-white/10">
-        <Container size="4" px="4" className="relative">
-          <div className="py-20 md:py-28 max-w-3xl">
-            <div className="eyebrow mb-4">World of Warcraft arena coaching</div>
-            <h1 className="display text-6xl md:text-8xl text-white">
-              Climb the <span style={{ color: "var(--accent-11)" }}>arena</span> ladder
-            </h1>
-            <Text as="p" size="4" color="gray" mt="5" className="max-w-xl">
-              Play 2v2 and 3v3 with approved coaches, by the hour or with a guaranteed rating. Pay securely and keep your
-              account to yourself.
-            </Text>
-            <Flex gap="3" mt="7" wrap="wrap">
-              <Button asChild size="4"><a href="#services">See services</a></Button>
-              <Button asChild size="4" variant="soft" color="gray"><Link to="/track">Track a ticket</Link></Button>
-            </Flex>
-          </div>
-        </Container>
-      </section>
+      <HeroCarousel slides={[
+        {
+          id: "arena",
+          label: "Arena coaching",
+          content: (
+            <Container size="4" px="4" className="relative">
+              <div className="pt-20 pb-24 md:pt-28 md:pb-32 max-w-3xl">
+                <div className="eyebrow mb-4">World of Warcraft arena coaching</div>
+                <h1 className="display text-6xl md:text-8xl text-white">
+                  Climb the <span style={{ color: "var(--accent-11)" }}>arena</span> ladder
+                </h1>
+                <Text as="p" size="4" color="gray" mt="5" className="max-w-xl">
+                  Play 2v2 and 3v3 with approved coaches, by the hour or with a guaranteed rating. Pay securely, with
+                  account sharing only if you choose it.
+                </Text>
+                <Flex gap="3" mt="7" wrap="wrap">
+                  <Button asChild size="4"><a href="#services">See services</a></Button>
+                  <Button asChild size="4" variant="soft" color="gray"><Link to="/track">Track a ticket</Link></Button>
+                </Flex>
+              </div>
+            </Container>
+          ),
+        },
+        {
+          id: "pvp-journey",
+          label: "PvP Journey",
+          className: "hero-slide-journey",
+          content: (
+            <Container size="4" px="4" className="relative">
+              <div className="pt-20 pb-24 md:pt-28 md:pb-32 max-w-3xl">
+                <Flex align="center" gap="3" mb="4">
+                  <Badge size="2" variant="solid" color="amber">New in Patch 12.2</Badge>
+                  <span className="eyebrow" style={{ color: "var(--amber-11)" }}>PvP Journey</span>
+                </Flex>
+                <h2 className="display text-6xl md:text-8xl text-white">
+                  Fast-track the <span style={{ color: "var(--amber-11)" }}>PvP Journey</span>
+                </h2>
+                <Text as="p" size="4" color="gray" mt="5" className="max-w-xl">
+                  Midnight Season 3 brings a warband-wide PvP Journey track. Every rank comes from Honor and Conquest,
+                  and its rewards include Elite tokens for past Elite PvP sets. Our expedited process gets you through it
+                  sooner, with sessions planned around the fastest Honor and Conquest, so you unlock the elite rewards
+                  without the grind.
+                </Text>
+                <ul className="mt-5 grid gap-1.5 text-sm text-white/80 sm:grid-cols-3 max-w-2xl">
+                  {["A plan built around your Journey rank", "Play alongside a coach, or a pilot", "Progress updates in Discord"].map((f) => (
+                    <li key={f} className="flex gap-2"><span style={{ color: "var(--amber-11)" }}>✓</span>{f}</li>
+                  ))}
+                </ul>
+                <Flex gap="3" mt="7" wrap="wrap">
+                  <Button asChild size="4" variant="soft" color="gray"><a href="#services">See services</a></Button>
+                </Flex>
+              </div>
+            </Container>
+          ),
+        },
+      ]} />
 
       <section className="border-b border-white/10 bg-[#0c0d13]">
         <Container size="4" px="4">
@@ -96,7 +126,8 @@ export default function Home() {
       <section id="services" className="section scroll-mt-16">
         <Container size="4" px="4">
           <SectionTitle eyebrow="Services" title="Choose your coaching">
-            Two ways to climb. Pay for time with a coach, or pay per point for a guaranteed rating. Every ticket is
+            Pay for time with a coach, pay per point for a guaranteed rating
+            {pilots.length > 0 ? ", or have a top coach pilot your account to Gladiator or Rank 1" : ""}. Every ticket is
             covered by our <Link to="/policy" className="underline">service policy</Link>.
           </SectionTitle>
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
@@ -104,42 +135,11 @@ export default function Home() {
           {services?.length === 0 && <Text color="gray">No services are available right now.</Text>}
           {guaranteed.length > 0 && <ServiceGroup title="Guaranteed rating" services={guaranteed} />}
           {hourly.length > 0 && <ServiceGroup title="Hourly" services={hourly} />}
+          {pilots.length > 0 && <ServiceGroup title="Title pilots" services={pilots} />}
         </Container>
       </section>
 
-      <section id="coaches" className="section border-t border-white/10 scroll-mt-16">
-        <Container size="4" px="4">
-          <SectionTitle eyebrow="Our coaches" title="Meet the elite">
-            Our lead coaches have played at the top of the arena for years. We keep quality extremely high, and we keep
-            refining how we work so you get started sooner and reach your goal faster.
-          </SectionTitle>
-          <Grid columns={{ initial: "1", sm: "2" }} gap="5" className="max-w-4xl">
-            {coaches.map((c) => (
-              <div key={c.name} className="panel p-6 flex gap-5 items-start">
-                <div className="coach-avatar display text-3xl">{c.name[0]}</div>
-                <div>
-                  <Flex align="center" gap="2">
-                    <Text as="div" size="6" weight="bold">{c.name}</Text>
-                    <Badge size="1" variant="soft">Elite coach</Badge>
-                  </Flex>
-                  <Text as="p" size="2" color="gray" mt="2">{c.text}</Text>
-                </div>
-              </div>
-            ))}
-          </Grid>
-          <Grid columns={{ initial: "1", sm: "2" }} gap="5" mt="5" className="max-w-4xl">
-            {promises.map((p) => (
-              <Flex key={p.title} gap="3" align="start" className="px-1">
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--accent-9)" }} />
-                <div>
-                  <Text as="div" size="3" weight="bold">{p.title}</Text>
-                  <Text as="div" size="2" color="gray">{p.text}</Text>
-                </div>
-              </Flex>
-            ))}
-          </Grid>
-        </Container>
-      </section>
+      <MeetTheElite />
 
       {!!reviews?.count && (
         <section id="reviews" className="section border-t border-white/10 scroll-mt-16">
@@ -194,9 +194,9 @@ export default function Home() {
               <h2 className="display text-3xl md:text-4xl text-white">Know the risks before you buy</h2>
               <Text as="p" size="2" color="gray" mt="3">
                 Real-money trading (RMT) is against Blizzard's terms and can get an account banned, whoever you buy
-                from. We keep you on your own character and never ask for your login, and we've had no confirmed bans
-                among our clients so far. That's our record, not a promise, so we want you to decide with the full
-                picture.
+                from. Account sharing is optional and adds to the risk; when you choose it, our coaches connect through VPN
+                services to keep your account as safe as possible. No client has been recorded as banned from using our
+                services. That's our record, not a promise, so we want you to decide with the full picture.
               </Text>
             </div>
             <Button asChild size="3" variant="soft" color="amber" className="shrink-0">

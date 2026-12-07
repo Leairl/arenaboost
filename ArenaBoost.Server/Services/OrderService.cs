@@ -89,6 +89,13 @@ public class OrderService(
         return db.Orders.AsNoTracking().Where(o => set.Contains(o.Id)).ToListAsync();
     }
 
+    // order ids for public references, for looking up things keyed by order
+    public Task<Dictionary<string, long>> IdsByReference(IEnumerable<string> references)
+    {
+        var set = references.Distinct().ToList();
+        return db.Orders.AsNoTracking().Where(o => set.Contains(o.Reference)).ToDictionaryAsync(o => o.Reference, o => o.Id);
+    }
+
     public Task<Order?> FindByReference(string reference) =>
         db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper());
 
@@ -367,7 +374,9 @@ public class OrderService(
 
     // "Rating 1500 to 1800" or "3 hours", for receipts
     public static string Describe(Order o) =>
-        o.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")}" : $"Rating {o.CurrentRating} to {o.TargetRating}";
+        o.IsPilot ? "Pilot (account sharing)"
+        : o.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")}"
+        : $"Rating {o.CurrentRating} to {o.TargetRating}";
 
     private async Task<(Order Order, BoostService Service)> Build(
         PlaceOrderRequest request, string customerName, long? buyerId, long? advertiserId)
@@ -383,7 +392,15 @@ public class OrderService(
         int? hours = null;
         var target = 0;
         decimal price;
-        if (service.Kind == ServiceKind.Hourly)
+        var pilot = service.Kind == ServiceKind.Pilot;
+        if (pilot)
+        {
+            if (service.FixedPrice <= 0) throw new OrderValidationException("That service isn't available.");
+            if (!request.AcceptAccountSharing)
+                throw new OrderValidationException("A pilot means a coach plays on the account. Please confirm you understand account sharing and its risks.");
+            price = service.FixedPrice;
+        }
+        else if (service.Kind == ServiceKind.Hourly)
         {
             if (request.Hours is not { } h) throw new OrderValidationException("Choose how many hours.");
             hours = h;
@@ -422,6 +439,8 @@ public class OrderService(
             CurrentRating = request.CurrentRating,
             TargetRating = target,
             Hours = hours,
+            IsPilot = pilot,
+            AccountSharingAcceptedAt = pilot ? now : null,
             ListPrice = listPrice,
             DiscountPercent = discountPercent,
             QuotedPrice = price,
@@ -510,6 +529,7 @@ public class OrderService(
         dto.CurrentRating = o.CurrentRating;
         dto.TargetRating = o.TargetRating;
         dto.Hours = o.Hours;
+        dto.IsPilot = o.IsPilot;
         dto.CharacterUrl = o.CharacterUrl;
         dto.QuotedPrice = o.QuotedPrice;
         dto.ListPrice = o.ListPrice;
@@ -539,6 +559,7 @@ public class OrderService(
         dto.CurrentRating = o.CurrentRating;
         dto.TargetRating = o.TargetRating;
         dto.Hours = o.Hours;
+        dto.IsPilot = o.IsPilot;
         dto.CharacterUrl = o.CharacterUrl;
         dto.Notes = o.Notes;
         dto.Earning = includeEarning ? o.BoosterEarning : null;

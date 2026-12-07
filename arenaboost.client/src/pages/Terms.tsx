@@ -35,8 +35,9 @@ export default function Terms() {
         <p>
           ConquestCoaching isn't affiliated with or endorsed by Blizzard Entertainment. Buying third-party services for a
           game can break the game's terms, and Blizzard may act against an account, up to a ban. You choose to use the
-          service knowing this; read <Link to="/policy#risks">Know the risks</Link> first. We never ask for your password,
-          and you should never share it.
+          service knowing this; read <Link to="/policy#risks">Know the risks</Link> first. Account sharing is optional:
+          if you choose it, you accept the extra risk that comes with it, give your login only to your coach, and should
+          change your password once the service is finished.
         </p>
       </LegalSection>
 
