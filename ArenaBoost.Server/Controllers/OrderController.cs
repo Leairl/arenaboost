@@ -25,6 +25,12 @@ public class OrderController(
     public Task<ActionResult<AdvertisedTicketDto>> PlaceForCustomer(PlaceOrderRequest request) =>
         Run<AdvertisedTicketDto>(async () => Ok(await orders.PlaceForCustomer(request, await Me())), "place an order for a customer");
 
+    [HttpGet("MyDiscount")]
+    [HasPermission(Permissions.TicketsCreate)]
+    public Task<ActionResult<DiscountDto>> MyDiscount() =>
+        Run<DiscountDto>(async () => Ok(new DiscountDto { Percent = await orders.DiscountFor((await Me()).Id) }),
+            "load the user's discount");
+
     [HttpGet("Mine")]
     [HasPermission(Permissions.TicketsViewOwn)]
     public Task<ActionResult<List<OrderStatusDto>>> Mine() =>

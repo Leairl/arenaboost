@@ -15,6 +15,7 @@ import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 import SignIn from "./pages/SignIn";
 import SignUp from "./pages/SignUp";
+import Policy from "./pages/Policy";
 import Admin from "./pages/admin/Admin";
 import AuthProvider from "./auth/AuthProvider";
 import RequirePermission from "./auth/RequirePermission";
@@ -39,6 +40,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="profile" element={<RequirePermission><Profile /></RequirePermission>} />
               <Route path="track" element={<TrackOrder />} />
               <Route path="track/:code" element={<TrackOrder />} />
+              <Route path="policy" element={<Policy />} />
               <Route path="signin" element={<SignIn />} />
               <Route path="signup" element={<SignUp />} />
               <Route path="*" element={<NotFound />} />

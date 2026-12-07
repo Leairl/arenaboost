@@ -11,11 +11,11 @@ public class PaymentController(PaymentService payments, OrderService orders, ILo
 {
     // starts (or resumes) Stripe Checkout for an order and returns the page to send the customer to
     [HttpPost("StartCheckout")]
-    public async Task<ActionResult<CheckoutDto>> StartCheckout(Guid trackingCode)
+    public async Task<ActionResult<CheckoutDto>> StartCheckout(Guid trackingCode, bool acceptPolicy)
     {
         try
         {
-            var url = await payments.StartCheckout(trackingCode, $"{Request.Scheme}://{Request.Host}");
+            var url = await payments.StartCheckout(trackingCode, acceptPolicy, $"{Request.Scheme}://{Request.Host}");
             return Ok(new CheckoutDto { Url = url });
         }
         catch (OrderNotFoundException)

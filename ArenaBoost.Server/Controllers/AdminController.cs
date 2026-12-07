@@ -14,6 +14,7 @@ public class AdminController(
     TicketRequestService requests,
     AccountService accounts,
     PermissionService permissions,
+    ReviewService reviews,
     ILogger<AdminController> logger) : AppControllerBase(logger)
 {
     // services
@@ -59,6 +60,19 @@ public class AdminController(
             ? Ok(await requests.AdminOne(o)) : NotFound(), "mark a Discord group ready");
 
     // users
+
+    // reviews
+
+    [HttpGet("GetReviews")]
+    [HasPermission(Permissions.AdminReviews)]
+    public Task<ActionResult<List<AdminReviewDto>>> GetReviews() =>
+        Run<List<AdminReviewDto>>(async () => Ok(await reviews.AdminList()), "load reviews");
+
+    [HttpPost("SetReviewHidden")]
+    [HasPermission(Permissions.AdminReviews)]
+    public Task<ActionResult<bool>> SetReviewHidden(SetReviewHiddenRequest request) =>
+        Run<bool>(async () => await reviews.SetHidden(request.Id, request.Hidden, AccountService.Id(User)) ? Ok(true) : NotFound(),
+            "hide a review");
 
     [HttpGet("GetUsers")]
     [HasPermission(Permissions.AdminUsers)]

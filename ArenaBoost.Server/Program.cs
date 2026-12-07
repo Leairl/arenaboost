@@ -64,9 +64,11 @@ builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.Configure<EarningsOptions>(builder.Configuration.GetSection("Earnings"));
+builder.Services.Configure<DiscountOptions>(builder.Configuration.GetSection("Discounts"));
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<TicketRequestService>();
 builder.Services.AddScoped<TicketMessageService>();
+builder.Services.AddScoped<ReviewService>();
 builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection("Stripe"));
 builder.Services.AddScoped<PaymentService>();
 

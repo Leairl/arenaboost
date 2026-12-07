@@ -21,15 +21,9 @@ public class AccountService(
         if (requested is not null && !RoleNames.Requestable.Contains(requested))
             throw new AccountException("You can only ask to be a Coach or an Advertiser.");
 
-        // a referral code that doesn't match an advertiser is ignored rather than refused
-        long? referredBy = null;
-        if (!string.IsNullOrWhiteSpace(request.ReferralCode))
-        {
-            var code = request.ReferralCode.Trim().ToUpperInvariant();
-            var advertiser = await users.Users.AsNoTracking().FirstOrDefaultAsync(u => u.ReferralCode == code);
-            if (advertiser is not null && await users.IsInRoleAsync(advertiser, RoleNames.Advertiser))
-                referredBy = advertiser.Id;
-        }
+        long? referredBy = string.IsNullOrWhiteSpace(request.ReferralCode)
+            ? null
+            : await AdvertiserByCode(request.ReferralCode);
 
         var user = new AppUser
         {
@@ -88,6 +82,32 @@ public class AccountService(
         user.DiscordId = Clean(request.DiscordId);
         Check(await users.UpdateAsync(user));
         return await Describe(user);
+    }
+
+    // credits a buyer who signed up without an advertiser's link to that advertiser; it can be set only once.
+    // Returns the advertiser's id so the caller can credit the buyer's unpaid tickets too.
+    public async Task<(CurrentUserDto User, long AdvertiserId)> AddReferral(ClaimsPrincipal principal, string code)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new AccountException("Please sign in again.");
+        if (user.ReferredById is not null)
+            throw new AccountException("Your account already has a referral.");
+        if (!await users.IsInRoleAsync(user, RoleNames.Buyer))
+            throw new AccountException("Only buyers can add a referral code.");
+        var advertiserId = await AdvertiserByCode(code);
+        if (advertiserId == user.Id) throw new AccountException("You can't refer yourself.");
+        user.ReferredById = advertiserId;
+        Check(await users.UpdateAsync(user));
+        logger.LogInformation("User {UserId} added a referral from advertiser {AdvertiserId}", user.Id, advertiserId);
+        return (await Describe(user), advertiserId);
+    }
+
+    private async Task<long> AdvertiserByCode(string code)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+        var advertiser = await users.Users.AsNoTracking().FirstOrDefaultAsync(u => u.ReferralCode == normalized);
+        if (advertiser is null || !await users.IsInRoleAsync(advertiser, RoleNames.Advertiser))
+            throw new AccountException("That referral code doesn't match any advertiser. Check it, or leave it empty.");
+        return advertiser.Id;
     }
 
     public async Task<AppUser?> Get(ClaimsPrincipal principal) =>
@@ -179,6 +199,7 @@ public class AccountService(
             DiscordId = user.DiscordId,
             Role = roles.Contains(RoleNames.Admin) ? RoleNames.Admin : roles.FirstOrDefault() ?? "",
             RequestedRole = user.RequestedRole,
+            ReferredBy = user.ReferredById is { } r ? (await users.FindByIdAsync(r.ToString()))?.DisplayName : null,
             Permissions = await permissions.For(roles),
         };
     }

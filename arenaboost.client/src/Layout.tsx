@@ -116,7 +116,7 @@ export default function Layout() {
 
 function Footer() {
   const columns = [
-    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/track", label: "Track a ticket" }] },
+    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/track", label: "Track a ticket" }, { to: "/policy", label: "Service policy" }] },
     { title: "Account", links: [{ to: "/signin", label: "Sign in" }, { to: "/signup", label: "Create an account" }, { to: "/profile", label: "Profile" }] },
     { title: "Work with us", links: [{ to: "/signup", label: "Become a coach" }, { to: "/signup", label: "Become an advertiser" }] },
   ];

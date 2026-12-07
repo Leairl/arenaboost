@@ -10,13 +10,31 @@ public class EarningsOptions
     public decimal AdvertiserCutPercent { get; set; } = 10m;
 }
 
+public class DiscountOptions
+{
+    // off every ticket a signed-in buyer opens once they have paid for one before; 0 turns it off
+    public decimal ReturningCustomerPercent { get; set; } = 5m;
+}
+
 // the only class that reads and writes the orders table (tickets)
 public class OrderService(
     AppDbContext db,
     CatalogService catalog,
     AccountService accounts,
-    Microsoft.Extensions.Options.IOptions<EarningsOptions> earnings)
+    Microsoft.Extensions.Options.IOptions<EarningsOptions> earnings,
+    Microsoft.Extensions.Options.IOptions<DiscountOptions> discounts,
+    Microsoft.Extensions.Options.IOptions<StripeOptions> stripe)
 {
+    // the returning-customer discount this buyer gets on their next ticket, in percent (0 when none)
+    public async Task<decimal> DiscountFor(long buyerId)
+    {
+        var percent = discounts.Value.ReturningCustomerPercent;
+        if (percent <= 0) return 0;
+        var returning = await db.Orders.AnyAsync(o =>
+            o.BuyerId == buyerId && o.PaidAt != null && o.Status != OrderStatus.Cancelled);
+        return returning ? Math.Min(percent, 100) : 0;
+    }
+
     // a buyer opening a ticket for themselves; a buyer an advertiser referred is credited to that advertiser
     public async Task<OrderStatusDto> Place(PlaceOrderRequest request, AppUser buyer)
     {
@@ -49,6 +67,12 @@ public class OrderService(
 
     public Task<Order?> FindById(long id) =>
         db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id);
+
+    public Task<List<Order>> FindByIds(IEnumerable<long> ids)
+    {
+        var set = ids.Distinct().ToList();
+        return db.Orders.AsNoTracking().Where(o => set.Contains(o.Id)).ToListAsync();
+    }
 
     public Task<Order?> FindByReference(string reference) =>
         db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper());
@@ -149,6 +173,34 @@ public class OrderService(
             .SetProperty(o => o.UpdatedAt, DateTimeOffset.UtcNow));
     }
 
+    // a buyer added an advertiser's referral after signing up: their unpaid tickets are credited to that
+    // advertiser and the split is worked out again. Paid tickets keep the split they were paid under.
+    public async Task CreditUnpaidToAdvertiser(long buyerId, long advertiserId)
+    {
+        var unpaid = await db.Orders
+            .Where(o => o.BuyerId == buyerId && o.AdvertiserId == null && o.Status == OrderStatus.AwaitingPayment)
+            .ToListAsync();
+        var now = DateTimeOffset.UtcNow;
+        foreach (var o in unpaid)
+        {
+            o.AdvertiserId = advertiserId;
+            o.AdvertiserEarning = Math.Round(o.QuotedPrice * earnings.Value.AdvertiserCutPercent / 100m, 2);
+            o.BoosterEarning = o.QuotedPrice - o.AdvertiserEarning;
+            o.UpdatedAt = now;
+        }
+        await db.SaveChangesAsync();
+    }
+
+    // the payer agreed to the current service policy; called before every checkout
+    public async Task RecordPolicyAcceptance(long orderId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await db.Orders.Where(o => o.Id == orderId).ExecuteUpdateAsync(u => u
+            .SetProperty(o => o.PolicyVersion, ServicePolicy.Version)
+            .SetProperty(o => o.PolicyAcceptedAt, now)
+            .SetProperty(o => o.UpdatedAt, now));
+    }
+
     // moves a ticket from AwaitingPayment to Open; safe to call more than once for the same payment
     public async Task<bool> MarkPaid(Guid trackingCode, string? sessionId, string? paymentIntentId)
     {
@@ -199,6 +251,12 @@ public class OrderService(
         }
         price = Math.Round(price, 2);
 
+        // returning customers pay less; everyone's earnings come from what is actually paid
+        var discountPercent = buyerId is { } b ? await DiscountFor(b) : 0m;
+        var discount = Math.Round(price * discountPercent / 100m, 2);
+        var listPrice = price;
+        price -= discount;
+
         var advertiserEarning = advertiserId is null
             ? 0m
             : Math.Round(price * earnings.Value.AdvertiserCutPercent / 100m, 2);
@@ -217,6 +275,8 @@ public class OrderService(
             CurrentRating = request.CurrentRating,
             TargetRating = target,
             Hours = hours,
+            ListPrice = listPrice,
+            DiscountPercent = discountPercent,
             QuotedPrice = price,
             AdvertiserEarning = advertiserEarning,
             BoosterEarning = price - advertiserEarning,
@@ -254,13 +314,18 @@ public class OrderService(
         return dto;
     }
 
-    private static AdminOrderDto ToAdminDto(Order o, BoostService? s, Dictionary<long, (string Name, string? DiscordId)> names)
+    private AdminOrderDto ToAdminDto(Order o, BoostService? s, Dictionary<long, (string Name, string? DiscordId)> names)
     {
         var dto = Fill(new AdminOrderDto(), o, s);
         dto.CustomerName = o.CustomerName;
         dto.DiscordId = o.DiscordId;
         dto.Notes = o.Notes;
         dto.StripePaymentIntentId = o.StripePaymentIntentId;
+        // test-mode payments live under /test in the dashboard
+        if (o.StripePaymentIntentId is { } pi)
+            dto.StripePaymentUrl = (stripe.Value.SecretKey ?? "").StartsWith("sk_test_")
+                ? $"https://dashboard.stripe.com/test/payments/{pi}"
+                : $"https://dashboard.stripe.com/payments/{pi}";
         dto.BuyerName = o.BuyerId is { } b ? names.GetValueOrDefault(b).Name : null;
         dto.AdvertiserName = o.AdvertiserId is { } a ? names.GetValueOrDefault(a).Name : null;
         if (o.BoosterId is { } booster && names.TryGetValue(booster, out var bn))
@@ -286,8 +351,12 @@ public class OrderService(
         dto.Hours = o.Hours;
         dto.CharacterUrl = o.CharacterUrl;
         dto.QuotedPrice = o.QuotedPrice;
+        dto.ListPrice = o.ListPrice;
+        dto.DiscountPercent = o.DiscountPercent;
         dto.Status = o.Status;
         dto.PaidAt = o.PaidAt;
+        dto.PolicyVersion = o.PolicyVersion;
+        dto.PolicyAcceptedAt = o.PolicyAcceptedAt;
         dto.CreatedAt = o.CreatedAt;
         dto.UpdatedAt = o.UpdatedAt;
         return dto;

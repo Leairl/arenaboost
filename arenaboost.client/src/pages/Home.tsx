@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Button, Callout, Container, Flex, Grid, Text } from "@radix-ui/themes";
-import type { BoostService } from "../clients/ArenaBoost";
-import { catalogClient, errorMessage } from "../api";
+import { Badge, Button, Callout, Container, Flex, Grid, Text } from "@radix-ui/themes";
+import type { BoostService, ReviewSummaryDto } from "../clients/ArenaBoost";
+import { catalogClient, errorMessage, reviewClient } from "../api";
+import Stars from "../components/Stars";
 import ServiceCard from "../components/ServiceCard";
 
 // things the site actually does; no invented review counts or stats
@@ -20,20 +21,36 @@ const steps = [
   { title: "Climb together", text: "We set up a private Discord group with you and your coach, and you start playing." },
 ];
 
+// what every coaching session should feel like
+const promises = [
+  { title: "Respectful, every session", text: "Our coaches are patient and professional with you and your teammates, win or lose." },
+  { title: "Feedback that sticks", text: "Coaches explain why games are won or lost and what to work on next, so you improve, not just climb." },
+];
+
+// our lead coaches; only what we can stand behind, no invented ratings or titles
+const coaches = [
+  { name: "Dopamine", text: "An elite arena player for years who has helped many clients earn the PvP rewards they were chasing." },
+  { name: "Awaken", text: "An elite arena player for years who has helped many clients earn the PvP rewards they were chasing." },
+];
+
 const faqs = [
   { q: "Do I have to share my account?", a: "No. Every session is played with you on your own character. We never ask for your password, and you should never give it to anyone." },
   { q: "What's the difference between hourly and guaranteed?", a: "Hourly buys play time with a coach at a rate per hour; the rating range is a recommendation. Guaranteed rating is priced per point, and we play until you reach your target." },
   { q: "How do I talk to my coach?", a: "Once an admin approves a coach for your ticket, they set up a private Discord group with you, the coach and the admin. You can also message us on the ticket page at any time." },
   { q: "When does my coaching start?", a: "Your ticket opens to coaches as soon as it's paid. Start times depend on coach availability; your ticket page shows where things are." },
+  { q: "Can my account get banned?", a: "It's possible, and we'd rather you hear it from us. Blizzard can act against accounts involved in real-money trading (RMT), up to a ban. You always play your own character and we never log in, but that doesn't remove the risk. We've had no confirmed bans among our clients so far; that's our record, not a guarantee. Our service policy explains more." },
   { q: "Can I check on my order without an account?", a: "Yes. Every ticket has a private tracking link. Anyone with the link can see the ticket and message on it, so keep it to yourself." },
 ];
 
 export default function Home() {
   const [services, setServices] = useState<BoostService[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<ReviewSummaryDto | null>(null);
 
   useEffect(() => {
     catalogClient.getServices().then(setServices).catch((e) => setError(errorMessage(e)));
+    // reviews are extra; the page works without them
+    reviewClient.public().then(setReviews).catch(() => setReviews(null));
   }, []);
 
   const hourly = services?.filter((s) => s.kind === "Hourly") ?? [];
@@ -79,7 +96,8 @@ export default function Home() {
       <section id="services" className="section scroll-mt-16">
         <Container size="4" px="4">
           <SectionTitle eyebrow="Services" title="Choose your coaching">
-            Two ways to climb. Pay for time with a coach, or pay per point for a guaranteed rating.
+            Two ways to climb. Pay for time with a coach, or pay per point for a guaranteed rating. Every ticket is
+            covered by our <Link to="/policy" className="underline">service policy</Link>.
           </SectionTitle>
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
           {!services && !error && <Text color="gray">Loading services…</Text>}
@@ -88,6 +106,69 @@ export default function Home() {
           {hourly.length > 0 && <ServiceGroup title="Hourly" services={hourly} />}
         </Container>
       </section>
+
+      <section id="coaches" className="section border-t border-white/10 scroll-mt-16">
+        <Container size="4" px="4">
+          <SectionTitle eyebrow="Our coaches" title="Meet the elite">
+            Our lead coaches have played at the top of the arena for years. We keep quality extremely high, and we keep
+            refining how we work so you get started sooner and reach your goal faster.
+          </SectionTitle>
+          <Grid columns={{ initial: "1", sm: "2" }} gap="5" className="max-w-4xl">
+            {coaches.map((c) => (
+              <div key={c.name} className="panel p-6 flex gap-5 items-start">
+                <div className="coach-avatar display text-3xl">{c.name[0]}</div>
+                <div>
+                  <Flex align="center" gap="2">
+                    <Text as="div" size="6" weight="bold">{c.name}</Text>
+                    <Badge size="1" variant="soft">Elite coach</Badge>
+                  </Flex>
+                  <Text as="p" size="2" color="gray" mt="2">{c.text}</Text>
+                </div>
+              </div>
+            ))}
+          </Grid>
+          <Grid columns={{ initial: "1", sm: "2" }} gap="5" mt="5" className="max-w-4xl">
+            {promises.map((p) => (
+              <Flex key={p.title} gap="3" align="start" className="px-1">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--accent-9)" }} />
+                <div>
+                  <Text as="div" size="3" weight="bold">{p.title}</Text>
+                  <Text as="div" size="2" color="gray">{p.text}</Text>
+                </div>
+              </Flex>
+            ))}
+          </Grid>
+        </Container>
+      </section>
+
+      {!!reviews?.count && (
+        <section id="reviews" className="section border-t border-white/10 scroll-mt-16">
+          <Container size="4" px="4">
+            <SectionTitle eyebrow="Reviews" title="What our customers say">
+              Every review comes from a customer with a completed ticket.
+            </SectionTitle>
+            <Flex align="center" gap="3" mb="6">
+              <span className="display text-5xl text-white">{reviews.average?.toFixed(1)}</span>
+              <div>
+                <Stars value={reviews.average ?? 0} />
+                <Text as="div" size="2" color="gray">from {reviews.count} review{reviews.count === 1 ? "" : "s"}</Text>
+              </div>
+            </Flex>
+            <Grid columns={{ initial: "1", sm: "2", lg: "3" }} gap="5">
+              {reviews.reviews?.map((r, i) => (
+                <figure key={i} className="panel p-6 flex flex-col gap-3">
+                  <Stars value={r.rating ?? 0} />
+                  <blockquote className="text-sm text-white/80 whitespace-pre-wrap flex-1">“{r.body}”</blockquote>
+                  <figcaption>
+                    <Text as="div" size="2" weight="bold">{r.authorName}</Text>
+                    <Text as="div" size="1" color="gray">{r.serviceName}{r.coachName && ` · coached by ${r.coachName}`}</Text>
+                  </figcaption>
+                </figure>
+              ))}
+            </Grid>
+          </Container>
+        </section>
+      )}
 
       <section className="section border-y border-white/10 bg-[#0c0d13]">
         <Container size="4" px="4">
@@ -101,6 +182,27 @@ export default function Home() {
               </div>
             ))}
           </Grid>
+        </Container>
+      </section>
+
+      <section className="section pb-0">
+        <Container size="4" px="4">
+          <div className="panel p-6 md:p-8 flex flex-col md:flex-row gap-6 md:items-center justify-between"
+            style={{ borderColor: "color-mix(in srgb, var(--amber-9) 45%, transparent)" }}>
+            <div className="max-w-2xl">
+              <div className="eyebrow mb-2" style={{ color: "var(--amber-11)" }}>Transparency</div>
+              <h2 className="display text-3xl md:text-4xl text-white">Know the risks before you buy</h2>
+              <Text as="p" size="2" color="gray" mt="3">
+                Real-money trading (RMT) is against Blizzard's terms and can get an account banned, whoever you buy
+                from. We keep you on your own character and never ask for your login, and we've had no confirmed bans
+                among our clients so far. That's our record, not a promise, so we want you to decide with the full
+                picture.
+              </Text>
+            </div>
+            <Button asChild size="3" variant="soft" color="amber" className="shrink-0">
+              <Link to="/policy#risks">Read our risk policy</Link>
+            </Button>
+          </div>
         </Container>
       </section>
 

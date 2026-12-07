@@ -9,6 +9,7 @@ import { useAuth } from "../auth/context";
 import { P } from "../permissions";
 import { describeTicket, kindLabel } from "../tickets";
 import PageHeader from "../components/PageHeader";
+import PolicyConsent from "../components/PolicyConsent";
 
 type Mode = "self" | "customer";
 
@@ -29,15 +30,24 @@ export default function PlaceOrder() {
   const [characterUrl, setCharacterUrl] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [notes, setNotes] = useState("");
+  const [acceptPolicy, setAcceptPolicy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<OrderStatusDto | null>(null);
   const [placedForCustomer, setPlacedForCustomer] = useState<AdvertisedTicketDto | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
 
+  // the returning-customer discount; tickets for customers off the site don't get it
+  const [discountPercent, setDiscountPercent] = useState(0);
+
   useEffect(() => {
     catalogClient.getServices().then(setServices).catch((e) => setError(errorMessage(e)));
   }, []);
+
+  useEffect(() => {
+    if (!canSelf) return;
+    orderClient.myDiscount().then((d) => setDiscountPercent(d.percent ?? 0)).catch(() => setDiscountPercent(0));
+  }, [canSelf]);
 
   const service = services.find((s) => String(s.id) === serviceId);
   const hourly = service?.kind === "Hourly";
@@ -47,6 +57,10 @@ export default function PlaceOrder() {
     : hourly ? Number(hours) * (service.pricePerHour ?? 0)
     : targetRating && target > current ? (target - current) * (service.pricePerPoint ?? 0)
     : null;
+  // the server works out the real price; this mirrors it for the summary
+  const discountPct = mode === "self" ? discountPercent : 0;
+  const discount = estimate !== null ? Math.round(estimate * discountPct) / 100 : 0;
+  const total = estimate !== null ? estimate - discount : null;
 
   function switchMode(m: Mode) {
     setMode(m);
@@ -89,7 +103,7 @@ export default function PlaceOrder() {
     }
     // the ticket exists now; send the buyer to Stripe to pay for it
     try {
-      const checkout = await paymentClient.startCheckout(order.trackingCode);
+      const checkout = await paymentClient.startCheckout(order.trackingCode, acceptPolicy);
       window.location.assign(checkout.url!);
     } catch (err) {
       setPlaced(order);
@@ -257,13 +271,24 @@ export default function PlaceOrder() {
               </div>
             ) : <Text size="2" color="gray">Choose a service to see the price.</Text>}
             <div className="border-t border-white/10 pt-4">
+              {discountPct > 0 && estimate !== null && estimate > 0 && (
+                <Flex direction="column" gap="1" mb="3">
+                  <Flex justify="between"><Text size="2" color="gray">Price</Text><Text size="2">{formatPrice(estimate)}</Text></Flex>
+                  <Flex justify="between">
+                    <Text size="2" color="green">Returning customer {discountPct}% off</Text>
+                    <Text size="2" color="green">−{formatPrice(discount)}</Text>
+                  </Flex>
+                </Flex>
+              )}
               <Text as="div" size="1" color="gray">Total</Text>
               <Text as="div" className="display text-4xl text-white">
-                {estimate !== null && estimate > 0 ? formatPrice(estimate) : "—"}
+                {total !== null && total > 0 ? formatPrice(total) : "—"}
               </Text>
             </div>
+            {/* advertisers' customers accept the policy themselves when they pay from the ticket link */}
+            {mode === "self" && <PolicyConsent checked={acceptPolicy} onChange={setAcceptPolicy} />}
             {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-            <Button type="submit" size="3" disabled={submitting || !serviceId}>
+            <Button type="submit" size="3" disabled={submitting || !serviceId || (mode === "self" && !acceptPolicy)}>
               {submitting ? "Opening ticket…" : mode === "customer" ? "Open ticket for customer" : "Continue to payment"}
             </Button>
             <ul className="flex flex-col gap-1.5 text-xs text-white/60">

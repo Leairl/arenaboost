@@ -39,6 +39,8 @@ public class AdminOrderDto : OrderStatusDto
     public string DiscordId { get; set; } = "";
     public string? Notes { get; set; }
     public string? StripePaymentIntentId { get; set; }
+    // the payment in the Stripe dashboard
+    public string? StripePaymentUrl { get; set; }
     public string? BuyerName { get; set; }
     public string? AdvertiserName { get; set; }
     public string? BoosterName { get; set; }
