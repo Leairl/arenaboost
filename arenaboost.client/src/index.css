@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+
+/* type and surfaces on top of Radix Themes */
+.radix-themes {
+  --default-font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --heading-font-family: "Barlow Condensed", "Inter Variable", ui-sans-serif, sans-serif;
+  --heading-letter-spacing: 0.01em;
+}
+.dark, .dark-theme {
+  --color-background: #0a0b10;
+  --color-panel-solid: #11131a;
+}
+
+body {
+  background: #0a0b10;
+}
+
+/* big uppercase headlines */
+.display {
+  font-family: var(--heading-font-family);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 0.95;
+}
+
+/* small uppercase label above a heading */
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-11);
+}
+
+/* hero backdrop: accent glow plus a faint grid */
+.hero-bg {
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, color-mix(in srgb, var(--accent-9) 28%, transparent), transparent 70%),
+    radial-gradient(40rem 24rem at 95% 10%, rgba(34, 211, 238, 0.12), transparent 70%),
+    #0a0b10;
+  position: relative;
+  overflow: hidden;
+}
+.hero-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+  pointer-events: none;
+}
+
+/* panels: a quiet border that lights up on hover */
+.panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+}
+.panel-hover {
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+.panel-hover:hover {
+  border-color: color-mix(in srgb, var(--accent-9) 55%, transparent);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px -12px color-mix(in srgb, var(--accent-9) 35%, transparent);
+}
+
+/* artwork band at the top of a service card */
+.card-art {
+  position: relative;
+  height: 120px;
+  border-radius: 13px 13px 0 0;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px 18px;
+}
+.card-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 14px);
+  pointer-events: none;
+}
+.card-art-hourly {
+  background: radial-gradient(18rem 9rem at 85% 0%, rgba(139, 92, 246, 0.55), transparent 70%), linear-gradient(135deg, #1b1433, #0f0d1c);
+}
+.card-art-guaranteed {
+  background: radial-gradient(18rem 9rem at 85% 0%, color-mix(in srgb, var(--accent-9) 65%, transparent), transparent 70%), linear-gradient(135deg, #0d1a33, #0a0f1c);
+}
+
+.section {
+  padding-block: 4.5rem;
+}

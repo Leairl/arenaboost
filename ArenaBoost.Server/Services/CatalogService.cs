@@ -1,0 +1,68 @@
+using ArenaBoost.Server.Data;
+using ArenaBoost.Server.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArenaBoost.Server.Services;
+
+// the only class that reads and writes the services table
+public class CatalogService(AppDbContext db)
+{
+    public Task<List<BoostService>> GetActive() =>
+        db.Services.AsNoTracking()
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.Game).ThenBy(s => s.Name)
+            .ToListAsync();
+
+    public Task<BoostService?> Get(long id) =>
+        db.Services.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
+
+    // every service, inactive ones included, for the admin area
+    public Task<List<BoostService>> GetAll() =>
+        db.Services.AsNoTracking()
+            .OrderByDescending(s => s.IsActive).ThenBy(s => s.Game).ThenBy(s => s.Name)
+            .ToListAsync();
+
+    public async Task<BoostService> Create(ServiceInput input)
+    {
+        Validate(input);
+        var service = new BoostService { CreatedAt = DateTimeOffset.UtcNow };
+        Apply(service, input);
+        db.Services.Add(service);
+        await db.SaveChangesAsync();
+        return service;
+    }
+
+    // returns null when there is no such service
+    public async Task<BoostService?> Update(long id, ServiceInput input)
+    {
+        Validate(input);
+        var service = await db.Services.FirstOrDefaultAsync(s => s.Id == id);
+        if (service is null) return null;
+        Apply(service, input);
+        await db.SaveChangesAsync();
+        return service;
+    }
+
+    private static void Validate(ServiceInput input)
+    {
+        if (input.MaxRating <= input.MinRating)
+            throw new OrderValidationException("Max rating must be higher than min rating.");
+        if (input.Kind == ServiceKind.Hourly && input.PricePerHour <= 0)
+            throw new OrderValidationException("Hourly services need a price per hour.");
+        if (input.Kind == ServiceKind.GuaranteedRating && input.PricePerPoint <= 0)
+            throw new OrderValidationException("Guaranteed-rating services need a price per point.");
+    }
+
+    private static void Apply(BoostService s, ServiceInput input)
+    {
+        s.Game = input.Game.Trim();
+        s.Name = input.Name.Trim();
+        s.Description = input.Description.Trim();
+        s.Kind = input.Kind;
+        s.MinRating = input.MinRating;
+        s.MaxRating = input.MaxRating;
+        s.PricePerPoint = input.PricePerPoint;
+        s.PricePerHour = input.PricePerHour;
+        s.IsActive = input.IsActive;
+    }
+}

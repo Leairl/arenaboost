@@ -1,0 +1,279 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router";
+import {
+  Button, Callout, Card, Code, Flex, Grid, Heading, SegmentedControl, Select, Text, TextArea, TextField,
+} from "@radix-ui/themes";
+import type { AdvertisedTicketDto, BoostService, OrderStatusDto } from "../clients/ArenaBoost";
+import { catalogClient, errorMessage, formatPrice, orderClient, paymentClient } from "../api";
+import { useAuth } from "../auth/context";
+import { P } from "../permissions";
+import { describeTicket, kindLabel } from "../tickets";
+import PageHeader from "../components/PageHeader";
+
+type Mode = "self" | "customer";
+
+export default function PlaceOrder() {
+  const { user, can } = useAuth();
+  const [params] = useSearchParams();
+  const canSelf = can(P.ticketsCreate);
+  const canCustomer = can(P.ticketsCreateForCustomer);
+  const [mode, setMode] = useState<Mode>(
+    canCustomer && (!canSelf || params.get("for") === "customer") ? "customer" : "self");
+
+  const [services, setServices] = useState<BoostService[]>([]);
+  const [serviceId, setServiceId] = useState(params.get("service") ?? "");
+  const [hours, setHours] = useState("2");
+  const [currentRating, setCurrentRating] = useState("");
+  const [targetRating, setTargetRating] = useState("");
+  const [discordId, setDiscordId] = useState(mode === "self" ? user?.discordId ?? "" : "");
+  const [characterUrl, setCharacterUrl] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [placed, setPlaced] = useState<OrderStatusDto | null>(null);
+  const [placedForCustomer, setPlacedForCustomer] = useState<AdvertisedTicketDto | null>(null);
+  const [payError, setPayError] = useState<string | null>(null);
+
+  useEffect(() => {
+    catalogClient.getServices().then(setServices).catch((e) => setError(errorMessage(e)));
+  }, []);
+
+  const service = services.find((s) => String(s.id) === serviceId);
+  const hourly = service?.kind === "Hourly";
+  const current = Number(currentRating);
+  const target = Number(targetRating);
+  const estimate = !service ? null
+    : hourly ? Number(hours) * (service.pricePerHour ?? 0)
+    : targetRating && target > current ? (target - current) * (service.pricePerPoint ?? 0)
+    : null;
+
+  function switchMode(m: Mode) {
+    setMode(m);
+    setDiscordId(m === "self" ? user?.discordId ?? "" : "");
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    const request = {
+      serviceId: Number(serviceId),
+      hours: hourly ? Number(hours) : undefined,
+      currentRating: currentRating ? current : 0,
+      targetRating: hourly ? undefined : target,
+      discordId,
+      characterUrl,
+      customerName: mode === "customer" ? customerName : undefined,
+      notes: notes || undefined,
+    };
+
+    if (mode === "customer") {
+      try {
+        setPlacedForCustomer(await orderClient.placeForCustomer(request));
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    let order: OrderStatusDto;
+    try {
+      order = await orderClient.place(request);
+    } catch (err) {
+      setError(errorMessage(err));
+      setSubmitting(false);
+      return;
+    }
+    // the ticket exists now; send the buyer to Stripe to pay for it
+    try {
+      const checkout = await paymentClient.startCheckout(order.trackingCode);
+      window.location.assign(checkout.url!);
+    } catch (err) {
+      setPlaced(order);
+      setPayError(errorMessage(err));
+      setSubmitting(false);
+    }
+  }
+
+  if (placedForCustomer) {
+    const link = `${window.location.origin}/track/${placedForCustomer.trackingCode}`;
+    return (
+      <Card size="3" className="max-w-xl">
+        <Flex direction="column" gap="3">
+          <Heading size="5">Ticket {placedForCustomer.reference} opened</Heading>
+          <Text>
+            {placedForCustomer.serviceName}, {describeTicket(placedForCustomer)}, for{" "}
+            <strong>{placedForCustomer.customerName}</strong> at <strong>{formatPrice(placedForCustomer.quotedPrice)}</strong>.
+            {placedForCustomer.earning != null && <> You earn <strong>{formatPrice(placedForCustomer.earning)}</strong>.</>}
+          </Text>
+          <Text>
+            Send the customer this link. They can pay and message you there without an account. Anyone with the link can
+            see the ticket, so send it only to them.
+          </Text>
+          <Code size="3" className="break-all">{link}</Code>
+          <Flex gap="3">
+            <Button onClick={() => navigator.clipboard.writeText(link)}>Copy link</Button>
+            <Button asChild variant="soft"><Link to="/advertiser">Back to my tickets</Link></Button>
+          </Flex>
+        </Flex>
+      </Card>
+    );
+  }
+
+  if (placed) {
+    return (
+      <Card size="3" className="max-w-xl">
+        <Flex direction="column" gap="3">
+          <Heading size="5">Ticket {placed.reference} opened</Heading>
+          {payError && (
+            <Callout.Root color="amber">
+              <Callout.Text>We couldn't open the payment page: {payError} You can pay later from the ticket page.</Callout.Text>
+            </Callout.Root>
+          )}
+          <Text>
+            {placed.serviceName}, {describeTicket(placed)}, quoted at <strong>{formatPrice(placed.quotedPrice)}</strong>.
+          </Text>
+          <Button asChild className="self-start">
+            <Link to={`/track/${placed.trackingCode}`}>Go to the ticket</Link>
+          </Button>
+        </Flex>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader eyebrow="New ticket" title="Open a ticket"
+        subtitle="Tell us what you want and where to find you. You pay on the next step, through Stripe." />
+      <form onSubmit={submit}>
+        <Grid columns={{ initial: "1", md: "3" }} gap="5" align="start">
+          <Card size="3" className="md:col-span-2">
+            <Flex direction="column" gap="4">
+
+              {canSelf && canCustomer && (
+                <SegmentedControl.Root value={mode} onValueChange={(v) => switchMode(v as Mode)}>
+                  <SegmentedControl.Item value="self">For me</SegmentedControl.Item>
+                  <SegmentedControl.Item value="customer">For a customer</SegmentedControl.Item>
+                </SegmentedControl.Root>
+              )}
+              {mode === "customer" && (
+                <Text size="2" color="gray">
+                  For a customer who doesn't want to file on the site. You'll get a link to send them so they can pay.
+                </Text>
+              )}
+
+              <label className="flex flex-col gap-1">
+                <Text size="2" weight="medium">Service</Text>
+                <Select.Root value={serviceId} onValueChange={setServiceId} required>
+                  <Select.Trigger placeholder="Choose a service" />
+                  <Select.Content>
+                    {services.map((s) => (
+                      <Select.Item key={s.id} value={String(s.id)}>
+                        {s.name} ({s.kind ? kindLabel[s.kind] : ""})
+                      </Select.Item>
+                    ))}
+                  </Select.Content>
+                </Select.Root>
+              </label>
+
+              {hourly ? (
+                <Flex gap="3">
+                  <label className="flex flex-col gap-1 flex-1">
+                    <Text size="2" weight="medium">Hours</Text>
+                    <TextField.Root type="number" min={1} max={50} value={hours}
+                      onChange={(e) => setHours(e.target.value)} required />
+                  </label>
+                  <label className="flex flex-col gap-1 flex-1">
+                    <Text size="2" weight="medium">Current rating (optional)</Text>
+                    <TextField.Root type="number" min={0} max={10000} value={currentRating}
+                      onChange={(e) => setCurrentRating(e.target.value)} />
+                  </label>
+                </Flex>
+              ) : (
+                <Flex gap="3">
+                  <label className="flex flex-col gap-1 flex-1">
+                    <Text size="2" weight="medium">Current rating</Text>
+                    <TextField.Root type="number" min={service?.minRating ?? 0} max={service?.maxRating}
+                      value={currentRating} onChange={(e) => setCurrentRating(e.target.value)} required />
+                  </label>
+                  <label className="flex flex-col gap-1 flex-1">
+                    <Text size="2" weight="medium">Target rating</Text>
+                    <TextField.Root type="number" min={service?.minRating ?? 0} max={service?.maxRating}
+                      value={targetRating} onChange={(e) => setTargetRating(e.target.value)} required />
+                  </label>
+                </Flex>
+              )}
+              {service && (
+                <Text size="1" color="gray">
+                  {hourly
+                    ? `Recommended for ratings ${service.minRating}–${service.maxRating}. Hourly play doesn't guarantee a rating.`
+                    : `Guaranteed from ${service.minRating} up to ${service.maxRating}.`}
+                </Text>
+              )}
+
+              {mode === "customer" && (
+                <label className="flex flex-col gap-1">
+                  <Text size="2" weight="medium">Customer's name</Text>
+                  <TextField.Root maxLength={80} value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)} required />
+                </label>
+              )}
+
+              <label className="flex flex-col gap-1">
+                <Text size="2" weight="medium">{mode === "customer" ? "Customer's Discord ID" : "Your Discord ID"}</Text>
+                <TextField.Root maxLength={120} placeholder="name or name#1234" value={discordId}
+                  onChange={(e) => setDiscordId(e.target.value)} required />
+                <Text size="1" color="gray">Admins add this account to a Discord group with the booster.</Text>
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <Text size="2" weight="medium">Link to the character to boost</Text>
+                <TextField.Root type="url" maxLength={300} placeholder="https://worldofwarcraft.blizzard.com/…/character/…"
+                  value={characterUrl} onChange={(e) => setCharacterUrl(e.target.value)} required />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <Text size="2" weight="medium">Notes (optional)</Text>
+                <TextArea maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Class, spec, preferred times…" />
+              </label>
+
+            </Flex>
+          </Card>
+
+          <div className="panel p-6 flex flex-col gap-4 md:sticky md:top-24">
+            <Text size="2" weight="bold" className="uppercase tracking-wider text-white/70">Summary</Text>
+            {service ? (
+              <div>
+                <Text as="div" size="4" weight="bold">{service.name}</Text>
+                <Text as="div" size="2" color="gray">
+                  {service.kind && kindLabel[service.kind]}
+                  {hourly ? ` · ${hours || 0} hour${Number(hours) === 1 ? "" : "s"}`
+                    : targetRating && target > current ? ` · ${current} → ${target}` : ""}
+                </Text>
+              </div>
+            ) : <Text size="2" color="gray">Choose a service to see the price.</Text>}
+            <div className="border-t border-white/10 pt-4">
+              <Text as="div" size="1" color="gray">Total</Text>
+              <Text as="div" className="display text-4xl text-white">
+                {estimate !== null && estimate > 0 ? formatPrice(estimate) : "—"}
+              </Text>
+            </div>
+            {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+            <Button type="submit" size="3" disabled={submitting || !serviceId}>
+              {submitting ? "Opening ticket…" : mode === "customer" ? "Open ticket for customer" : "Continue to payment"}
+            </Button>
+            <ul className="flex flex-col gap-1.5 text-xs text-white/60">
+              <li>✓ Secure card payment through Stripe</li>
+              <li>✓ We never ask for your account password</li>
+              <li>✓ Private Discord group with your booster</li>
+            </ul>
+          </div>
+        </Grid>
+      </form>
+    </>
+  );
+}

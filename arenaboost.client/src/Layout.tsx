@@ -1,0 +1,152 @@
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Badge, Button, Container, DropdownMenu, Flex, Grid, IconButton, Text } from "@radix-ui/themes";
+import classNames from "classnames";
+import { useAuth } from "./auth/context";
+import Logo from "./components/Logo";
+import { adminPermissions, P } from "./permissions";
+
+interface NavItem {
+  to: string;
+  label: string;
+  end?: boolean;
+  // shown only when the user has one of these; always shown when absent
+  anyOf?: string[];
+}
+
+const links: NavItem[] = [
+  { to: "/", label: "Services", end: true },
+  { to: "/tickets", label: "My tickets", anyOf: [P.ticketsViewOwn] },
+  { to: "/advertiser", label: "Advertiser", anyOf: [P.ticketsViewReferred] },
+  { to: "/booster", label: "Booster", anyOf: [P.ticketsViewOpen, P.ticketsViewAssigned] },
+  { to: "/admin", label: "Admin", anyOf: adminPermissions },
+  { to: "/track", label: "Track" },
+];
+
+export default function Layout() {
+  const { user, can, signOut } = useAuth();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const nav = links.filter((l) => !l.anyOf || can(...l.anyOf));
+  // the home page draws its own full-width sections
+  const fullWidth = pathname === "/";
+  const canOrder = !user?.signedIn || can(P.ticketsCreate, P.ticketsCreateForCustomer);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0a0b10]/80 backdrop-blur-md">
+        <Container size="4" px="4">
+          <Flex align="center" justify="between" py="3" gap="4">
+            <Flex align="center" gap="6">
+              <Logo />
+              <nav className="hidden md:flex gap-1 items-center">
+                {nav.map((l) => (
+                  <NavLink
+                    key={l.to}
+                    to={l.to}
+                    end={l.end}
+                    className={({ isActive }) => classNames(
+                      "text-sm font-medium px-3 py-1.5 rounded-md transition-colors",
+                      isActive ? "text-white bg-white/10" : "text-white/65 hover:text-white hover:bg-white/5",
+                    )}
+                  >
+                    {l.label}
+                  </NavLink>
+                ))}
+              </nav>
+            </Flex>
+
+            <Flex align="center" gap="3">
+              {canOrder && (
+                <Button asChild size="2" className="hidden! sm:inline-flex!">
+                  <Link to="/order">Get boosted</Link>
+                </Button>
+              )}
+              {user?.signedIn ? (
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger>
+                    <Button variant="soft" color="gray" size="2">
+                      {user.displayName} <DropdownMenu.TriggerIcon />
+                    </Button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end">
+                    <DropdownMenu.Label>
+                      <Flex gap="2" align="center">{user.email} <Badge size="1">{user.role}</Badge></Flex>
+                    </DropdownMenu.Label>
+                    <DropdownMenu.Item onSelect={() => navigate("/profile")}>Profile</DropdownMenu.Item>
+                    <DropdownMenu.Separator />
+                    <DropdownMenu.Item onSelect={async () => { await signOut(); navigate("/"); }}>Sign out</DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              ) : user && (
+                <Button asChild size="2" variant="soft" color="gray"><Link to="/signin">Sign in</Link></Button>
+              )}
+              {/* small screens: the nav links in a menu */}
+              <div className="md:hidden">
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger>
+                    <IconButton variant="soft" color="gray" aria-label="Menu">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8">
+                        <path d="M2 4h12M2 8h12M2 12h12" strokeLinecap="round" />
+                      </svg>
+                    </IconButton>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end">
+                    {nav.map((l) => <DropdownMenu.Item key={l.to} onSelect={() => navigate(l.to)}>{l.label}</DropdownMenu.Item>)}
+                    {canOrder && <DropdownMenu.Item onSelect={() => navigate("/order")}>Get boosted</DropdownMenu.Item>}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </div>
+            </Flex>
+          </Flex>
+        </Container>
+      </header>
+
+      <main className="flex-1">
+        {fullWidth ? <Outlet /> : (
+          <Container size="4" px="4" py="8">
+            <Outlet />
+          </Container>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
+
+function Footer() {
+  const columns = [
+    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/track", label: "Track a ticket" }] },
+    { title: "Account", links: [{ to: "/signin", label: "Sign in" }, { to: "/signup", label: "Create an account" }, { to: "/profile", label: "Profile" }] },
+    { title: "Work with us", links: [{ to: "/signup", label: "Become a booster" }, { to: "/signup", label: "Become an advertiser" }] },
+  ];
+  return (
+    <footer className="border-t border-white/10 bg-[#08090d]">
+      <Container size="4" px="4" py="9">
+        <Grid columns={{ initial: "1", sm: "2", md: "4" }} gap="6">
+          <Flex direction="column" gap="3">
+            <Logo />
+            <Text size="2" color="gray" className="max-w-xs">
+              Arena boosting for 2v2 and 3v3, by the hour or with a guaranteed rating. Paid securely through Stripe.
+            </Text>
+          </Flex>
+          {columns.map((c) => (
+            <Flex key={c.title} direction="column" gap="2">
+              <Text size="2" weight="bold" className="uppercase tracking-wider text-white/90">{c.title}</Text>
+              {c.links.map((l) => (
+                <Link key={l.label} to={l.to} className="text-sm text-white/55 hover:text-white transition-colors">{l.label}</Link>
+              ))}
+            </Flex>
+          ))}
+        </Grid>
+        <div className="border-t border-white/10 mt-8 pt-6 flex flex-col md:flex-row gap-2 justify-between">
+          <Text size="1" color="gray">© {new Date().getFullYear()} ArenaBoost. All rights reserved.</Text>
+          <Text size="1" color="gray" className="max-w-xl md:text-right">
+            ArenaBoost isn't affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of
+            Blizzard Entertainment, Inc.
+          </Text>
+        </div>
+      </Container>
+    </footer>
+  );
+}

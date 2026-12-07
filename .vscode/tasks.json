@@ -1,0 +1,70 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "db: up",
+      "detail": "Start Postgres in Docker and wait until it is healthy",
+      "type": "shell",
+      "command": "docker compose up -d --wait",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "db: down",
+      "detail": "Stop Postgres (data is kept)",
+      "type": "shell",
+      "command": "docker compose down",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "server: build",
+      "detail": "Debug build of the API (also regenerates the TypeScript client)",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/ArenaBoost.Server/ArenaBoost.Server.csproj",
+        "-c", "Debug",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile",
+      "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "server: prepare",
+      "detail": "Start the database, then build the API",
+      "dependsOrder": "sequence",
+      "dependsOn": ["db: up", "server: build"],
+      "problemMatcher": []
+    },
+    {
+      "label": "client: install",
+      "detail": "npm install in arenaboost.client",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/arenaboost.client" },
+      "problemMatcher": []
+    },
+    {
+      "label": "client: dev",
+      "detail": "Vite dev server on https://localhost:5173 (no debugger)",
+      "type": "shell",
+      "command": "[ -d node_modules ] || npm install; npm run dev",
+      "options": { "cwd": "${workspaceFolder}/arenaboost.client" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "VITE",
+          "endsPattern": "Local:"
+        }
+      }
+    }
+  ]
+}

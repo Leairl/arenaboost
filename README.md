@@ -1,0 +1,83 @@
+# ArenaBoost
+
+PvP boosting site: an ASP.NET Core 10 API with a React/Vite SPA and PostgreSQL. A single process serves both the API and the built SPA.
+
+```
+ArenaBoost.slnx
+├─ ArenaBoost.Server/    API: controllers → services → EF Core; serves the SPA
+├─ arenaboost.client/    Vite + React + TypeScript SPA
+├─ deploy/               systemd unit, remote-deploy.sh, server setup guide
+├─ docker-compose.yml    Postgres (local dev and production)
+└─ .github/workflows/deploy.yml
+```
+
+## Local development
+
+Needs the .NET 10 SDK, Node 22.22+ (26 LTS recommended) and Docker.
+
+```bash
+cp .env.example .env                 # set a password
+docker compose up -d --wait
+
+cd ArenaBoost.Server
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Database=arenaboost;Username=arenaboost;Password=<your password>"
+dotnet run                           # http://localhost:5059; migrations apply on start; Swagger UI at /swagger
+
+cd ../arenaboost.client
+npm install
+npm run dev                          # https://localhost:5173, proxies /api to the server
+```
+
+### From VS Code
+
+Copy `.env.example` to `.env` and set the password. Then open Run and Debug and pick **Full stack (DB + API + Client)**. It starts Postgres, builds the API and runs it under the debugger with the `http` launch profile and the connection string from `.env`. It also starts Vite and opens the site in your browser. With `.env` in place, you don't need `dotnet user-secrets`. You can also run **API (.NET)** or **Client (Vite)** on their own. The individual steps are tasks too (Terminal → Run Task): `db: up`, `db: down`, `server: build`, `client: dev`.
+
+## Accounts, roles and permissions
+
+People sign up at `/signup` and sign in at `/signin`. That uses ASP.NET Core Identity with a cookie session, stored in `users`, `roles` and the related tables.
+
+**Roles.** Every account has exactly one role:
+
+| Role | Does |
+|---|---|
+| **Buyer** | Everyone starts here. Sees services, opens tickets (Discord ID and character link required), pays, and messages on their tickets. |
+| **Booster** | Sees paid, open tickets with what they'd earn, and requests one. An admin approves one booster per ticket, then sets up a Discord group with the customer and marks it done. |
+| **Advertiser** | Earns 10% of every ticket they open for an off-site customer or refer through their `/signup?ref=` link. Messages those customers on the ticket. |
+| **Admin** | Everything. |
+
+At sign-up, people can ask to be a Booster or an Advertiser. They stay Buyers until an admin approves them on **Admin → Users**.
+
+**Permissions, like IAM policies.** Endpoints check permissions (`[HasPermission(Permissions.TicketsRequest)]`), never role names. Each role holds a set of permissions, which admins edit on **Admin → Roles**. The list lives in `Data/Permissions.cs`. Admin always has every permission. A permission change applies right away; a change to a user's role reaches their sessions within a minute.
+
+**Tickets.** An order is a ticket. Anyone with its tracking link can see it, pay for it and message on it, which is how an advertiser's off-site customer talks to them without an account. Boosters see a ticket's short reference, never its tracking link. Earnings are split when the ticket is placed: advertiser `Earnings__AdvertiserCutPercent` (default 10), booster the rest.
+
+**The first admin.** Sign up with your own account first. Then put its email in `Admin__Email` (in `.env` locally, in the server's env file in production) and sign in again. Do it in that order: there's no email confirmation, so anyone could claim an email that has no account yet. Once you're an admin, you can promote others on the Users tab.
+
+**Admin area** (`/admin`), each tab needing its permission:
+- **Tickets:** every ticket. **Manage** shows contact details, booster requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
+- **Services:** hourly (price per hour, recommended rating range) or guaranteed rating (price per point, rating range). Add, edit, or take off sale.
+- **Users:** change roles and approve role requests.
+- **Roles:** the role × permission grid.
+
+## Payments (Stripe)
+
+Placing an order sends the customer to Stripe Checkout. Orders start as **AwaitingPayment** and become **Open** once Stripe reports them paid. The tracking page has a Pay button for unpaid orders.
+
+Stripe reports a payment in two ways. The webhook (`/api/Payment/Webhook`) is the main one. When the customer comes back from Stripe, the tracking page also asks the server to check the session, so orders open locally without a webhook.
+
+For local testing, put your **test** keys in `.env` (`Stripe__SecretKey=sk_test_...`) and pay with card `4242 4242 4242 4242`. To test the webhook too, run `stripe listen --forward-to localhost:5059/api/Payment/Webhook` and put the `whsec_...` it prints in `Stripe__WebhookSecret`. Without a secret key, the site still runs but orders can't be paid online.
+
+## Working on the API
+
+- Each table has one service class that reads and writes it: `CatalogService` → `services`, `OrderService` → `orders`, `TicketRequestService` → `ticket_requests`, `TicketMessageService` → `ticket_messages`, `AccountService` → `users`/`user_roles` (through Identity), `PermissionService` → `roles`/`role_claims`. Controllers call services and never touch `AppDbContext`.
+- Protect an endpoint with `[HasPermission(Permissions.X)]`. To add a permission, add it to `Data/Permissions.cs` (and to `Defaults` if a role should start with it, plus a migration for the seed).
+- A Debug `dotnet build` regenerates the TypeScript client in `arenaboost.client/src/clients/ArenaBoost.ts`. Commit it; CI doesn't regenerate it.
+- Add a migration after changing entities: `dotnet ef migrations add <Name> -p ArenaBoost.Server`.
+
+## Not built yet
+
+- The seeded services in `AppDbContext` are samples. Replace them with your real catalog.
+
+## Deploying
+
+See [deploy/README.md](deploy/README.md).

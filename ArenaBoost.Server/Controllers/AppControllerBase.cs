@@ -1,0 +1,33 @@
+using ArenaBoost.Server.Models;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ArenaBoost.Server.Controllers;
+
+// turns the app's exceptions into status codes: rule broken 400, forbidden 403, missing 404, anything else 500
+public abstract class AppControllerBase(ILogger logger) : ControllerBase
+{
+    protected async Task<ActionResult<T>> Run<T>(Func<Task<ActionResult<T>>> action, string what)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (Exception ex) when (ex is OrderValidationException or AccountException)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (TicketForbiddenException ex)
+        {
+            return StatusCode(403, ex.Message);
+        }
+        catch (OrderNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to {What}", what);
+            return StatusCode(500, "An error occurred while processing your request.");
+        }
+    }
+}

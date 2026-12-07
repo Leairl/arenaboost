@@ -1,0 +1,311 @@
+using ArenaBoost.Server.Data;
+using ArenaBoost.Server.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArenaBoost.Server.Services;
+
+public class EarningsOptions
+{
+    // the advertiser's share of a ticket they opened or referred; the booster gets the rest
+    public decimal AdvertiserCutPercent { get; set; } = 10m;
+}
+
+// the only class that reads and writes the orders table (tickets)
+public class OrderService(
+    AppDbContext db,
+    CatalogService catalog,
+    AccountService accounts,
+    Microsoft.Extensions.Options.IOptions<EarningsOptions> earnings)
+{
+    // a buyer opening a ticket for themselves; a buyer an advertiser referred is credited to that advertiser
+    public async Task<OrderStatusDto> Place(PlaceOrderRequest request, AppUser buyer)
+    {
+        var advertiserId = await accounts.ReferringAdvertiser(buyer);
+        var (order, service) = await Build(request, buyer.DisplayName, buyerId: buyer.Id, advertiserId);
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        return Fill(new OrderStatusDto(), order, service);
+    }
+
+    // an advertiser opening a ticket for a customer who won't use the site; they send the customer the tracking link
+    public async Task<AdvertisedTicketDto> PlaceForCustomer(PlaceOrderRequest request, AppUser advertiser)
+    {
+        if (string.IsNullOrWhiteSpace(request.CustomerName))
+            throw new OrderValidationException("Enter the customer's name.");
+        var (order, service) = await Build(request, request.CustomerName, buyerId: null, advertiserId: advertiser.Id);
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        return ToAdvertised(order, service, includeEarning: true);
+    }
+
+    public async Task<OrderStatusDto?> GetByTrackingCode(Guid trackingCode)
+    {
+        var order = await Find(trackingCode);
+        return order is null ? null : Fill(new OrderStatusDto(), order, await catalog.Get(order.ServiceId));
+    }
+
+    public Task<Order?> Find(Guid trackingCode) =>
+        db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
+
+    public Task<Order?> FindById(long id) =>
+        db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id);
+
+    public Task<Order?> FindByReference(string reference) =>
+        db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper());
+
+    public async Task<List<OrderStatusDto>> ListMine(long buyerId)
+    {
+        var (list, services) = await Load(db.Orders.Where(o => o.BuyerId == buyerId));
+        return list.Select(o => Fill(new OrderStatusDto(), o, services.GetValueOrDefault(o.ServiceId))).ToList();
+    }
+
+    public async Task<(List<AdvertisedTicketDto> Tickets, EarningsDto Earnings)> ListAdvertised(long advertiserId, bool includeEarnings)
+    {
+        var (list, services) = await Load(db.Orders.Where(o => o.AdvertiserId == advertiserId));
+        var tickets = list.Select(o => ToAdvertised(o, services.GetValueOrDefault(o.ServiceId), includeEarnings)).ToList();
+        return (tickets, Sum(list, o => o.AdvertiserEarning));
+    }
+
+    // paid tickets no booster has yet, oldest first
+    public async Task<List<(Order Order, BoardTicketDto Dto)>> ListOpen(bool includeEarnings)
+    {
+        var (list, services) = await Load(
+            db.Orders.Where(o => o.Status == OrderStatus.Open && o.BoosterId == null), newestFirst: false);
+        return list.Select(o => (o, FillBoard(new BoardTicketDto(), o, services.GetValueOrDefault(o.ServiceId), includeEarnings))).ToList();
+    }
+
+    public async Task<(List<BoosterJobDto> Jobs, EarningsDto Earnings)> ListAssigned(long boosterId, bool includeEarnings)
+    {
+        var (list, services) = await Load(db.Orders.Where(o => o.BoosterId == boosterId));
+        var jobs = list.Select(o =>
+        {
+            var dto = FillBoard(new BoosterJobDto(), o, services.GetValueOrDefault(o.ServiceId), includeEarnings);
+            dto.Status = o.Status;
+            dto.DiscordGroupReadyAt = o.DiscordGroupReadyAt;
+            return dto;
+        }).ToList();
+        return (jobs, Sum(list, o => o.BoosterEarning));
+    }
+
+    // newest first, optionally only one status, for the admin area; requests are filled in by TicketRequestService
+    public async Task<List<(Order Order, AdminOrderDto Dto)>> ListForAdmin(OrderStatus? status)
+    {
+        var query = db.Orders.AsQueryable();
+        if (status is not null) query = query.Where(o => o.Status == status);
+        var (list, services) = await Load(query);
+        var names = await accounts.Names(list.SelectMany(o => new[] { o.BuyerId, o.AdvertiserId, o.BoosterId }));
+        return list.Select(o => (o, ToAdminDto(o, services.GetValueOrDefault(o.ServiceId), names))).ToList();
+    }
+
+    public async Task<AdminOrderDto> ToAdminDto(Order order)
+    {
+        var names = await accounts.Names([order.BuyerId, order.AdvertiserId, order.BoosterId]);
+        return ToAdminDto(order, await catalog.Get(order.ServiceId), names);
+    }
+
+    // an admin moving a ticket along; moving an unpaid one forward records it as paid outside Stripe
+    public async Task<Order?> SetStatus(Guid trackingCode, OrderStatus status)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
+        if (order is null) return null;
+        var now = DateTimeOffset.UtcNow;
+        if (order.PaidAt is null && status is OrderStatus.Open or OrderStatus.InProgress or OrderStatus.Completed)
+            order.PaidAt = now;
+        order.Status = status;
+        order.UpdatedAt = now;
+        await db.SaveChangesAsync();
+        return order;
+    }
+
+    // gives an open ticket to a booster; false when it's no longer open or already taken
+    public async Task<bool> AssignBooster(long orderId, long boosterId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var updated = await db.Orders
+            .Where(o => o.Id == orderId && o.Status == OrderStatus.Open && o.BoosterId == null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.BoosterId, boosterId)
+                .SetProperty(o => o.Status, OrderStatus.InProgress)
+                .SetProperty(o => o.UpdatedAt, now));
+        return updated > 0;
+    }
+
+    public async Task<Order?> MarkDiscordGroupReady(Guid trackingCode)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
+        if (order is null) return null;
+        if (order.BoosterId is null)
+            throw new OrderValidationException("Approve a booster for this ticket first.");
+        order.DiscordGroupReadyAt ??= DateTimeOffset.UtcNow;
+        order.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        return order;
+    }
+
+    public async Task SetCheckoutSession(long orderId, string sessionId)
+    {
+        await db.Orders.Where(o => o.Id == orderId).ExecuteUpdateAsync(u => u
+            .SetProperty(o => o.StripeCheckoutSessionId, sessionId)
+            .SetProperty(o => o.UpdatedAt, DateTimeOffset.UtcNow));
+    }
+
+    // moves a ticket from AwaitingPayment to Open; safe to call more than once for the same payment
+    public async Task<bool> MarkPaid(Guid trackingCode, string? sessionId, string? paymentIntentId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var updated = await db.Orders
+            .Where(o => o.TrackingCode == trackingCode && o.Status == OrderStatus.AwaitingPayment)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.Status, OrderStatus.Open)
+                .SetProperty(o => o.PaidAt, now)
+                .SetProperty(o => o.StripeCheckoutSessionId, o => sessionId ?? o.StripeCheckoutSessionId)
+                .SetProperty(o => o.StripePaymentIntentId, paymentIntentId)
+                .SetProperty(o => o.UpdatedAt, now));
+        return updated > 0;
+    }
+
+    // "Rating 1500 to 1800" or "3 hours", for receipts
+    public static string Describe(Order o) =>
+        o.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")}" : $"Rating {o.CurrentRating} to {o.TargetRating}";
+
+    private async Task<(Order Order, BoostService Service)> Build(
+        PlaceOrderRequest request, string customerName, long? buyerId, long? advertiserId)
+    {
+        var service = await catalog.Get(request.ServiceId);
+        if (service is null || !service.IsActive)
+            throw new OrderValidationException("That service isn't available.");
+
+        if (!Uri.TryCreate(request.CharacterUrl.Trim(), UriKind.Absolute, out var characterUrl)
+            || characterUrl.Scheme is not ("http" or "https"))
+            throw new OrderValidationException("Character link must be a web address starting with https://.");
+
+        int? hours = null;
+        var target = 0;
+        decimal price;
+        if (service.Kind == ServiceKind.Hourly)
+        {
+            if (request.Hours is not { } h) throw new OrderValidationException("Choose how many hours.");
+            hours = h;
+            price = h * service.PricePerHour;
+        }
+        else
+        {
+            if (request.TargetRating is not { } t || t <= request.CurrentRating)
+                throw new OrderValidationException("Target rating must be higher than current rating.");
+            if (request.CurrentRating < service.MinRating || t > service.MaxRating)
+                throw new OrderValidationException($"{service.Name} covers ratings {service.MinRating} to {service.MaxRating}.");
+            target = t;
+            price = (t - request.CurrentRating) * service.PricePerPoint;
+        }
+        price = Math.Round(price, 2);
+
+        var advertiserEarning = advertiserId is null
+            ? 0m
+            : Math.Round(price * earnings.Value.AdvertiserCutPercent / 100m, 2);
+
+        var now = DateTimeOffset.UtcNow;
+        var order = new Order
+        {
+            TrackingCode = Guid.NewGuid(),
+            Reference = AccountService.RandomCode(8),
+            ServiceId = service.Id,
+            BuyerId = buyerId,
+            AdvertiserId = advertiserId,
+            CustomerName = customerName.Trim(),
+            DiscordId = request.DiscordId.Trim(),
+            CharacterUrl = characterUrl.ToString(),
+            CurrentRating = request.CurrentRating,
+            TargetRating = target,
+            Hours = hours,
+            QuotedPrice = price,
+            AdvertiserEarning = advertiserEarning,
+            BoosterEarning = price - advertiserEarning,
+            Status = OrderStatus.AwaitingPayment,
+            Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        return (order, service);
+    }
+
+    private async Task<(List<Order>, Dictionary<long, BoostService>)> Load(IQueryable<Order> query, bool newestFirst = true)
+    {
+        query = query.AsNoTracking();
+        query = newestFirst ? query.OrderByDescending(o => o.CreatedAt) : query.OrderBy(o => o.PaidAt ?? o.CreatedAt);
+        var list = await query.Take(500).ToListAsync();
+        var services = (await catalog.GetAll()).ToDictionary(s => s.Id);
+        return (list, services);
+    }
+
+    // earned = completed tickets; pending = paid tickets still in play
+    private static EarningsDto Sum(List<Order> list, Func<Order, decimal> amount) => new()
+    {
+        Earned = list.Where(o => o.Status == OrderStatus.Completed).Sum(amount),
+        Pending = list.Where(o => o.Status is OrderStatus.Open or OrderStatus.InProgress).Sum(amount),
+    };
+
+    private static AdvertisedTicketDto ToAdvertised(Order o, BoostService? s, bool includeEarning)
+    {
+        var dto = Fill(new AdvertisedTicketDto(), o, s);
+        dto.CustomerName = o.CustomerName;
+        dto.DiscordId = o.DiscordId;
+        dto.OpenedByAdvertiser = o.BuyerId is null;
+        dto.Earning = includeEarning ? o.AdvertiserEarning : null;
+        return dto;
+    }
+
+    private static AdminOrderDto ToAdminDto(Order o, BoostService? s, Dictionary<long, (string Name, string? DiscordId)> names)
+    {
+        var dto = Fill(new AdminOrderDto(), o, s);
+        dto.CustomerName = o.CustomerName;
+        dto.DiscordId = o.DiscordId;
+        dto.Notes = o.Notes;
+        dto.StripePaymentIntentId = o.StripePaymentIntentId;
+        dto.BuyerName = o.BuyerId is { } b ? names.GetValueOrDefault(b).Name : null;
+        dto.AdvertiserName = o.AdvertiserId is { } a ? names.GetValueOrDefault(a).Name : null;
+        if (o.BoosterId is { } booster && names.TryGetValue(booster, out var bn))
+        {
+            dto.BoosterName = bn.Name;
+            dto.BoosterDiscordId = bn.DiscordId;
+        }
+        dto.AdvertiserEarning = o.AdvertiserEarning;
+        dto.BoosterEarning = o.BoosterEarning;
+        dto.DiscordGroupReadyAt = o.DiscordGroupReadyAt;
+        return dto;
+    }
+
+    private static T Fill<T>(T dto, Order o, BoostService? s) where T : OrderStatusDto
+    {
+        dto.TrackingCode = o.TrackingCode;
+        dto.Reference = o.Reference;
+        dto.ServiceName = s?.Name ?? "";
+        dto.Game = s?.Game ?? "";
+        dto.ServiceKind = s?.Kind ?? ServiceKind.GuaranteedRating;
+        dto.CurrentRating = o.CurrentRating;
+        dto.TargetRating = o.TargetRating;
+        dto.Hours = o.Hours;
+        dto.CharacterUrl = o.CharacterUrl;
+        dto.QuotedPrice = o.QuotedPrice;
+        dto.Status = o.Status;
+        dto.PaidAt = o.PaidAt;
+        dto.CreatedAt = o.CreatedAt;
+        dto.UpdatedAt = o.UpdatedAt;
+        return dto;
+    }
+
+    private static T FillBoard<T>(T dto, Order o, BoostService? s, bool includeEarning) where T : BoardTicketDto
+    {
+        dto.Reference = o.Reference;
+        dto.ServiceName = s?.Name ?? "";
+        dto.Game = s?.Game ?? "";
+        dto.ServiceKind = s?.Kind ?? ServiceKind.GuaranteedRating;
+        dto.CurrentRating = o.CurrentRating;
+        dto.TargetRating = o.TargetRating;
+        dto.Hours = o.Hours;
+        dto.CharacterUrl = o.CharacterUrl;
+        dto.Notes = o.Notes;
+        dto.Earning = includeEarning ? o.BoosterEarning : null;
+        dto.PaidAt = o.PaidAt;
+        return dto;
+    }
+}

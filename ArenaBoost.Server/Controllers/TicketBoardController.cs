@@ -1,0 +1,65 @@
+using ArenaBoost.Server.Authorization;
+using ArenaBoost.Server.Data;
+using ArenaBoost.Server.Models;
+using ArenaBoost.Server.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ArenaBoost.Server.Controllers;
+
+// what advertisers and boosters see of the tickets they work on
+[ApiController]
+[Route("api/[controller]")]
+public class TicketBoardController(
+    OrderService orders,
+    TicketRequestService requests,
+    AccountService accounts,
+    PermissionService permissions,
+    ILogger<TicketBoardController> logger) : AppControllerBase(logger)
+{
+    [HttpGet("Advertiser")]
+    [HasPermission(Permissions.TicketsViewReferred)]
+    public Task<ActionResult<AdvertiserDashboardDto>> Advertiser() =>
+        Run<AdvertiserDashboardDto>(async () =>
+        {
+            var me = await Me();
+            var withEarnings = await Can(Permissions.EarningsView);
+            var (tickets, earnings) = await orders.ListAdvertised(me.Id, withEarnings);
+            return Ok(new AdvertiserDashboardDto
+            {
+                ReferralCode = await accounts.ReferralCode(User),
+                Tickets = tickets,
+                Earnings = withEarnings ? earnings : null,
+            });
+        }, "load the advertiser dashboard");
+
+    [HttpGet("Open")]
+    [HasPermission(Permissions.TicketsViewOpen)]
+    public Task<ActionResult<List<BoardTicketDto>>> Open() =>
+        Run<List<BoardTicketDto>>(async () =>
+            Ok(await requests.Board((await Me()).Id, await Can(Permissions.EarningsView))), "load open tickets");
+
+    [HttpPost("Request")]
+    [HasPermission(Permissions.TicketsRequest)]
+    public Task<ActionResult<List<BoardTicketDto>>> RequestTicket(RequestTicketRequest request) =>
+        Run<List<BoardTicketDto>>(async () =>
+        {
+            var me = await Me();
+            await requests.Request(request.Reference, me);
+            return Ok(await requests.Board(me.Id, await Can(Permissions.EarningsView)));
+        }, "request a ticket");
+
+    [HttpGet("MyJobs")]
+    [HasPermission(Permissions.TicketsViewAssigned)]
+    public Task<ActionResult<BoosterJobsDto>> MyJobs() =>
+        Run<BoosterJobsDto>(async () =>
+        {
+            var withEarnings = await Can(Permissions.EarningsView);
+            var (jobs, earnings) = await orders.ListAssigned((await Me()).Id, withEarnings);
+            return Ok(new BoosterJobsDto { Jobs = jobs, Earnings = withEarnings ? earnings : null });
+        }, "load the booster's jobs");
+
+    private async Task<bool> Can(string permission) => (await permissions.For(User)).Contains(permission);
+
+    private async Task<AppUser> Me() =>
+        await accounts.Get(User) ?? throw new AccountException("Please sign in again.");
+}
