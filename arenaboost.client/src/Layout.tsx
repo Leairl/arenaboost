@@ -140,9 +140,9 @@ function Footer() {
           ))}
         </Grid>
         <div className="border-t border-white/10 mt-8 pt-6 flex flex-col md:flex-row gap-2 justify-between">
-          <Text size="1" color="gray">© {new Date().getFullYear()} ArenaBoost. All rights reserved.</Text>
+          <Text size="1" color="gray">© {new Date().getFullYear()} ConquestCoaching. All rights reserved.</Text>
           <Text size="1" color="gray" className="max-w-xl md:text-right">
-            ArenaBoost isn't affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of
+            ConquestCoaching isn't affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of
             Blizzard Entertainment, Inc.
           </Text>
         </div>

@@ -1,4 +1,4 @@
-# Deploying ArenaBoost
+# Deploying ConquestCoaching
 
 Deploys run from GitHub Actions (**Actions → Deploy → Run workflow**). The workflow builds a self-contained linux-x64 bundle, copies it to the server over SSH, and runs `remote-deploy.sh`. That script unpacks the release under `/opt/arenaboost/releases/<sha>`, points the `current` symlink at it, and restarts the `arenaboost` systemd service. If `/healthz` doesn't come up, it switches back to the previous release.
 

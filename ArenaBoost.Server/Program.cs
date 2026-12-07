@@ -21,7 +21,7 @@ builder.Services.AddSerilog((services, lc) => lc
 // enums go over the wire as strings, so the generated TypeScript client gets string enums
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddOpenApiDocument(d => d.Title = "ArenaBoost API");   // NSwag
+builder.Services.AddOpenApiDocument(d => d.Title = "ConquestCoaching API");   // NSwag
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
 

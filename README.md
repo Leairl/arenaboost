@@ -1,4 +1,4 @@
-# ArenaBoost
+# ConquestCoaching
 
 PvP boosting site: an ASP.NET Core 10 API with a React/Vite SPA and PostgreSQL. A single process serves both the API and the built SPA.
 

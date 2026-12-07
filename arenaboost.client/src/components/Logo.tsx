@@ -19,10 +19,10 @@ export function LogoMark({ size = 28 }: { size?: number }) {
 
 export default function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5" aria-label="ArenaBoost home">
+    <Link to="/" className="flex items-center gap-2.5" aria-label="ConquestCoaching home">
       <LogoMark />
       <span className="display text-2xl text-white">
-        Arena<span style={{ color: "var(--accent-11)" }}>Boost</span>
+        Conquest<span style={{ color: "var(--accent-11)" }}>Coaching</span>
       </span>
     </Link>
   );
