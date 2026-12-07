@@ -1,0 +1,26 @@
+# secrets
+.env
+# dev HTTPS certificate and key exported by vite.config.ts
+*.key
+*.pem
+# personal Claude Code settings
+.claude/settings.local.json
+
+# Node
+node_modules/
+dist/
+
+# .NET
+bin/
+obj/
+out/
+*.user
+.vs/
+
+# publish output and deploy bundle
+release.tgz
+
+# editors / OS
+.idea/
+.DS_Store
+Thumbs.db
