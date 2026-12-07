@@ -1,0 +1,101 @@
+using System.Text.Json.Serialization;
+using ArenaBoost.Server.Data;
+using ArenaBoost.Server.Services;
+using Microsoft.AspNetCore.HttpOverrides;
+using ArenaBoost.Server.Authorization;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+
+var builder = WebApplication.CreateBuilder(args);
+var isNswag = builder.Environment.IsEnvironment("NSWAG");
+
+builder.Services.AddSerilog((services, lc) => lc
+    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext()
+    .WriteTo.Console());
+
+// enums go over the wire as strings, so the generated TypeScript client gets string enums
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddOpenApiDocument(d => d.Title = "ConquestCoaching API");   // NSwag
+builder.Services.AddDbContext<AppDbContext>(o =>
+    o.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
+
+// accounts: Identity with a cookie session; the SPA and API share one origin
+builder.Services.AddIdentity<AppUser, AppRole>(o =>
+    {
+        o.User.RequireUniqueEmail = true;
+        // length over complexity rules
+        o.Password.RequiredLength = 8;
+        o.Password.RequireDigit = false;
+        o.Password.RequireLowercase = false;
+        o.Password.RequireUppercase = false;
+        o.Password.RequireNonAlphanumeric = false;
+        o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.Name = "arenaboost_auth";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    o.SlidingExpiration = true;
+    // an API answers with status codes instead of redirecting to a login page
+    o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+});
+// role changes and sign-outs elsewhere reach existing sessions within a minute
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
+// roles hold permissions; [HasPermission] checks them (see Authorization/Permissions.cs)
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+builder.Services.AddScoped<PermissionService>();
+
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<CatalogService>();
+builder.Services.Configure<EarningsOptions>(builder.Configuration.GetSection("Earnings"));
+builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<TicketRequestService>();
+builder.Services.AddScoped<TicketMessageService>();
+builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection("Stripe"));
+builder.Services.AddScoped<PaymentService>();
+
+var app = builder.Build();
+
+// bring the database up to the latest migration; NSwag only needs the controllers, not a database
+if (!isNswag)
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
+
+// Nginx terminates TLS, so trust its X-Forwarded-* headers (loopback is trusted by default)
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
+app.UseDefaultFiles();
+app.UseStaticFiles();
+if (app.Environment.IsDevelopment())
+{
+    app.UseOpenApi();
+    app.UseSwaggerUi();
+}
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.MapGet("/healthz", async (AppDbContext db) =>
+    await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503))
+    .ExcludeFromDescription();
+app.MapFallbackToFile("/index.html");
+app.Run();

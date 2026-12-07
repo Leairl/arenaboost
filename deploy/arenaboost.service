@@ -1,0 +1,28 @@
+[Unit]
+Description=ArenaBoost website
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+WorkingDirectory=/opt/arenaboost/current/app
+ExecStart=/opt/arenaboost/current/app/ArenaBoost.Server
+EnvironmentFile=/etc/arenaboost/arenaboost.env
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment=DOTNET_NOLOGO=1
+Environment=HOME=/var/lib/arenaboost
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+SyslogIdentifier=arenaboost
+# throwaway user, read-only filesystem; the app only logs to the console
+DynamicUser=yes
+StateDirectory=arenaboost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

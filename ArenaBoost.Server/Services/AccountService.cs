@@ -1,0 +1,236 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using ArenaBoost.Server.Data;
+using ArenaBoost.Server.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArenaBoost.Server.Services;
+
+// the only class that reads and writes users and their roles (through Identity's managers)
+public class AccountService(
+    UserManager<AppUser> users,
+    SignInManager<AppUser> signIn,
+    PermissionService permissions,
+    IConfiguration config,
+    ILogger<AccountService> logger)
+{
+    public async Task<CurrentUserDto> Register(RegisterRequest request)
+    {
+        var requested = string.IsNullOrWhiteSpace(request.RequestedRole) ? null : request.RequestedRole.Trim();
+        if (requested is not null && !RoleNames.Requestable.Contains(requested))
+            throw new AccountException("You can only ask to be a Coach or an Advertiser.");
+
+        // a referral code that doesn't match an advertiser is ignored rather than refused
+        long? referredBy = null;
+        if (!string.IsNullOrWhiteSpace(request.ReferralCode))
+        {
+            var code = request.ReferralCode.Trim().ToUpperInvariant();
+            var advertiser = await users.Users.AsNoTracking().FirstOrDefaultAsync(u => u.ReferralCode == code);
+            if (advertiser is not null && await users.IsInRoleAsync(advertiser, RoleNames.Advertiser))
+                referredBy = advertiser.Id;
+        }
+
+        var user = new AppUser
+        {
+            UserName = request.Email.Trim(),
+            Email = request.Email.Trim(),
+            DisplayName = request.DisplayName.Trim(),
+            DiscordId = Clean(request.DiscordId),
+            RequestedRole = requested,
+            ReferredById = referredBy,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        var result = await users.CreateAsync(user, request.Password);
+        if (!result.Succeeded)
+            throw new AccountException(string.Join(" ", result.Errors.Select(e => e.Description)));
+
+        // everyone starts as a Buyer; Coach and Advertiser need an admin to approve them
+        Check(await users.AddToRoleAsync(user, RoleNames.Buyer));
+        await GrantAdminIfConfigured(user);
+        await signIn.SignInAsync(user, isPersistent: false);
+        return await Describe(user);
+    }
+
+    public async Task<CurrentUserDto> Login(LoginRequest request)
+    {
+        var user = await users.FindByEmailAsync(request.Email.Trim());
+        // the same message whether the email or the password is wrong
+        if (user is null) throw new AccountException("Wrong email or password.");
+
+        var result = await signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true);
+        if (result.IsLockedOut)
+            throw new AccountException("Too many failed attempts. Try again in 15 minutes.");
+        if (!result.Succeeded) throw new AccountException("Wrong email or password.");
+
+        if (await GrantAdminIfConfigured(user)) await signIn.RefreshSignInAsync(user);
+        return await Describe(user);
+    }
+
+    public Task Logout() => signIn.SignOutAsync();
+
+    public async Task<CurrentUserDto> Current(ClaimsPrincipal principal)
+    {
+        var user = await users.GetUserAsync(principal);
+        if (user is null) return new CurrentUserDto();
+
+        // an admin changed this user's role: reissue the cookie now instead of within the minute
+        var roles = await users.GetRolesAsync(user);
+        var cookieRoles = principal.FindAll(ClaimTypes.Role).Select(c => c.Value);
+        if (!roles.Order().SequenceEqual(cookieRoles.Order())) await signIn.RefreshSignInAsync(user);
+        return await Describe(user, roles);
+    }
+
+    public async Task<CurrentUserDto> UpdateProfile(ClaimsPrincipal principal, UpdateProfileRequest request)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new AccountException("Please sign in again.");
+        user.DisplayName = request.DisplayName.Trim();
+        user.DiscordId = Clean(request.DiscordId);
+        Check(await users.UpdateAsync(user));
+        return await Describe(user);
+    }
+
+    public async Task<AppUser?> Get(ClaimsPrincipal principal) =>
+        principal.Identity?.IsAuthenticated == true ? await users.GetUserAsync(principal) : null;
+
+    public static long? Id(ClaimsPrincipal principal) =>
+        long.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    // display names and Discord ids for a set of users, for lists that show who is on a ticket
+    public async Task<Dictionary<long, (string Name, string? DiscordId)>> Names(IEnumerable<long?> ids)
+    {
+        var set = ids.Where(i => i is not null).Select(i => i!.Value).Distinct().ToList();
+        if (set.Count == 0) return [];
+        return await users.Users.AsNoTracking()
+            .Where(u => set.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => (u.DisplayName, u.DiscordId));
+    }
+
+    // the advertiser who referred this buyer, if they are still an advertiser
+    public async Task<long?> ReferringAdvertiser(AppUser buyer)
+    {
+        if (buyer.ReferredById is not { } id) return null;
+        var advertiser = await users.FindByIdAsync(id.ToString());
+        return advertiser is not null && await users.IsInRoleAsync(advertiser, RoleNames.Advertiser) ? id : null;
+    }
+
+    public async Task<string> ReferralCode(ClaimsPrincipal principal)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new AccountException("Please sign in again.");
+        return await EnsureReferralCode(user);
+    }
+
+    public async Task<List<UserDto>> List()
+    {
+        var all = await users.Users.AsNoTracking().OrderByDescending(u => u.CreatedAt).Take(1000).ToListAsync();
+        var names = all.ToDictionary(u => u.Id, u => u.DisplayName);
+        var result = new List<UserDto>();
+        foreach (var u in all)
+        {
+            result.Add(new UserDto
+            {
+                Id = u.Id,
+                Email = u.Email ?? "",
+                DisplayName = u.DisplayName,
+                DiscordId = u.DiscordId,
+                Role = (await users.GetRolesAsync(u)).FirstOrDefault() ?? "",
+                RequestedRole = u.RequestedRole,
+                ReferredBy = u.ReferredById is { } r ? names.GetValueOrDefault(r) : null,
+                CreatedAt = u.CreatedAt,
+            });
+        }
+        return result;
+    }
+
+    // gives a user exactly one role and clears any pending role request; their sessions pick it up within a minute
+    public async Task<UserDto> SetRole(long actingUserId, long userId, string role)
+    {
+        if (!RoleNames.All.Contains(role)) throw new AccountException("There's no such role.");
+        if (actingUserId == userId) throw new AccountException("You can't change your own role.");
+        var user = await users.FindByIdAsync(userId.ToString()) ?? throw new AccountException("There's no such user.");
+
+        await SetSingleRole(user, role);
+        if (user.RequestedRole is not null)
+        {
+            user.RequestedRole = null;
+            Check(await users.UpdateAsync(user));
+        }
+        if (role == RoleNames.Advertiser) await EnsureReferralCode(user);
+        logger.LogInformation("User {ActingUserId} set user {UserId}'s role to {Role}", actingUserId, userId, role);
+        return (await List()).First(u => u.Id == userId);
+    }
+
+    public async Task<UserDto> DeclineRoleRequest(long userId)
+    {
+        var user = await users.FindByIdAsync(userId.ToString()) ?? throw new AccountException("There's no such user.");
+        user.RequestedRole = null;
+        Check(await users.UpdateAsync(user));
+        return (await List()).First(u => u.Id == userId);
+    }
+
+    private async Task<CurrentUserDto> Describe(AppUser user, IList<string>? roles = null)
+    {
+        roles ??= await users.GetRolesAsync(user);
+        return new CurrentUserDto
+        {
+            SignedIn = true,
+            Email = user.Email ?? "",
+            DisplayName = user.DisplayName,
+            DiscordId = user.DiscordId,
+            Role = roles.Contains(RoleNames.Admin) ? RoleNames.Admin : roles.FirstOrDefault() ?? "",
+            RequestedRole = user.RequestedRole,
+            Permissions = await permissions.For(roles),
+        };
+    }
+
+    private async Task SetSingleRole(AppUser user, string role)
+    {
+        var current = await users.GetRolesAsync(user);
+        var remove = current.Where(r => r != role).ToList();
+        if (remove.Count > 0) Check(await users.RemoveFromRolesAsync(user, remove));
+        if (!current.Contains(role)) Check(await users.AddToRoleAsync(user, role));
+        // ends the old role in every session at the next cookie check
+        Check(await users.UpdateSecurityStampAsync(user));
+    }
+
+    private async Task<string> EnsureReferralCode(AppUser user)
+    {
+        if (user.ReferralCode is not null) return user.ReferralCode;
+        // 32^8 codes; the unique index catches the near-impossible collision
+        user.ReferralCode = RandomCode(8);
+        Check(await users.UpdateAsync(user));
+        return user.ReferralCode;
+    }
+
+    // the account whose email matches Admin:Email becomes an admin; that is how the first admin is made
+    private async Task<bool> GrantAdminIfConfigured(AppUser user)
+    {
+        var adminEmail = config["Admin:Email"];
+        if (string.IsNullOrWhiteSpace(adminEmail)
+            || !string.Equals(user.Email, adminEmail.Trim(), StringComparison.OrdinalIgnoreCase)
+            || await users.IsInRoleAsync(user, RoleNames.Admin))
+            return false;
+
+        await SetSingleRole(user, RoleNames.Admin);
+        logger.LogInformation("Made {UserId} an admin (matches Admin:Email)", user.Id);
+        return true;
+    }
+
+    // no 0/O or 1/I, so codes read back without mistakes
+    public static string RandomCode(int length)
+    {
+        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        return string.Create(length, alphabet, (span, a) =>
+        {
+            for (var i = 0; i < span.Length; i++) span[i] = a[RandomNumberGenerator.GetInt32(a.Length)];
+        });
+    }
+
+    private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static void Check(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new AccountException(string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+}

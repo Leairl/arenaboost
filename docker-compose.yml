@@ -1,0 +1,31 @@
+# Postgres for local dev and production. The password comes from .env (not committed).
+name: arenaboost
+
+services:
+  postgres:
+    image: postgres:19
+    container_name: arenaboost_postgres
+    restart: unless-stopped
+    # sized for a 1-2 GB instance; drop or raise on bigger machines
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=50"]
+    environment:
+      POSTGRES_DB: arenaboost
+      POSTGRES_USER: arenaboost
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set a password}
+    ports:
+      # set POSTGRES_PORT in .env if another project already uses 5432
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # postgres 18+ images keep data in /var/lib/postgresql/<major>/docker - mount the parent
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arenaboost -d arenaboost"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+# fixed name so the data survives a different folder or project name
+volumes:
+  pg_data:
+    name: arenaboost_pgdata

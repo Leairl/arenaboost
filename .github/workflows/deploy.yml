@@ -1,0 +1,64 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+# never run two deploys against the same server at once
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: arenaboost.client/package-lock.json
+
+      - name: Publish (also builds the client into wwwroot)
+        run: >
+          dotnet publish ArenaBoost.Server/ArenaBoost.Server.csproj
+          -c Release -r linux-x64 --self-contained true -o out/app
+
+      - name: Bundle
+        run: |
+          mkdir -p out/deploy
+          cp deploy/arenaboost.service docker-compose.yml out/deploy/
+          tar -czf release.tgz -C out .
+
+      - name: Setup SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PROD_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload and deploy
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh_opts=(-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes)
+          bundle="/tmp/arenaboost-${GITHUB_SHA}.tgz"
+          scp "${ssh_opts[@]}" release.tgz "$USER@$HOST:$bundle"
+          scp "${ssh_opts[@]}" deploy/remote-deploy.sh "$USER@$HOST:/tmp/arenaboost-deploy.sh"
+          ssh "${ssh_opts[@]}" "$USER@$HOST" "sudo bash /tmp/arenaboost-deploy.sh '$GITHUB_SHA' '$bundle'"
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

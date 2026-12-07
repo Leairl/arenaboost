@@ -1,0 +1,24 @@
+{
+  "runtime": "Net100",
+  "documentGenerator": {
+    "aspNetCoreToOpenApi": {
+      "project": "ArenaBoost.Server.csproj",
+      "documentName": "v1",
+      "aspNetCoreEnvironment": "NSWAG",
+      "noBuild": true
+    }
+  },
+  "codeGenerators": {
+    "openApiToTypeScriptClient": {
+      "className": "{controller}Client",
+      "template": "Fetch",
+      "typeScriptVersion": 5.0,
+      "operationGenerationMode": "MultipleClientsFromOperationId",
+      "typeStyle": "Interface",
+      "dateTimeType": "String",
+      "enumStyle": "StringLiteral",
+      "markOptionalProperties": true,
+      "output": "../arenaboost.client/src/clients/ArenaBoost.ts"
+    }
+  }
+}
