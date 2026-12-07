@@ -226,11 +226,11 @@ export default function PlaceOrder() {
                 <Text size="2" weight="medium">{mode === "customer" ? "Customer's Discord ID" : "Your Discord ID"}</Text>
                 <TextField.Root maxLength={120} placeholder="name or name#1234" value={discordId}
                   onChange={(e) => setDiscordId(e.target.value)} required />
-                <Text size="1" color="gray">Admins add this account to a Discord group with the booster.</Text>
+                <Text size="1" color="gray">Admins add this account to a Discord group with the coach.</Text>
               </label>
 
               <label className="flex flex-col gap-1">
-                <Text size="2" weight="medium">Link to the character to boost</Text>
+                <Text size="2" weight="medium">Link to the character to coach</Text>
                 <TextField.Root type="url" maxLength={300} placeholder="https://worldofwarcraft.blizzard.com/…/character/…"
                   value={characterUrl} onChange={(e) => setCharacterUrl(e.target.value)} required />
               </label>
@@ -269,7 +269,7 @@ export default function PlaceOrder() {
             <ul className="flex flex-col gap-1.5 text-xs text-white/60">
               <li>✓ Secure card payment through Stripe</li>
               <li>✓ We never ask for your account password</li>
-              <li>✓ Private Discord group with your booster</li>
+              <li>✓ Private Discord group with your coach</li>
             </ul>
           </div>
         </Grid>

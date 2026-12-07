@@ -75,7 +75,7 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
         if (approve)
         {
             if (!await orders.AssignBooster(request.OrderId, request.BoosterId))
-                throw new OrderValidationException("That ticket isn't open any more, or another booster has it.");
+                throw new OrderValidationException("That ticket isn't open any more, or another coach has it.");
             await db.TicketRequests
                 .Where(r => r.OrderId == request.OrderId && r.Id != request.Id && r.Status == TicketRequestStatus.Pending)
                 .ExecuteUpdateAsync(u => u

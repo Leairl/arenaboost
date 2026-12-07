@@ -4,7 +4,7 @@ import type { BoostService } from "../clients/ArenaBoost";
 import { formatPrice } from "../api";
 
 const features: Record<string, string[]> = {
-  Hourly: ["Play alongside a vetted booster", "Pick any number of hours", "Coordinated in a private Discord group"],
+  Hourly: ["Play alongside a vetted coach", "Pick any number of hours", "Coordinated in a private Discord group"],
   GuaranteedRating: ["We reach your target rating", "Priced per rating point", "Coordinated in a private Discord group"],
 };
 

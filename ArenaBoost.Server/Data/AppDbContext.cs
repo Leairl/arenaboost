@@ -35,7 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasData(
                 new AppRole(RoleNames.Admin) { Id = 1, NormalizedName = "ADMIN", ConcurrencyStamp = "seed-admin" },
                 new AppRole(RoleNames.Buyer) { Id = 2, NormalizedName = "BUYER", ConcurrencyStamp = "seed-buyer" },
-                new AppRole(RoleNames.Booster) { Id = 3, NormalizedName = "BOOSTER", ConcurrencyStamp = "seed-booster" },
+                new AppRole(RoleNames.Coach) { Id = 3, NormalizedName = "COACH", ConcurrencyStamp = "seed-coach" },
                 new AppRole(RoleNames.Advertiser) { Id = 4, NormalizedName = "ADVERTISER", ConcurrencyStamp = "seed-advertiser" });
         });
         b.Entity<IdentityRoleClaim<long>>(e =>
@@ -44,7 +44,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // each role's starting permissions; ids stay below 1000 so admin-added ones don't collide
             var roleIds = new Dictionary<string, long>
             {
-                [RoleNames.Buyer] = 2, [RoleNames.Booster] = 3, [RoleNames.Advertiser] = 4,
+                [RoleNames.Buyer] = 2, [RoleNames.Coach] = 3, [RoleNames.Advertiser] = 4,
             };
             var id = 0;
             e.HasData(Permissions.Defaults.SelectMany(kv => kv.Value.Select(p => new IdentityRoleClaim<long>
@@ -90,9 +90,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasData(
                 new BoostService { Id = 1, Game = "World of Warcraft", Name = "2v2 Guaranteed rating", Description = "We get you to the target rating in the 2v2 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2400, PricePerPoint = 0.10m, IsActive = true, CreatedAt = seeded },
                 new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2700, PricePerPoint = 0.12m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating boost in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2400, PricePerPoint = 0.15m, IsActive = false, CreatedAt = seeded },
-                new BoostService { Id = 4, Game = "World of Warcraft", Name = "2v2 Hourly", Description = "Play 2v2 with a booster, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2400, PricePerHour = 20m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Play 3v3 with boosters, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded });
+                new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating coaching in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2400, PricePerPoint = 0.15m, IsActive = false, CreatedAt = seeded },
+                new BoostService { Id = 4, Game = "World of Warcraft", Name = "2v2 Hourly", Description = "Play 2v2 with a coach, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2400, PricePerHour = 20m, IsActive = true, CreatedAt = seeded },
+                new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Play 3v3 with coaches, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded });
         });
 
         b.Entity<Order>(e =>

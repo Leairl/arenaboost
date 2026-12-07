@@ -12,7 +12,7 @@ export const statusColor: Record<OrderStatus, "amber" | "gray" | "blue" | "green
 
 export const statusLabel: Record<OrderStatus, string> = {
   AwaitingPayment: "Awaiting payment",
-  Open: "Paid, waiting for a booster",
+  Open: "Paid, waiting for a coach",
   InProgress: "In progress",
   Completed: "Completed",
   Cancelled: "Cancelled",

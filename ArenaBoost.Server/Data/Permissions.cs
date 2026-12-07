@@ -29,11 +29,11 @@ public static class Permissions
         new(TicketsCreateForCustomer, "Tickets", "Open a ticket for a customer who isn't on the site"),
         new(TicketsViewReferred, "Tickets", "See tickets you advertised (opened for a customer or referred)"),
         new(TicketsMessage, "Tickets", "Message the other people on your tickets"),
-        new(TicketsViewOpen, "Boosting", "See open tickets waiting for a booster"),
-        new(TicketsRequest, "Boosting", "Request to take an open ticket"),
-        new(TicketsViewAssigned, "Boosting", "See tickets you're assigned to boost"),
+        new(TicketsViewOpen, "Coaching", "See open tickets waiting for a coach"),
+        new(TicketsRequest, "Coaching", "Request to take an open ticket"),
+        new(TicketsViewAssigned, "Coaching", "See tickets you're assigned to coach"),
         new(EarningsView, "Earnings", "See what you earn per ticket and in total"),
-        new(AdminTickets, "Admin", "See every ticket, change status, approve booster requests"),
+        new(AdminTickets, "Admin", "See every ticket, change status, approve coach requests"),
         new(AdminServices, "Admin", "Add and edit services"),
         new(AdminUsers, "Admin", "Change users' roles and decide role requests"),
         new(AdminRoles, "Admin", "Change which permissions each role has"),
@@ -45,7 +45,7 @@ public static class Permissions
     public static readonly IReadOnlyDictionary<string, string[]> Defaults = new Dictionary<string, string[]>
     {
         [RoleNames.Buyer] = [TicketsCreate, TicketsViewOwn, TicketsMessage],
-        [RoleNames.Booster] = [TicketsViewOpen, TicketsRequest, TicketsViewAssigned, EarningsView],
+        [RoleNames.Coach] = [TicketsViewOpen, TicketsRequest, TicketsViewAssigned, EarningsView],
         [RoleNames.Advertiser] = [TicketsCreateForCustomer, TicketsViewReferred, TicketsMessage, EarningsView],
     };
 }

@@ -74,7 +74,7 @@ public class PaymentService(
                         UnitAmount = amount,
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
-                            Name = service is null ? "Boost" : $"{service.Game}: {service.Name}",
+                            Name = service is null ? "Coaching" : $"{service.Game}: {service.Name}",
                             Description = $"{OrderService.Describe(order)} (ticket {order.Reference})",
                         },
                     },

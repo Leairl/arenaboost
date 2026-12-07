@@ -17,7 +17,7 @@ const links: NavItem[] = [
   { to: "/", label: "Services", end: true },
   { to: "/tickets", label: "My tickets", anyOf: [P.ticketsViewOwn] },
   { to: "/advertiser", label: "Advertiser", anyOf: [P.ticketsViewReferred] },
-  { to: "/booster", label: "Booster", anyOf: [P.ticketsViewOpen, P.ticketsViewAssigned] },
+  { to: "/coach", label: "Coach", anyOf: [P.ticketsViewOpen, P.ticketsViewAssigned] },
   { to: "/admin", label: "Admin", anyOf: adminPermissions },
   { to: "/track", label: "Track" },
 ];
@@ -58,7 +58,7 @@ export default function Layout() {
             <Flex align="center" gap="3">
               {canOrder && (
                 <Button asChild size="2" className="hidden! sm:inline-flex!">
-                  <Link to="/order">Get boosted</Link>
+                  <Link to="/order">Get coached</Link>
                 </Button>
               )}
               {user?.signedIn ? (
@@ -92,7 +92,7 @@ export default function Layout() {
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Content align="end">
                     {nav.map((l) => <DropdownMenu.Item key={l.to} onSelect={() => navigate(l.to)}>{l.label}</DropdownMenu.Item>)}
-                    {canOrder && <DropdownMenu.Item onSelect={() => navigate("/order")}>Get boosted</DropdownMenu.Item>}
+                    {canOrder && <DropdownMenu.Item onSelect={() => navigate("/order")}>Get coached</DropdownMenu.Item>}
                   </DropdownMenu.Content>
                 </DropdownMenu.Root>
               </div>
@@ -118,7 +118,7 @@ function Footer() {
   const columns = [
     { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/track", label: "Track a ticket" }] },
     { title: "Account", links: [{ to: "/signin", label: "Sign in" }, { to: "/signup", label: "Create an account" }, { to: "/profile", label: "Profile" }] },
-    { title: "Work with us", links: [{ to: "/signup", label: "Become a booster" }, { to: "/signup", label: "Become an advertiser" }] },
+    { title: "Work with us", links: [{ to: "/signup", label: "Become a coach" }, { to: "/signup", label: "Become an advertiser" }] },
   ];
   return (
     <footer className="border-t border-white/10 bg-[#08090d]">
@@ -127,7 +127,7 @@ function Footer() {
           <Flex direction="column" gap="3">
             <Logo />
             <Text size="2" color="gray" className="max-w-xs">
-              Arena boosting for 2v2 and 3v3, by the hour or with a guaranteed rating. Paid securely through Stripe.
+              Arena coaching for 2v2 and 3v3, by the hour or with a guaranteed rating. Paid securely through Stripe.
             </Text>
           </Flex>
           {columns.map((c) => (

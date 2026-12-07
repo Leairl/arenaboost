@@ -11,7 +11,7 @@ export default function AuthShell({ title, subtitle, children }: { title: string
         <div className="relative">
           <div className="display text-5xl text-white">Your rating,<br /><span style={{ color: "var(--accent-11)" }}>raised.</span></div>
           <Text as="p" color="gray" mt="4">
-            Approved boosters, secure Stripe checkout, and a private Discord group for every boost.
+            Approved coaches, secure Stripe checkout, and a private Discord group for every session.
           </Text>
         </div>
       </div>

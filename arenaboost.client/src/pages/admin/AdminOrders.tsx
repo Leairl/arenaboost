@@ -29,7 +29,7 @@ export default function AdminOrders() {
   const sum = (f: (o: AdminOrderDto) => number | undefined) => paid.reduce((n, o) => n + (f(o) ?? 0), 0);
   const totals = [
     { label: "Paid revenue", value: sum((o) => o.quotedPrice) },
-    { label: "Booster earnings", value: sum((o) => o.boosterEarning) },
+    { label: "Coach earnings", value: sum((o) => o.boosterEarning) },
     { label: "Advertiser earnings", value: sum((o) => o.advertiserEarning) },
   ];
 
@@ -72,7 +72,7 @@ export default function AdminOrders() {
               <Table.ColumnHeaderCell>Customer</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Price</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Earnings</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Booster</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Coach</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell />
             </Table.Row>
@@ -96,7 +96,7 @@ export default function AdminOrders() {
                     {o.paidAt ? <Badge color="green">paid</Badge> : <Badge color="amber">unpaid</Badge>}
                   </Table.Cell>
                   <Table.Cell>
-                    <Text as="div" size="1">Booster {formatPrice(o.boosterEarning)}</Text>
+                    <Text as="div" size="1">Coach {formatPrice(o.boosterEarning)}</Text>
                     {o.advertiserName && (
                       <Text as="div" size="1" color="gray">{o.advertiserName} {formatPrice(o.advertiserEarning)}</Text>
                     )}
@@ -178,7 +178,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         <DataList.Item>
           <DataList.Label>Price</DataList.Label>
           <DataList.Value>
-            {formatPrice(order.quotedPrice)}: booster {formatPrice(order.boosterEarning)}
+            {formatPrice(order.quotedPrice)}: coach {formatPrice(order.boosterEarning)}
             {order.advertiserName && <>, advertiser {order.advertiserName} {formatPrice(order.advertiserEarning)}</>}
           </DataList.Value>
         </DataList.Item>
@@ -198,7 +198,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
       </DataList.Root>
 
       <Flex direction="column" gap="2">
-        <Text weight="bold">Booster</Text>
+        <Text weight="bold">Coach</Text>
         {order.boosterName ? (
           <Flex direction="column" gap="2">
             <Text>
@@ -242,7 +242,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           </Table.Root>
         ) : (
           <Text size="2" color="gray">
-            {order.status === "Open" ? "No booster has asked for it yet." : "Boosters can ask for it once it's paid."}
+            {order.status === "Open" ? "No coach has asked for it yet." : "Coaches can ask for it once it's paid."}
           </Text>
         )}
       </Flex>

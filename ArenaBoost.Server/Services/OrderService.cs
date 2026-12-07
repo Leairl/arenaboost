@@ -135,7 +135,7 @@ public class OrderService(
         var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
         if (order is null) return null;
         if (order.BoosterId is null)
-            throw new OrderValidationException("Approve a booster for this ticket first.");
+            throw new OrderValidationException("Approve a coach for this ticket first.");
         order.DiscordGroupReadyAt ??= DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();

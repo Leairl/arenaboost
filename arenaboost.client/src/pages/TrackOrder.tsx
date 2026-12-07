@@ -95,12 +95,12 @@ export default function TrackOrder() {
           <Callout.Text>
             {returnedFromStripe
               ? "Thanks! We're confirming your payment with Stripe. This page updates on its own."
-              : "This ticket isn't paid yet. Boosters only see it once it's paid."}
+              : "This ticket isn't paid yet. Coaches only see it once it's paid."}
           </Callout.Text>
         </Callout.Root>
       )}
       {returnedFromStripe && order?.status === "Open" && (
-        <Callout.Root color="green"><Callout.Text>Payment received. Your ticket is open for boosters.</Callout.Text></Callout.Root>
+        <Callout.Root color="green"><Callout.Text>Payment received. Your ticket is open for coaches.</Callout.Text></Callout.Root>
       )}
       {payError && <Callout.Root color="red"><Callout.Text>{payError}</Callout.Text></Callout.Root>}
 

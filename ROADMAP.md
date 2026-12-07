@@ -9,14 +9,14 @@ Not queued. Move an item into Next to have it done.
 
 - [ ] Replace the sample services seeded in `AppDbContext` with the real catalog
 - [ ] Decide how guaranteed-rating prices adjust for rating inflation (open question from the buyer role)
-- [ ] Discord bot that creates the customer + booster group chat when an admin approves a booster (today admins make it by hand)
+- [ ] Discord bot that creates the customer + coach group chat when an admin approves a coach (today admins make it by hand)
 - [ ] Refund through Stripe when an admin cancels a paid ticket (today: refund in the Stripe dashboard)
-- [ ] Let boosters mark their job finished so admins only confirm it
-- [ ] Email or Discord notifications: new ticket messages, booster approved, role request decided
+- [ ] Let coaches mark their job finished so admins only confirm it
+- [ ] Email or Discord notifications: new ticket messages, coach approved, role request decided
 - [ ] Email confirmation and password reset for accounts
 - [ ] Real artwork for service cards and the hero (screenshots or commissioned art you own the rights to)
 - [ ] Policy pages linked from the footer: terms, refund policy, privacy
-- [ ] A site cut on each ticket (today the booster gets everything after the advertiser's share)
+- [ ] A site cut on each ticket (today the coach gets everything after the advertiser's share)
 
 ## Done
 - [x] i want the ui to look a bit more professional, here are some examples that have solid UI as a site: — 2026-12-06: new look inspired by their layouts (own branding): sticky blurred header with "Get boosted" CTA and mobile menu, shield logo + favicon, Inter/Barlow Condensed fonts, hero with glow and grid, trust strip (real features only, no invented review counts), service cards with bracket art and prices, how-it-works steps, FAQ, closing CTA, full footer with Blizzard trademark disclaimer; split sign-in/sign-up, page headers on inner pages, order form with a sticky price summary. Typechecks and builds; not viewed in a browser here.

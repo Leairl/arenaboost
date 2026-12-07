@@ -6,9 +6,9 @@ namespace ArenaBoost.Server.Data;
 public class AppUser : IdentityUser<long>
 {
     public string DisplayName { get; set; } = "";
-    // boosters need it so admins can add them to the customer's Discord group
+    // coaches need it so admins can add them to the customer's Discord group
     public string? DiscordId { get; set; }
-    // Booster or Advertiser when the user asked for that role at sign-up and an admin hasn't decided yet
+    // Coach or Advertiser when the user asked for that role at sign-up and an admin hasn't decided yet
     public string? RequestedRole { get; set; }
     // advertisers share /signup?ref=<code>; buyers who sign up through it are credited to them
     public string? ReferralCode { get; set; }
@@ -27,10 +27,10 @@ public static class RoleNames
 {
     public const string Admin = "Admin";
     public const string Buyer = "Buyer";
-    public const string Booster = "Booster";
+    public const string Coach = "Coach";
     public const string Advertiser = "Advertiser";
 
-    public static readonly string[] All = [Admin, Buyer, Booster, Advertiser];
+    public static readonly string[] All = [Admin, Buyer, Coach, Advertiser];
     // roles someone can ask for at sign-up; an admin has to approve them
-    public static readonly string[] Requestable = [Booster, Advertiser];
+    public static readonly string[] Requestable = [Coach, Advertiser];
 }

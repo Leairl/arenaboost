@@ -1,6 +1,6 @@
 # ConquestCoaching
 
-PvP boosting site: an ASP.NET Core 10 API with a React/Vite SPA and PostgreSQL. A single process serves both the API and the built SPA.
+PvP coaching site: an ASP.NET Core 10 API with a React/Vite SPA and PostgreSQL. A single process serves both the API and the built SPA.
 
 ```
 ArenaBoost.slnx
@@ -41,20 +41,20 @@ People sign up at `/signup` and sign in at `/signin`. That uses ASP.NET Core Ide
 | Role | Does |
 |---|---|
 | **Buyer** | Everyone starts here. Sees services, opens tickets (Discord ID and character link required), pays, and messages on their tickets. |
-| **Booster** | Sees paid, open tickets with what they'd earn, and requests one. An admin approves one booster per ticket, then sets up a Discord group with the customer and marks it done. |
+| **Coach** | Sees paid, open tickets with what they'd earn, and requests one. An admin approves one coach per ticket, then sets up a Discord group with the customer and marks it done. |
 | **Advertiser** | Earns 10% of every ticket they open for an off-site customer or refer through their `/signup?ref=` link. Messages those customers on the ticket. |
 | **Admin** | Everything. |
 
-At sign-up, people can ask to be a Booster or an Advertiser. They stay Buyers until an admin approves them on **Admin → Users**.
+At sign-up, people can ask to be a Coach or an Advertiser. They stay Buyers until an admin approves them on **Admin → Users**.
 
 **Permissions, like IAM policies.** Endpoints check permissions (`[HasPermission(Permissions.TicketsRequest)]`), never role names. Each role holds a set of permissions, which admins edit on **Admin → Roles**. The list lives in `Data/Permissions.cs`. Admin always has every permission. A permission change applies right away; a change to a user's role reaches their sessions within a minute.
 
-**Tickets.** An order is a ticket. Anyone with its tracking link can see it, pay for it and message on it, which is how an advertiser's off-site customer talks to them without an account. Boosters see a ticket's short reference, never its tracking link. Earnings are split when the ticket is placed: advertiser `Earnings__AdvertiserCutPercent` (default 10), booster the rest.
+**Tickets.** An order is a ticket. Anyone with its tracking link can see it, pay for it and message on it, which is how an advertiser's off-site customer talks to them without an account. Coaches see a ticket's short reference, never its tracking link. Earnings are split when the ticket is placed: advertiser `Earnings__AdvertiserCutPercent` (default 10), coach the rest.
 
 **The first admin.** Sign up with your own account first. Then put its email in `Admin__Email` (in `.env` locally, in the server's env file in production) and sign in again. Do it in that order: there's no email confirmation, so anyone could claim an email that has no account yet. Once you're an admin, you can promote others on the Users tab.
 
 **Admin area** (`/admin`), each tab needing its permission:
-- **Tickets:** every ticket. **Manage** shows contact details, booster requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
+- **Tickets:** every ticket. **Manage** shows contact details, coach requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
 - **Services:** hourly (price per hour, recommended rating range) or guaranteed rating (price per point, rating range). Add, edit, or take off sale.
 - **Users:** change roles and approve role requests.
 - **Roles:** the role × permission grid.

@@ -9,22 +9,22 @@ import ServiceCard from "../components/ServiceCard";
 const trust = [
   { title: "Secure checkout", text: "Card payments through Stripe. We never see your card." },
   { title: "No account sharing", text: "We never ask for your password. You play your own character." },
-  { title: "Approved boosters", text: "Every booster is approved by our admins before they take a ticket." },
-  { title: "Private Discord group", text: "You, your booster and an admin in one chat for the whole boost." },
+  { title: "Approved coaches", text: "Every coach is approved by our admins before they take a ticket." },
+  { title: "Private Discord group", text: "You, your coach and an admin in one chat for the whole session." },
 ];
 
 const steps = [
   { title: "Pick a service", text: "Hourly play or a guaranteed rating, in 2v2 or 3v3. Add your Discord ID and a link to your character." },
-  { title: "Pay securely", text: "Checkout runs on Stripe. Your ticket opens for boosters the moment it's paid." },
-  { title: "Get matched", text: "Boosters request your ticket and an admin approves the right one for it." },
-  { title: "Climb together", text: "We set up a private Discord group with you and your booster, and you start playing." },
+  { title: "Pay securely", text: "Checkout runs on Stripe. Your ticket opens for coaches the moment it's paid." },
+  { title: "Get matched", text: "Coaches request your ticket and an admin approves the right one for it." },
+  { title: "Climb together", text: "We set up a private Discord group with you and your coach, and you start playing." },
 ];
 
 const faqs = [
-  { q: "Do I have to share my account?", a: "No. Every boost is played with you on your own character. We never ask for your password, and you should never give it to anyone." },
-  { q: "What's the difference between hourly and guaranteed?", a: "Hourly buys play time with a booster at a rate per hour; the rating range is a recommendation. Guaranteed rating is priced per point, and we play until you reach your target." },
-  { q: "How do I talk to my booster?", a: "Once an admin approves a booster for your ticket, they set up a private Discord group with you, the booster and the admin. You can also message us on the ticket page at any time." },
-  { q: "When does my boost start?", a: "Your ticket opens to boosters as soon as it's paid. Start times depend on booster availability; your ticket page shows where things are." },
+  { q: "Do I have to share my account?", a: "No. Every session is played with you on your own character. We never ask for your password, and you should never give it to anyone." },
+  { q: "What's the difference between hourly and guaranteed?", a: "Hourly buys play time with a coach at a rate per hour; the rating range is a recommendation. Guaranteed rating is priced per point, and we play until you reach your target." },
+  { q: "How do I talk to my coach?", a: "Once an admin approves a coach for your ticket, they set up a private Discord group with you, the coach and the admin. You can also message us on the ticket page at any time." },
+  { q: "When does my coaching start?", a: "Your ticket opens to coaches as soon as it's paid. Start times depend on coach availability; your ticket page shows where things are." },
   { q: "Can I check on my order without an account?", a: "Yes. Every ticket has a private tracking link. Anyone with the link can see the ticket and message on it, so keep it to yourself." },
 ];
 
@@ -44,12 +44,12 @@ export default function Home() {
       <section className="hero-bg border-b border-white/10">
         <Container size="4" px="4" className="relative">
           <div className="py-20 md:py-28 max-w-3xl">
-            <div className="eyebrow mb-4">World of Warcraft arena boosting</div>
+            <div className="eyebrow mb-4">World of Warcraft arena coaching</div>
             <h1 className="display text-6xl md:text-8xl text-white">
               Climb the <span style={{ color: "var(--accent-11)" }}>arena</span> ladder
             </h1>
             <Text as="p" size="4" color="gray" mt="5" className="max-w-xl">
-              Play 2v2 and 3v3 with approved boosters, by the hour or with a guaranteed rating. Pay securely and keep your
+              Play 2v2 and 3v3 with approved coaches, by the hour or with a guaranteed rating. Pay securely and keep your
               account to yourself.
             </Text>
             <Flex gap="3" mt="7" wrap="wrap">
@@ -78,8 +78,8 @@ export default function Home() {
 
       <section id="services" className="section scroll-mt-16">
         <Container size="4" px="4">
-          <SectionTitle eyebrow="Services" title="Choose your boost">
-            Two ways to climb. Pay for time with a booster, or pay per point for a guaranteed rating.
+          <SectionTitle eyebrow="Services" title="Choose your coaching">
+            Two ways to climb. Pay for time with a coach, or pay per point for a guaranteed rating.
           </SectionTitle>
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
           {!services && !error && <Text color="gray">Loading services…</Text>}
@@ -126,11 +126,11 @@ export default function Home() {
           <Flex direction={{ initial: "column", md: "row" }} align={{ md: "center" }} justify="between" gap="5" py="9">
             <div>
               <h2 className="display text-4xl md:text-5xl text-white">Ready to climb?</h2>
-              <Text as="p" color="gray" size="3" mt="2">Open a ticket in a couple of minutes. Boosters see it as soon as it's paid.</Text>
+              <Text as="p" color="gray" size="3" mt="2">Open a ticket in a couple of minutes. Coaches see it as soon as it's paid.</Text>
             </div>
             <Flex gap="3">
-              <Button asChild size="4"><Link to="/order">Get boosted</Link></Button>
-              <Button asChild size="4" variant="soft" color="gray"><Link to="/signup">Become a booster</Link></Button>
+              <Button asChild size="4"><Link to="/order">Get coached</Link></Button>
+              <Button asChild size="4" variant="soft" color="gray"><Link to="/signup">Become a coach</Link></Button>
             </Flex>
           </Flex>
         </Container>

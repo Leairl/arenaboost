@@ -10,7 +10,7 @@ import PlaceOrder from "./pages/PlaceOrder";
 import TrackOrder from "./pages/TrackOrder";
 import MyTickets from "./pages/MyTickets";
 import Advertiser from "./pages/Advertiser";
-import Booster from "./pages/Booster";
+import Coach from "./pages/Coach";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 import SignIn from "./pages/SignIn";
@@ -33,8 +33,8 @@ createRoot(document.getElementById("root")!).render(
               <Route path="tickets" element={<RequirePermission anyOf={[P.ticketsViewOwn]}><MyTickets /></RequirePermission>} />
               <Route path="advertiser" element={
                 <RequirePermission anyOf={[P.ticketsViewReferred]}><Advertiser /></RequirePermission>} />
-              <Route path="booster" element={
-                <RequirePermission anyOf={[P.ticketsViewOpen, P.ticketsViewAssigned]}><Booster /></RequirePermission>} />
+              <Route path="coach" element={
+                <RequirePermission anyOf={[P.ticketsViewOpen, P.ticketsViewAssigned]}><Coach /></RequirePermission>} />
               <Route path="admin" element={<RequirePermission anyOf={adminPermissions}><Admin /></RequirePermission>} />
               <Route path="profile" element={<RequirePermission><Profile /></RequirePermission>} />
               <Route path="track" element={<TrackOrder />} />

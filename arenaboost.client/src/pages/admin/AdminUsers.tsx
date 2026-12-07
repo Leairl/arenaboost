@@ -5,7 +5,7 @@ import { adminClient, errorMessage } from "../../api";
 import { useAuth } from "../../auth/context";
 import { formatDate } from "../../tickets";
 
-const roles = ["Buyer", "Booster", "Advertiser", "Admin"];
+const roles = ["Buyer", "Coach", "Advertiser", "Admin"];
 
 export default function AdminUsers() {
   const { user: me } = useAuth();

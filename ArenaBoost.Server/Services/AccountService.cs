@@ -19,7 +19,7 @@ public class AccountService(
     {
         var requested = string.IsNullOrWhiteSpace(request.RequestedRole) ? null : request.RequestedRole.Trim();
         if (requested is not null && !RoleNames.Requestable.Contains(requested))
-            throw new AccountException("You can only ask to be a Booster or an Advertiser.");
+            throw new AccountException("You can only ask to be a Coach or an Advertiser.");
 
         // a referral code that doesn't match an advertiser is ignored rather than refused
         long? referredBy = null;
@@ -45,7 +45,7 @@ public class AccountService(
         if (!result.Succeeded)
             throw new AccountException(string.Join(" ", result.Errors.Select(e => e.Description)));
 
-        // everyone starts as a Buyer; Booster and Advertiser need an admin to approve them
+        // everyone starts as a Buyer; Coach and Advertiser need an admin to approve them
         Check(await users.AddToRoleAsync(user, RoleNames.Buyer));
         await GrantAdminIfConfigured(user);
         await signIn.SignInAsync(user, isPersistent: false);

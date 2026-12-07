@@ -50,7 +50,7 @@ export default function Profile() {
               <Text size="2" weight="medium">Discord ID</Text>
               <TextField.Root maxLength={64} placeholder="name or name#1234" value={discordId}
                 onChange={(e) => setDiscordId(e.target.value)} />
-              <Text size="1" color="gray">Boosters need it so admins can add them to customers' Discord groups.</Text>
+              <Text size="1" color="gray">Coaches need it so admins can add them to customers' Discord groups.</Text>
             </label>
             {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
             {saved && <Callout.Root color="green"><Callout.Text>Saved.</Callout.Text></Callout.Root>}

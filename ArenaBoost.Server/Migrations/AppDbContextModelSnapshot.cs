@@ -72,9 +72,9 @@ namespace ArenaBoost.Server.Migrations
                         new
                         {
                             Id = 3L,
-                            ConcurrencyStamp = "seed-booster",
-                            Name = "Booster",
-                            NormalizedName = "BOOSTER"
+                            ConcurrencyStamp = "seed-coach",
+                            Name = "Coach",
+                            NormalizedName = "COACH"
                         },
                         new
                         {
@@ -300,7 +300,7 @@ namespace ArenaBoost.Server.Migrations
                         {
                             Id = 3L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Rating boost in Solo Shuffle.",
+                            Description = "Rating coaching in Solo Shuffle.",
                             Game = "World of Warcraft",
                             IsActive = false,
                             Kind = "GuaranteedRating",
@@ -314,7 +314,7 @@ namespace ArenaBoost.Server.Migrations
                         {
                             Id = 4L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Play 2v2 with a booster, paid by the hour.",
+                            Description = "Play 2v2 with a coach, paid by the hour.",
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "Hourly",
@@ -328,7 +328,7 @@ namespace ArenaBoost.Server.Migrations
                         {
                             Id = 5L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Play 3v3 with boosters, paid by the hour.",
+                            Description = "Play 3v3 with coaches, paid by the hour.",
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "Hourly",

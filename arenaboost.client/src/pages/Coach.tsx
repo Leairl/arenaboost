@@ -10,14 +10,14 @@ import { describeTicket, formatDate, kindLabel } from "../tickets";
 import EarningsCards from "./EarningsCards";
 import PageHeader from "../components/PageHeader";
 
-export default function Booster() {
+export default function Coach() {
   const { user, can } = useAuth();
   const showBoard = can(P.ticketsViewOpen);
   const showJobs = can(P.ticketsViewAssigned);
 
   return (
     <Flex direction="column" gap="4">
-      <PageHeader eyebrow="Booster" title="Ticket board" subtitle="Pick up paid tickets and track what you earn." />
+      <PageHeader eyebrow="Coach" title="Ticket board" subtitle="Pick up paid tickets and track what you earn." />
       {!user?.discordId && (
         <Callout.Root color="amber">
           <Callout.Text>
@@ -65,7 +65,7 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
   return (
     <Flex direction="column" gap="3">
       <Text size="2" color="gray">
-        Paid tickets waiting for a booster. Request one, and an admin decides who gets it. Once you're approved, admins add you
+        Paid tickets waiting for a coach. Request one, and an admin decides who gets it. Once you're approved, admins add you
         to a Discord group with the customer.
       </Text>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}

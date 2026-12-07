@@ -6,11 +6,11 @@ import { useAuth } from "../auth/context";
 import AuthShell from "../components/AuthShell";
 import { safeNext } from "../auth/next";
 
-type Purpose = "Buyer" | "Booster" | "Advertiser";
+type Purpose = "Buyer" | "Coach" | "Advertiser";
 
 const purposes: { value: Purpose; title: string; detail: string }[] = [
-  { value: "Buyer", title: "Buy boosts", detail: "Open tickets and pay for boosts" },
-  { value: "Booster", title: "Boost", detail: "Take paid tickets; an admin approves you" },
+  { value: "Buyer", title: "Get coached", detail: "Open tickets and pay for coaching" },
+  { value: "Coach", title: "Coach", detail: "Take paid tickets; an admin approves you" },
   { value: "Advertiser", title: "Advertise", detail: "Bring customers and earn a cut; an admin approves you" },
 ];
 
@@ -57,7 +57,7 @@ export default function SignUp() {
   }
 
   return (
-    <AuthShell title="Create your account" subtitle="It takes a minute. Boosters and advertisers are approved by an admin.">
+    <AuthShell title="Create your account" subtitle="It takes a minute. Coaches and advertisers are approved by an admin.">
       <form onSubmit={submit}>
         <Flex direction="column" gap="4">
           {referralCode && <Text size="2" color="gray">You were invited by one of our advertisers.</Text>}
@@ -89,9 +89,9 @@ export default function SignUp() {
           </label>
 
           <label className="flex flex-col gap-1">
-            <Text size="2" weight="medium">Discord ID{purpose === "Booster" ? "" : " (optional)"}</Text>
+            <Text size="2" weight="medium">Discord ID{purpose === "Coach" ? "" : " (optional)"}</Text>
             <TextField.Root maxLength={64} placeholder="name or name#1234" value={discordId}
-              onChange={(e) => setDiscordId(e.target.value)} required={purpose === "Booster"} />
+              onChange={(e) => setDiscordId(e.target.value)} required={purpose === "Coach"} />
           </label>
 
           <label className="flex flex-col gap-1">
