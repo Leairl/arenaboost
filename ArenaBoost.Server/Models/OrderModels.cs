@@ -52,6 +52,9 @@ public class OrderStatusDto
     public decimal DiscountPercent { get; set; }
     public OrderStatus Status { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+    // given back through Stripe so far
+    public decimal RefundedAmount { get; set; }
+    public DateTimeOffset? RefundedAt { get; set; }
     // the service policy version agreed to at checkout, and when
     public string? PolicyVersion { get; set; }
     public DateTimeOffset? PolicyAcceptedAt { get; set; }
@@ -94,6 +97,8 @@ public class BoosterJobDto : BoardTicketDto
 {
     public OrderStatus Status { get; set; }
     public DateTimeOffset? DiscordGroupReadyAt { get; set; }
+    // when this coach marked the job finished; an admin still has to confirm it
+    public DateTimeOffset? CoachFinishedAt { get; set; }
 }
 
 public class EarningsDto

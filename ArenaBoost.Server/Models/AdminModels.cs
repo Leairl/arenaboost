@@ -47,7 +47,12 @@ public class AdminOrderDto : OrderStatusDto
     public string? BoosterDiscordId { get; set; }
     public decimal AdvertiserEarning { get; set; }
     public decimal BoosterEarning { get; set; }
+    public decimal SiteEarning { get; set; }
     public DateTimeOffset? DiscordGroupReadyAt { get; set; }
+    // the bot's channel for this ticket in Discord
+    public string? DiscordChannelUrl { get; set; }
+    // the coach marked the job finished and it's waiting for an admin to complete it
+    public DateTimeOffset? CoachFinishedAt { get; set; }
     public List<TicketRequestDto> Requests { get; set; } = [];
 }
 
@@ -123,4 +128,43 @@ public class SetRolePermissionsRequest
     [Required]
     public string Role { get; set; } = "";
     public List<string> Permissions { get; set; } = [];
+}
+
+public class RefundOrderRequest
+{
+    public Guid TrackingCode { get; set; }
+    // in dollars; at most what's left after earlier refunds
+    [System.ComponentModel.DataAnnotations.Range(0.01, 100000)]
+    public decimal Amount { get; set; }
+    // also move the ticket to Cancelled
+    public bool Cancel { get; set; }
+}
+
+public enum TicketSort
+{
+    // newest first
+    Newest,
+    PriceHighest,
+    PriceLowest,
+}
+
+// one page of tickets; Total counts every ticket that matches, not just this page
+public class AdminOrderPageDto
+{
+    public List<AdminOrderDto> Items { get; set; } = [];
+    public int Total { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+}
+
+// counts per status and money totals over every ticket that matches the filter
+public class AdminOrderSummaryDto
+{
+    public Dictionary<OrderStatus, int> Counts { get; set; } = [];
+    // over paid tickets that aren't cancelled
+    public decimal PaidRevenue { get; set; }
+    public decimal CoachEarnings { get; set; }
+    public decimal AdvertiserEarnings { get; set; }
+    public decimal SiteEarnings { get; set; }
+    public decimal Refunded { get; set; }
 }

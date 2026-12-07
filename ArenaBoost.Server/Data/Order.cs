@@ -43,14 +43,24 @@ public class Order
     // the split of QuotedPrice, fixed when the ticket is placed
     public decimal AdvertiserEarning { get; set; }
     public decimal BoosterEarning { get; set; }
+    // the site's share (Earnings:SiteCutPercent when placed)
+    public decimal SiteEarning { get; set; }
     public OrderStatus Status { get; set; }
     public string? Notes { get; set; }
     // the latest Stripe Checkout session started for this order
     public string? StripeCheckoutSessionId { get; set; }
     public string? StripePaymentIntentId { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+    // money given back through Stripe so far (several partial refunds add up), and the latest refund
+    public decimal RefundedAmount { get; set; }
+    public DateTimeOffset? RefundedAt { get; set; }
+    public string? StripeRefundId { get; set; }
     // when an admin set up the Discord group chat for the customer and booster
     public DateTimeOffset? DiscordGroupReadyAt { get; set; }
+    // the coach says the work is done; an admin confirms it by moving the ticket to Completed
+    public DateTimeOffset? CoachFinishedAt { get; set; }
+    // the private channel the bot made for this ticket, if it made one
+    public string? DiscordChannelId { get; set; }
     // the service policy the payer agreed to at checkout (ServicePolicy.Version) and when
     public string? PolicyVersion { get; set; }
     public DateTimeOffset? PolicyAcceptedAt { get; set; }

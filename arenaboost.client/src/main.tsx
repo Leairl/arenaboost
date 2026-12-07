@@ -16,6 +16,11 @@ import NotFound from "./pages/NotFound";
 import SignIn from "./pages/SignIn";
 import SignUp from "./pages/SignUp";
 import Policy from "./pages/Policy";
+import ConfirmEmail from "./pages/ConfirmEmail";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import Terms from "./pages/Terms";
+import Privacy from "./pages/Privacy";
 import Admin from "./pages/admin/Admin";
 import AuthProvider from "./auth/AuthProvider";
 import RequirePermission from "./auth/RequirePermission";
@@ -41,6 +46,11 @@ createRoot(document.getElementById("root")!).render(
               <Route path="track" element={<TrackOrder />} />
               <Route path="track/:code" element={<TrackOrder />} />
               <Route path="policy" element={<Policy />} />
+              <Route path="terms" element={<Terms />} />
+              <Route path="privacy" element={<Privacy />} />
+              <Route path="confirm-email" element={<ConfirmEmail />} />
+              <Route path="forgot-password" element={<ForgotPassword />} />
+              <Route path="reset-password" element={<ResetPassword />} />
               <Route path="signin" element={<SignIn />} />
               <Route path="signup" element={<SignUp />} />
               <Route path="*" element={<NotFound />} />

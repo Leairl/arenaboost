@@ -38,6 +38,7 @@ export default function Profile() {
               <Text size="2" color="gray">{user?.email}</Text>
               <Badge>{user?.role}</Badge>
             </Flex>
+            {user?.signedIn && !user.emailConfirmed && <ConfirmEmailNotice />}
             {user?.requestedRole && (
               <Callout.Root color="amber">
                 <Callout.Text>You asked to be a {user.requestedRole}. An admin will review it.</Callout.Text>
@@ -106,5 +107,35 @@ function Referral() {
         </form>
       )}
     </Card>
+  );
+}
+
+// shown until the email is confirmed; the link in the sign-up email confirms it
+function ConfirmEmailNotice() {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function resend() {
+    setError(null);
+    setState("sending");
+    try {
+      await accountClient.resendConfirmation();
+      setState("sent");
+    } catch (e) {
+      setError(errorMessage(e));
+      setState("idle");
+    }
+  }
+
+  return (
+    <Callout.Root color="amber">
+      <Callout.Text>
+        Please confirm your email with the link we sent you, so we can reach you about your tickets.{" "}
+        {state === "sent" ? <strong>New link sent.</strong> : (
+          <Button size="1" variant="soft" color="amber" disabled={state === "sending"} onClick={resend}>Send a new link</Button>
+        )}
+        {error && <Text as="div" size="1" mt="1">{error}</Text>}
+      </Callout.Text>
+    </Callout.Root>
   );
 }

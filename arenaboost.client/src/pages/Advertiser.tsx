@@ -9,11 +9,14 @@ import { P } from "../permissions";
 import { describeTicket, formatDate } from "../tickets";
 import EarningsCards from "./EarningsCards";
 import PageHeader from "../components/PageHeader";
+import Paginator from "../components/Paginator";
+import { usePage } from "../hooks/usePage";
 
 export default function Advertiser() {
   const { can } = useAuth();
   const [data, setData] = useState<AdvertiserDashboardDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pager = usePage(data?.tickets);
 
   useEffect(() => {
     ticketBoardClient.advertiser().then(setData).catch((e) => setError(errorMessage(e)));
@@ -48,6 +51,7 @@ export default function Advertiser() {
           <Heading size="4">Your tickets</Heading>
           {data.tickets?.length === 0 && <Text color="gray">No tickets yet.</Text>}
           {!!data.tickets?.length && (
+            <>
             <Table.Root variant="surface">
               <Table.Header>
                 <Table.Row>
@@ -60,7 +64,7 @@ export default function Advertiser() {
                 </Table.Row>
               </Table.Header>
               <Table.Body>
-                {data.tickets!.map((t) => (
+                {pager.slice.map((t) => (
                   <Table.Row key={t.trackingCode}>
                     <Table.Cell>
                       <Link className="underline" to={`/track/${t.trackingCode}`}>{t.reference}</Link>
@@ -79,6 +83,8 @@ export default function Advertiser() {
                 ))}
               </Table.Body>
             </Table.Root>
+            <Paginator page={pager.page} pageSize={pager.pageSize} total={pager.total} onChange={pager.setPage} />
+            </>
           )}
           <Text size="1" color="gray">Open a ticket to message its customer.</Text>
         </>

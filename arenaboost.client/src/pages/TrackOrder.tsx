@@ -149,6 +149,15 @@ export default function TrackOrder() {
               <DataList.Label>Paid</DataList.Label>
               <DataList.Value>{order.paidAt ? formatDate(order.paidAt) : <Text color="gray">Not yet</Text>}</DataList.Value>
             </DataList.Item>
+            {!!order.refundedAmount && (
+              <DataList.Item>
+                <DataList.Label>Refunded</DataList.Label>
+                <DataList.Value>
+                  {formatPrice(order.refundedAmount)} to your card on {formatDate(order.refundedAt)}
+                  <Text as="div" size="1" color="gray">Card refunds usually show within 5–10 business days.</Text>
+                </DataList.Value>
+              </DataList.Item>
+            )}
             {order.policyAcceptedAt && (
               <DataList.Item>
                 <DataList.Label>Policy</DataList.Label>

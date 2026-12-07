@@ -48,6 +48,19 @@ public class TicketBoardController(
             return Ok(await requests.Board(me.Id, await Can(Permissions.EarningsView)));
         }, "request a ticket");
 
+    // the coach says the job is done; it shows up for admins to confirm
+    [HttpPost("MarkFinished")]
+    [HasPermission(Permissions.TicketsViewAssigned)]
+    public Task<ActionResult<BoosterJobsDto>> MarkFinished(RequestTicketRequest request) =>
+        Run<BoosterJobsDto>(async () =>
+        {
+            var me = await Me();
+            await orders.MarkFinishedByCoach(request.Reference, me.Id);
+            var withEarnings = await Can(Permissions.EarningsView);
+            var (jobs, earnings) = await orders.ListAssigned(me.Id, withEarnings);
+            return Ok(new BoosterJobsDto { Jobs = jobs, Earnings = withEarnings ? earnings : null });
+        }, "mark a job finished");
+
     [HttpGet("MyJobs")]
     [HasPermission(Permissions.TicketsViewAssigned)]
     public Task<ActionResult<BoosterJobsDto>> MyJobs() =>
