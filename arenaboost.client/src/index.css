@@ -46,6 +46,51 @@ body {
   overflow: hidden;
 }
 
+/* hero slides: they cross-fade; the hidden one stays in place, invisible, so the height never changes */
+.hero-slide {
+  opacity: 0;
+  transform: translateX(24px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.hero-slide.is-active {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide { transition: none; transform: none; }
+}
+.hero-slide-journey {
+  background:
+    radial-gradient(50rem 26rem at 85% 0%, rgba(245, 180, 40, 0.22), transparent 70%),
+    radial-gradient(40rem 24rem at 0% 100%, color-mix(in srgb, var(--accent-9) 18%, transparent), transparent 70%);
+}
+.hero-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: width 0.3s ease, background 0.3s ease;
+  cursor: pointer;
+}
+.hero-dot.is-active {
+  width: 28px;
+  background: var(--accent-9);
+}
+.hero-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1;
+  font-size: 18px;
+  cursor: pointer;
+}
+.hero-arrow:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
 /* panels: a quiet border that lights up on hover */
 .panel {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015));
@@ -73,6 +118,9 @@ body {
 }
 .card-art-hourly {
   background: radial-gradient(18rem 9rem at 85% 0%, rgba(139, 92, 246, 0.55), transparent 70%), linear-gradient(135deg, #1b1433, #0f0d1c);
+}
+.card-art-pilot {
+  background: radial-gradient(18rem 9rem at 85% 0%, rgba(245, 180, 40, 0.5), transparent 70%), linear-gradient(135deg, #2a1d08, #120d05);
 }
 .card-art-guaranteed {
   background: radial-gradient(18rem 9rem at 85% 0%, color-mix(in srgb, var(--accent-9) 65%, transparent), transparent 70%), linear-gradient(135deg, #0d1a33, #0a0f1c);
@@ -105,17 +153,4 @@ body {
   color: var(--accent-11);
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-
-/* initial in a ring, standing in for a coach photo */
-.coach-avatar {
-  flex-shrink: 0;
-  width: 64px;
-  height: 64px;
-  border-radius: 9999px;
-  display: grid;
-  place-items: center;
-  color: white;
-  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--accent-9) 70%, transparent), #0d1a33 75%);
-  border: 1px solid color-mix(in srgb, var(--accent-9) 55%, transparent);
 }

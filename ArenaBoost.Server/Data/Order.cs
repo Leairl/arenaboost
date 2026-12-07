@@ -33,8 +33,12 @@ public class Order
     public int CurrentRating { get; set; }
     // 0 for hourly tickets
     public int TargetRating { get; set; }
-    // null for guaranteed-rating tickets
+    // null for guaranteed-rating and pilot tickets
     public int? Hours { get; set; }
+    // a pilot: a coach plays on the customer's account to earn a title; fixed price, no hours or target rating
+    public bool IsPilot { get; set; }
+    // when whoever opened a pilot ticket accepted that it means account sharing, and its risks
+    public DateTimeOffset? AccountSharingAcceptedAt { get; set; }
     // what the customer pays, after any discount
     public decimal QuotedPrice { get; set; }
     // the price before the discount, and the discount in percent (0 when none)
@@ -86,6 +90,14 @@ public class TicketMessage
     public string AuthorRole { get; set; } = "";
     public string Body { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+// how far one user has read a ticket's messages; anything newer from the other side counts as new for them
+public class TicketMessageRead
+{
+    public long OrderId { get; set; }
+    public long UserId { get; set; }
+    public DateTimeOffset LastReadAt { get; set; }
 }
 
 public enum RefundRequestStatus

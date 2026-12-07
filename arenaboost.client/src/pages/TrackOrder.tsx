@@ -1,15 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { Badge, Button, Callout, Card, DataList, Flex, Link, Text, TextField } from "@radix-ui/themes";
+import { Badge, Button, Callout, Flex, Link, Text, TextField } from "@radix-ui/themes";
 import type { OrderStatusDto } from "../clients/ArenaBoost";
 import { errorMessage, formatPrice, orderClient, paymentClient } from "../api";
 import { statusColor, statusLabel } from "../orderStatus";
-import { describeTicket, formatDate, kindLabel } from "../tickets";
+import { describeTicket, formatDate } from "../tickets";
 import TicketMessages from "./TicketMessages";
 import TicketReview from "./TicketReview";
 import TicketRefundRequest from "./TicketRefundRequest";
 import PageHeader from "../components/PageHeader";
 import PolicyConsent from "../components/PolicyConsent";
+import { Field, Money, Section } from "../components/TicketParts";
 
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -78,23 +79,11 @@ export default function TrackOrder() {
     }
   }
 
-  return (
-    <Flex direction="column" gap="4" className="max-w-2xl">
-      <PageHeader eyebrow="Ticket" title={order ? `Ticket ${order.reference}` : "Track a ticket"}
-        subtitle={order ? undefined : "Paste the tracking code from your ticket link."} />
-      {!code && (
-        <form onSubmit={submit}>
-          <Flex gap="2">
-            <TextField.Root className="flex-1" placeholder="Tracking code" value={input}
-              onChange={(e) => setInput(e.target.value)} required />
-            <Button type="submit">Look up</Button>
-          </Flex>
-        </form>
-      )}
-
+  const awaitingPayment = order?.status === "AwaitingPayment";
+  const notices = (
+    <>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-
-      {order?.status === "AwaitingPayment" && (
+      {awaitingPayment && (
         <Callout.Root color="amber">
           <Callout.Text>
             {returnedFromStripe
@@ -107,85 +96,104 @@ export default function TrackOrder() {
         <Callout.Root color="green"><Callout.Text>Payment received. Your ticket is open for coaches.</Callout.Text></Callout.Root>
       )}
       {payError && <Callout.Root color="red"><Callout.Text>{payError}</Callout.Text></Callout.Root>}
+    </>
+  );
 
-      {order && order.status && (
-        <Card size="3">
-          <DataList.Root>
-            <DataList.Item>
-              <DataList.Label>Status</DataList.Label>
-              <DataList.Value>
-                <Badge color={statusColor[order.status]}>{statusLabel[order.status]}</Badge>
-              </DataList.Value>
-            </DataList.Item>
-            <DataList.Item>
-              <DataList.Label>Service</DataList.Label>
-              <DataList.Value>
-                {order.serviceName}{order.serviceKind && ` (${kindLabel[order.serviceKind]})`}
-              </DataList.Value>
-            </DataList.Item>
-            <DataList.Item>
-              <DataList.Label>{order.hours ? "Hours" : "Rating"}</DataList.Label>
-              <DataList.Value>{describeTicket(order)}</DataList.Value>
-            </DataList.Item>
-            <DataList.Item>
-              <DataList.Label>Character</DataList.Label>
-              <DataList.Value>
-                <Link href={order.characterUrl} target="_blank" rel="noopener noreferrer" className="break-all">
-                  {order.characterUrl}
-                </Link>
-              </DataList.Value>
-            </DataList.Item>
-            <DataList.Item>
-              <DataList.Label>Price</DataList.Label>
-              <DataList.Value>
-                {formatPrice(order.quotedPrice)}
-                {!!order.discountPercent && (
-                  <Text color="green" className="ml-2">
-                    {order.discountPercent}% returning-customer discount (was {formatPrice(order.listPrice)})
-                  </Text>
-                )}
-              </DataList.Value>
-            </DataList.Item>
-            <DataList.Item>
-              <DataList.Label>Paid</DataList.Label>
-              <DataList.Value>{order.paidAt ? formatDate(order.paidAt) : <Text color="gray">Not yet</Text>}</DataList.Value>
-            </DataList.Item>
-            {!!order.refundedAmount && (
-              <DataList.Item>
-                <DataList.Label>Refunded</DataList.Label>
-                <DataList.Value>
-                  {formatPrice(order.refundedAmount)} to your card on {formatDate(order.refundedAt)}
-                  <Text as="div" size="1" color="gray">Card refunds usually show within 5–10 business days.</Text>
-                </DataList.Value>
-              </DataList.Item>
-            )}
-            {order.policyAcceptedAt && (
-              <DataList.Item>
-                <DataList.Label>Policy</DataList.Label>
-                <DataList.Value>
-                  Accepted {formatDate(order.policyAcceptedAt)} (<a href="/policy" className="underline">version {order.policyVersion}</a>)
-                </DataList.Value>
-              </DataList.Item>
-            )}
-            <DataList.Item>
-              <DataList.Label>Opened</DataList.Label>
-              <DataList.Value>{formatDate(order.createdAt)}</DataList.Value>
-            </DataList.Item>
-          </DataList.Root>
-          {order.status === "AwaitingPayment" && !returnedFromStripe && (
-            <Flex direction="column" gap="3" mt="4">
-              <PolicyConsent checked={acceptPolicy} onChange={setAcceptPolicy} />
-              <Button className="self-start" onClick={pay} disabled={paying || !acceptPolicy}>
-                {paying ? "Opening payment…" : `Pay ${formatPrice(order.quotedPrice)}`}
-              </Button>
+  // no ticket yet: the lookup form
+  if (!order?.status || !order.trackingCode) {
+    return (
+      <Flex direction="column" gap="4" className="max-w-2xl">
+        <PageHeader eyebrow="Ticket" title="Track a ticket"
+          subtitle={code ? undefined : "Paste the tracking code from your ticket link."} />
+        {!code && (
+          <form onSubmit={submit}>
+            <Flex gap="2">
+              <TextField.Root className="flex-1" placeholder="Tracking code" value={input}
+                onChange={(e) => setInput(e.target.value)} required />
+              <Button type="submit">Look up</Button>
             </Flex>
-          )}
-        </Card>
-      )}
+          </form>
+        )}
+        {notices}
+        {code && !error && <Text color="gray">Loading ticket…</Text>}
+      </Flex>
+    );
+  }
 
-      {order?.trackingCode && <TicketRefundRequest order={order} onChange={setOrder} />}
-      {order?.trackingCode && order.status === "Completed" && <TicketReview trackingCode={order.trackingCode} />}
-      {order?.trackingCode && <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"} />}
+  const discount = (order.listPrice ?? 0) - (order.quotedPrice ?? 0);
+
+  return (
+    <Flex direction="column" gap="5">
+      {/* header: the reference once, what was bought, and where it stands */}
+      <Flex justify="between" align="end" gap="4" wrap="wrap">
+        <div className="min-w-0">
+          <div className="eyebrow font-mono !text-sm mb-2">Ticket {order.reference}</div>
+          <h1 className="display text-3xl md:text-4xl text-white">{order.serviceName}</h1>
+        </div>
+        <Flex direction="column" gap="1" align="end">
+          <Text size="1" color="gray" className="uppercase tracking-wider">Status</Text>
+          <Badge size="3" variant="soft" color={statusColor[order.status]}>{statusLabel[order.status]}</Badge>
+        </Flex>
+      </Flex>
+
+      {notices}
+
+      {/* details on the left, the conversation on the right (stacked on small screens) */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start">
+        <Flex direction="column" gap="4" className="min-w-0">
+          <Section title="Details">
+            <Field label="Service">{order.serviceName}</Field>
+            <Field label={order.isPilot ? "Type" : order.hours ? "Hours" : "Rating"}>{describeTicket(order)}</Field>
+            <Field label="Character">
+              <Link href={order.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">
+                {order.characterUrl}
+              </Link>
+            </Field>
+            <Field label="Opened">{formatDate(order.createdAt)}</Field>
+          </Section>
+
+          <Section title="Payment">
+            <div className="grid gap-1.5 text-sm tabular-nums">
+              {!!order.discountPercent && (
+                <>
+                  <Money label="List price" value={order.listPrice} muted />
+                  <Money label={`Returning-customer discount (${order.discountPercent}%)`} value={-discount} color="green" />
+                </>
+              )}
+              <Money label={order.paidAt ? "Total paid" : "Total"} value={order.quotedPrice} strong />
+              {!!order.refundedAmount && (
+                <Money label={`Refunded · ${formatDate(order.refundedAt)}`} value={-order.refundedAmount} color="amber" />
+              )}
+            </div>
+            {!!order.refundedAmount && (
+              <Text as="p" size="1" color="gray" mt="2">Card refunds usually show within 5–10 business days.</Text>
+            )}
+            <div className="border-t border-white/10 mt-3 pt-3">
+              <Field label="Paid">{order.paidAt ? formatDate(order.paidAt) : <Text color="gray">Not yet</Text>}</Field>
+              {order.policyAcceptedAt && (
+                <Field label="Policy">
+                  Accepted {formatDate(order.policyAcceptedAt)} (<a href="/policy" className="underline">version {order.policyVersion}</a>)
+                </Field>
+              )}
+            </div>
+            {awaitingPayment && !returnedFromStripe && (
+              <Flex direction="column" gap="3" mt="4" className="border-t border-white/10 pt-4">
+                <PolicyConsent checked={acceptPolicy} onChange={setAcceptPolicy} />
+                <Button className="self-start" onClick={pay} disabled={paying || !acceptPolicy}>
+                  {paying ? "Opening payment…" : `Pay ${formatPrice(order.quotedPrice)}`}
+                </Button>
+              </Flex>
+            )}
+          </Section>
+
+          <TicketRefundRequest order={order} onChange={setOrder} />
+          {order.status === "Completed" && <TicketReview trackingCode={order.trackingCode} />}
+        </Flex>
+
+        <div className="min-w-0 lg:sticky lg:top-24">
+          <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"} />
+        </div>
+      </div>
     </Flex>
   );
 }

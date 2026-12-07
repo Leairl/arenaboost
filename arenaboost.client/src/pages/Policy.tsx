@@ -4,8 +4,8 @@ import { Callout, Flex, Text } from "@radix-ui/themes";
 import PageHeader from "../components/PageHeader";
 
 // keep in step with ServicePolicy.Version on the server; change both whenever this text changes
-export const POLICY_VERSION = "2026-12-06";
-const updated = "December 6, 2026";
+export const POLICY_VERSION = "2026-12-07";
+const updated = "December 7, 2026";
 
 const contents = [
   { id: "customer-first", title: "Customer first" },
@@ -52,8 +52,8 @@ export default function Policy() {
         <Section id="customer-first" n={1} title="Customer first">
           <p>
             Every decision we make starts with the customer. You see the full price before you pay, with no hidden fees
-            and no price changes afterwards. You can message an admin on your ticket at any time, and you keep your
-            account to yourself: we never ask for your password.
+            and no price changes afterwards. You can message an admin on your ticket at any time, and you choose how
+            your coaching works: play alongside your coach on your own character, or choose account sharing.
           </p>
           <p>
             If something isn't right, tell us on your ticket. We'd rather fix a problem early than have you leave unhappy.
@@ -66,8 +66,8 @@ export default function Policy() {
             The ticket sets out exactly what was agreed:
           </p>
           <ul>
-            <li>the service, such as 2v2 Hourly or 3v3 Guaranteed rating;</li>
-            <li>the number of hours, or your starting and target rating;</li>
+            <li>the service, such as 2v2 Hourly, 3v3 Guaranteed rating or a Gladiator pilot;</li>
+            <li>the number of hours, your starting and target rating, or for a pilot, the title;</li>
             <li>the price you paid, which won't change.</li>
           </ul>
           <p>
@@ -126,7 +126,11 @@ export default function Policy() {
             <li>Give us a Discord ID we can reach you on and a link to the right character.</li>
             <li>Turn up for the sessions you arrange with your coach, or let them know in good time if you can't.</li>
             <li>Treat your coach with the same respect we expect them to show you.</li>
-            <li>Never share your password with anyone, including us. We'll never ask for it.</li>
+            <li>
+              If you choose account sharing, give your login only to your coach in your private Discord group, and change
+              your password once your service is finished. Never give it to anyone else, even if they say they're from
+              ConquestCoaching.
+            </li>
           </ul>
         </Section>
 
@@ -140,12 +144,14 @@ export default function Policy() {
             permanent ban</strong>. Paying for a rating or for play sessions can fall under this, whoever provides it.
           </p>
           <p>
-            We never log into your account and you always play your own character, which avoids account sharing, one
-            of the most common reasons accounts get flagged. It doesn't remove the risk entirely.
+            You can play alongside your coach on your own character, or choose account sharing, where your coach plays on
+            your account. <strong>Account sharing is a risk:</strong> logins from someone else are one of the most common
+            reasons accounts get flagged. If you choose it, our coaches connect through VPN services to keep your account
+            as safe as possible. That lowers the risk, but doesn't remove it.
           </p>
           <p>
-            <strong>So far, we have had no confirmed bans among clients who have worked with us.</strong> That is our
-            record to date, not a guarantee: we can't control what Blizzard does, and we can't promise that an account
+            <strong>No client has been recorded as banned from using our services.</strong> That is our record to date,
+            not a guarantee: we can't control what Blizzard does, and we can't promise that an account
             will never be penalised. Please only buy if you're comfortable with that risk.
           </p>
         </Section>

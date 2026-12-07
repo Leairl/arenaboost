@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Button, Callout, Card, Flex, Heading, Text, TextArea } from "@radix-ui/themes";
+import { Button, Callout, Flex, Text, TextArea } from "@radix-ui/themes";
 import type { OrderStatusDto } from "../clients/ArenaBoost";
 import { errorMessage, formatPrice, orderClient } from "../api";
 import { formatDate } from "../tickets";
+import { Section } from "../components/TicketParts";
 
 // the customer asks for their money back on a paid ticket; an admin refunds through Stripe or replies with a no
 export default function TicketRefundRequest({ order, onChange }: {
@@ -36,9 +37,8 @@ export default function TicketRefundRequest({ order, onChange }: {
   }
 
   return (
-    <Card size="3">
+    <Section title="Refund">
       <Flex direction="column" gap="3">
-        <Heading size="4">Refund</Heading>
 
         {status === "Pending" && (
           <Callout.Root color="amber">
@@ -100,6 +100,6 @@ export default function TicketRefundRequest({ order, onChange }: {
           </form>
         )}
       </Flex>
-    </Card>
+    </Section>
   );
 }

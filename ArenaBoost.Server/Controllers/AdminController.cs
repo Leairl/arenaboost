@@ -17,6 +17,7 @@ public class AdminController(
     ReviewService reviews,
     PaymentService payments,
     NotificationService notify,
+    TicketMessageService messages,
     ILogger<AdminController> logger) : AppControllerBase(logger)
 {
     // services
@@ -42,7 +43,13 @@ public class AdminController(
     [HasPermission(Permissions.AdminTickets)]
     public Task<ActionResult<AdminOrderPageDto>> GetOrders(OrderStatus? status, ServiceKind? kind,
         TicketSort sort = TicketSort.Newest, int page = 1, int pageSize = 50, bool refundRequestsOnly = false) =>
-        Run<AdminOrderPageDto>(async () => Ok(await requests.AdminPage(status, kind, sort, page, pageSize, refundRequestsOnly)), "load orders");
+        Run<AdminOrderPageDto>(async () =>
+        {
+            var result = await requests.AdminPage(status, kind, sort, page, pageSize, refundRequestsOnly);
+            var unread = await messages.Unread(result.Items.Select(o => o.Reference), MyId(), TicketMessageService.ForAdmins);
+            foreach (var o in result.Items) o.UnreadMessages = unread.GetValueOrDefault(o.Reference);
+            return Ok(result);
+        }, "load orders");
 
     [HttpGet("GetOrderSummary")]
     [HasPermission(Permissions.AdminTickets)]

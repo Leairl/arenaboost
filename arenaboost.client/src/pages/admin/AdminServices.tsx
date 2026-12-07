@@ -6,11 +6,17 @@ import { kindLabel } from "../../tickets";
 import { KindFilterControl, PriceHeader } from "./listControls";
 import { matchesKind, sortByPrice, type KindFilter, type PriceSort } from "./listSort";
 
-const unitPrice = (s: BoostService) => (s.kind === "Hourly" ? s.pricePerHour : s.pricePerPoint);
+const unitPrice = (s: BoostService) =>
+  s.kind === "Hourly" ? s.pricePerHour : s.kind === "Pilot" ? s.fixedPrice : s.pricePerPoint;
+
+const priceText = (s: BoostService) =>
+  s.kind === "Hourly" ? `${formatPrice(s.pricePerHour)} / hour`
+  : s.kind === "Pilot" ? (s.fixedPrice ? `${formatPrice(s.fixedPrice)} fixed` : "not priced yet")
+  : `${formatPrice(s.pricePerPoint)} / point`;
 
 const blank: ServiceInput = {
   game: "World of Warcraft", name: "", description: "", kind: "Hourly", minRating: 0, maxRating: 2400,
-  pricePerPoint: 0, pricePerHour: 20, isActive: true,
+  pricePerPoint: 0, pricePerHour: 20, fixedPrice: 0, isActive: true,
 };
 
 export default function AdminServices() {
@@ -31,6 +37,23 @@ export default function AdminServices() {
     adminClient.getServices().then(setServices).catch((e) => setError(errorMessage(e)));
   }, []);
 
+  // the service whose on-sale switch is saving
+  const [toggling, setToggling] = useState<number | null>(null);
+
+  // puts a service on sale or hides it, straight from the table
+  async function toggleActive(s: BoostService, isActive: boolean) {
+    setError(null);
+    setToggling(s.id ?? null);
+    try {
+      const updated = await adminClient.updateService(s.id, { ...toInput(s), isActive });
+      setServices((list) => (list ?? []).map((x) => (x.id === updated.id ? updated : x)));
+    } catch (e) {
+      setError(`${s.name}: ${errorMessage(e)}${s.kind === "Pilot" && !s.fixedPrice ? " Click Edit to set its price first." : ""}`);
+    } finally {
+      setToggling(null);
+    }
+  }
+
   function saved(s: BoostService) {
     setServices((list) => {
       const rest = (list ?? []).filter((x) => x.id !== s.id);
@@ -48,7 +71,7 @@ export default function AdminServices() {
       {!!services?.length && (
         <Flex gap="3" align="center" wrap="wrap">
           <KindFilterControl value={kind} onChange={setKind} />
-          {sort !== "none" && <Text size="1" color="gray">Price per hour or per point, {sort === "desc" ? "highest" : "lowest"} first</Text>}
+          {sort !== "none" && <Text size="1" color="gray">Price per hour, per point or fixed, {sort === "desc" ? "highest" : "lowest"} first</Text>}
         </Flex>
       )}
       {services && services.length > 0 && shown.length === 0 && <Text color="gray">No services of this kind.</Text>}
@@ -77,11 +100,17 @@ export default function AdminServices() {
                     <Text as="div" size="1" color="gray">{s.game}</Text>
                   </Table.Cell>
                   <Table.Cell>{s.kind && kindLabel[s.kind]}</Table.Cell>
-                  <Table.Cell>{s.minRating}–{s.maxRating}</Table.Cell>
+                  <Table.Cell>{s.kind === "Pilot" ? <Text color="gray">—</Text> : `${s.minRating}–${s.maxRating}`}</Table.Cell>
+                  <Table.Cell>{priceText(s)}</Table.Cell>
                   <Table.Cell>
-                    {s.kind === "Hourly" ? `${formatPrice(s.pricePerHour)} / hour` : `${formatPrice(s.pricePerPoint)} / point`}
+                    <Text as="label" size="2">
+                      <Flex gap="2" align="center">
+                        <Switch size="1" checked={!!s.isActive} disabled={toggling === s.id}
+                          onCheckedChange={(v) => toggleActive(s, v)} />
+                        {s.isActive ? <Badge color="green">on sale</Badge> : <Badge color="gray">hidden</Badge>}
+                      </Flex>
+                    </Text>
                   </Table.Cell>
-                  <Table.Cell>{s.isActive ? <Badge color="green">on sale</Badge> : <Badge color="gray">hidden</Badge>}</Table.Cell>
                   <Table.Cell><Button size="1" variant="soft" onClick={() => setEditing(s)}>Edit</Button></Table.Cell>
                 </Table.Row>
               ))}
@@ -101,13 +130,16 @@ export default function AdminServices() {
   );
 }
 
+// a saved service as the input the API takes back
+const toInput = (s: BoostService): ServiceInput => ({
+  game: s.game ?? "", name: s.name ?? "", description: s.description ?? "",
+  kind: s.kind ?? "GuaranteedRating", pricePerHour: s.pricePerHour ?? 0,
+  minRating: s.minRating ?? 0, maxRating: s.maxRating ?? 0,
+  pricePerPoint: s.pricePerPoint ?? 0, fixedPrice: s.fixedPrice ?? 0, isActive: !!s.isActive,
+});
+
 function ServiceForm({ service, onSaved }: { service: BoostService | null; onSaved: (s: BoostService) => void }) {
-  const [form, setForm] = useState<ServiceInput>(service ? {
-    game: service.game ?? "", name: service.name ?? "", description: service.description ?? "",
-    kind: service.kind ?? "GuaranteedRating", pricePerHour: service.pricePerHour ?? 0,
-    minRating: service.minRating ?? 0, maxRating: service.maxRating ?? 0,
-    pricePerPoint: service.pricePerPoint ?? 0, isActive: !!service.isActive,
-  } : blank);
+  const [form, setForm] = useState<ServiceInput>(service ? toInput(service) : blank);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<ServiceInput>) => setForm((f) => ({ ...f, ...patch }));
@@ -141,13 +173,17 @@ function ServiceForm({ service, onSaved }: { service: BoostService | null; onSav
           <SegmentedControl.Root value={form.kind} onValueChange={(v) => set({ kind: v as ServiceKind })}>
             <SegmentedControl.Item value="Hourly">Hourly</SegmentedControl.Item>
             <SegmentedControl.Item value="GuaranteedRating">Guaranteed rating</SegmentedControl.Item>
+            <SegmentedControl.Item value="Pilot">Pilot</SegmentedControl.Item>
           </SegmentedControl.Root>
+          {form.kind === "Pilot" && (
+            <Text size="1" color="gray">A coach plays on the buyer's account for one fixed price. Buyers confirm account sharing when they order.</Text>
+          )}
         </div>
         <label className="flex flex-col gap-1">
           <Text size="2" weight="medium">Description</Text>
           <TextArea maxLength={2000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
         </label>
-        <Flex gap="3">
+        {form.kind !== "Pilot" && <Flex gap="3">
           <label className="flex flex-col gap-1 flex-1">
             <Text size="2" weight="medium">{form.kind === "Hourly" ? "Recommended from" : "Min rating"}</Text>
             <TextField.Root type="number" min={0} value={form.minRating}
@@ -158,8 +194,14 @@ function ServiceForm({ service, onSaved }: { service: BoostService | null; onSav
             <TextField.Root type="number" min={0} value={form.maxRating}
               onChange={(e) => set({ maxRating: Number(e.target.value) })} required />
           </label>
-        </Flex>
-        {form.kind === "Hourly" ? (
+        </Flex>}
+        {form.kind === "Pilot" ? (
+          <label className="flex flex-col gap-1">
+            <Text size="2" weight="medium">Price (USD)</Text>
+            <TextField.Root type="number" min={1} step="0.01" value={form.fixedPrice}
+              onChange={(e) => set({ fixedPrice: Number(e.target.value) })} required />
+          </label>
+        ) : form.kind === "Hourly" ? (
           <label className="flex flex-col gap-1">
             <Text size="2" weight="medium">Price per hour (USD)</Text>
             <TextField.Root type="number" min={0} step="0.01" value={form.pricePerHour}
