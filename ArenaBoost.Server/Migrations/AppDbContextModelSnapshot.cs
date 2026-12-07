@@ -377,6 +377,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("character_url");
 
+                    b.Property<DateTimeOffset?>("CoachFinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("coach_finished_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -390,6 +394,11 @@ namespace ArenaBoost.Server.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("customer_name");
+
+                    b.Property<string>("DiscordChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("discord_channel_id");
 
                     b.Property<DateTimeOffset?>("DiscordGroupReadyAt")
                         .HasColumnType("timestamp with time zone")
@@ -444,9 +453,23 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(12)")
                         .HasColumnName("reference");
 
+                    b.Property<decimal>("RefundedAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("refunded_amount");
+
+                    b.Property<DateTimeOffset?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
+
                     b.Property<long>("ServiceId")
                         .HasColumnType("bigint")
                         .HasColumnName("service_id");
+
+                    b.Property<decimal>("SiteEarning")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("site_earning");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -463,6 +486,11 @@ namespace ArenaBoost.Server.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("stripe_payment_intent_id");
+
+                    b.Property<string>("StripeRefundId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("stripe_refund_id");
 
                     b.Property<int>("TargetRating")
                         .HasColumnType("integer")

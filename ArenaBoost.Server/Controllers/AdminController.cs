@@ -15,6 +15,8 @@ public class AdminController(
     AccountService accounts,
     PermissionService permissions,
     ReviewService reviews,
+    PaymentService payments,
+    NotificationService notify,
     ILogger<AdminController> logger) : AppControllerBase(logger)
 {
     // services
@@ -38,14 +40,29 @@ public class AdminController(
 
     [HttpGet("GetOrders")]
     [HasPermission(Permissions.AdminTickets)]
-    public Task<ActionResult<List<AdminOrderDto>>> GetOrders(OrderStatus? status) =>
-        Run<List<AdminOrderDto>>(async () => Ok(await requests.AdminList(status)), "load orders");
+    public Task<ActionResult<AdminOrderPageDto>> GetOrders(OrderStatus? status, ServiceKind? kind,
+        TicketSort sort = TicketSort.Newest, int page = 1, int pageSize = 50) =>
+        Run<AdminOrderPageDto>(async () => Ok(await requests.AdminPage(status, kind, sort, page, pageSize)), "load orders");
+
+    [HttpGet("GetOrderSummary")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderSummaryDto>> GetOrderSummary(ServiceKind? kind) =>
+        Run<AdminOrderSummaryDto>(async () => Ok(await orders.AdminSummary(kind)), "load the order summary");
 
     [HttpPost("SetOrderStatus")]
     [HasPermission(Permissions.AdminTickets)]
     public Task<ActionResult<AdminOrderDto>> SetOrderStatus(SetOrderStatusRequest request) =>
         Run<AdminOrderDto>(async () => await orders.SetStatus(request.TrackingCode, request.Status) is { } o
             ? Ok(await requests.AdminOne(o)) : NotFound(), "change an order's status");
+
+    [HttpPost("RefundOrder")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> RefundOrder(RefundOrderRequest request) =>
+        Run<AdminOrderDto>(async () =>
+        {
+            await payments.Refund(request.TrackingCode, request.Amount, request.Cancel, MyId());
+            return Ok(await requests.AdminOne((await orders.Find(request.TrackingCode))!));
+        }, "refund an order");
 
     [HttpPost("DecideRequest")]
     [HasPermission(Permissions.AdminTickets)]
@@ -82,12 +99,27 @@ public class AdminController(
     [HttpPost("SetUserRole")]
     [HasPermission(Permissions.AdminUsers)]
     public Task<ActionResult<UserDto>> SetUserRole(SetUserRoleRequest request) =>
-        Run<UserDto>(async () => Ok(await accounts.SetRole(MyId(), request.UserId, request.Role)), "set a user's role");
+        Run<UserDto>(async () =>
+        {
+            var before = (await accounts.List()).FirstOrDefault(u => u.Id == request.UserId);
+            var after = await accounts.SetRole(MyId(), request.UserId, request.Role);
+            // granting the role someone asked for at sign-up answers their request
+            if (before?.RequestedRole == request.Role)
+                notify.RoleRequestDecided(before.Email, before.DisplayName, request.Role, approved: true);
+            return Ok(after);
+        }, "set a user's role");
 
     [HttpPost("DeclineRoleRequest")]
     [HasPermission(Permissions.AdminUsers)]
     public Task<ActionResult<UserDto>> DeclineRoleRequest(long userId) =>
-        Run<UserDto>(async () => Ok(await accounts.DeclineRoleRequest(userId)), "decline a role request");
+        Run<UserDto>(async () =>
+        {
+            var before = (await accounts.List()).FirstOrDefault(u => u.Id == userId);
+            var after = await accounts.DeclineRoleRequest(userId);
+            if (before?.RequestedRole is { } asked)
+                notify.RoleRequestDecided(before.Email, before.DisplayName, asked, approved: false);
+            return Ok(after);
+        }, "decline a role request");
 
     // roles
 

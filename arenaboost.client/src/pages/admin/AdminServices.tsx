@@ -3,6 +3,10 @@ import { Badge, Button, Callout, Dialog, Flex, SegmentedControl, Switch, Table, 
 import type { BoostService, ServiceInput, ServiceKind } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage, formatPrice } from "../../api";
 import { kindLabel } from "../../tickets";
+import { KindFilterControl, PriceHeader } from "./listControls";
+import { matchesKind, sortByPrice, type KindFilter, type PriceSort } from "./listSort";
+
+const unitPrice = (s: BoostService) => (s.kind === "Hourly" ? s.pricePerHour : s.pricePerPoint);
 
 const blank: ServiceInput = {
   game: "World of Warcraft", name: "", description: "", kind: "Hourly", minRating: 0, maxRating: 2400,
@@ -14,6 +18,14 @@ export default function AdminServices() {
   const [error, setError] = useState<string | null>(null);
   // the service being edited: null = dialog closed, "new" = adding one
   const [editing, setEditing] = useState<BoostService | "new" | null>(null);
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [sort, setSort] = useState<PriceSort>("none");
+
+  const shown = sortByPrice((services ?? []).filter((s) => matchesKind(kind, s.kind)), sort, unitPrice);
+  const sections = [
+    { title: "On sale", items: shown.filter((s) => s.isActive) },
+    { title: "Hidden", items: shown.filter((s) => !s.isActive) },
+  ].filter((x) => x.items.length > 0);
 
   useEffect(() => {
     adminClient.getServices().then(setServices).catch((e) => setError(errorMessage(e)));
@@ -34,36 +46,49 @@ export default function AdminServices() {
       {!services && !error && <Text color="gray">Loading services…</Text>}
 
       {!!services?.length && (
-        <Table.Root variant="surface">
-          <Table.Header>
-            <Table.Row>
-              <Table.ColumnHeaderCell>Service</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Kind</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Ratings</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Price</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell />
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {services.map((s) => (
-              <Table.Row key={s.id}>
-                <Table.Cell>
-                  <Text as="div">{s.name}</Text>
-                  <Text as="div" size="1" color="gray">{s.game}</Text>
-                </Table.Cell>
-                <Table.Cell>{s.kind && kindLabel[s.kind]}</Table.Cell>
-                <Table.Cell>{s.minRating}–{s.maxRating}</Table.Cell>
-                <Table.Cell>
-                  {s.kind === "Hourly" ? `${formatPrice(s.pricePerHour)} / hour` : `${formatPrice(s.pricePerPoint)} / point`}
-                </Table.Cell>
-                <Table.Cell>{s.isActive ? <Badge color="green">on sale</Badge> : <Badge color="gray">hidden</Badge>}</Table.Cell>
-                <Table.Cell><Button size="1" variant="soft" onClick={() => setEditing(s)}>Edit</Button></Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table.Root>
+        <Flex gap="3" align="center" wrap="wrap">
+          <KindFilterControl value={kind} onChange={setKind} />
+          {sort !== "none" && <Text size="1" color="gray">Price per hour or per point, {sort === "desc" ? "highest" : "lowest"} first</Text>}
+        </Flex>
       )}
+      {services && services.length > 0 && shown.length === 0 && <Text color="gray">No services of this kind.</Text>}
+
+      {sections.map((section) => (
+        <Flex key={section.title} direction="column" gap="2">
+          <Text size="2" weight="bold" className="uppercase tracking-wider text-white/70">
+            {section.title} <Text color="gray" weight="regular">({section.items.length})</Text>
+          </Text>
+          <Table.Root variant="surface">
+            <Table.Header>
+              <Table.Row>
+                <Table.ColumnHeaderCell>Service</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Kind</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Ratings</Table.ColumnHeaderCell>
+                <PriceHeader sort={sort} onChange={setSort} />
+                <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell />
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {section.items.map((s) => (
+                <Table.Row key={s.id}>
+                  <Table.Cell>
+                    <Text as="div">{s.name}</Text>
+                    <Text as="div" size="1" color="gray">{s.game}</Text>
+                  </Table.Cell>
+                  <Table.Cell>{s.kind && kindLabel[s.kind]}</Table.Cell>
+                  <Table.Cell>{s.minRating}–{s.maxRating}</Table.Cell>
+                  <Table.Cell>
+                    {s.kind === "Hourly" ? `${formatPrice(s.pricePerHour)} / hour` : `${formatPrice(s.pricePerPoint)} / point`}
+                  </Table.Cell>
+                  <Table.Cell>{s.isActive ? <Badge color="green">on sale</Badge> : <Badge color="gray">hidden</Badge>}</Table.Cell>
+                  <Table.Cell><Button size="1" variant="soft" onClick={() => setEditing(s)}>Edit</Button></Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table.Root>
+        </Flex>
+      ))}
 
       <Dialog.Root open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <Dialog.Content maxWidth="480px">

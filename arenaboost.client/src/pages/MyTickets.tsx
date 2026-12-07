@@ -6,10 +6,13 @@ import { errorMessage, formatPrice, orderClient } from "../api";
 import { statusColor, statusLabel } from "../orderStatus";
 import { describeTicket, formatDate } from "../tickets";
 import PageHeader from "../components/PageHeader";
+import Paginator from "../components/Paginator";
+import { usePage } from "../hooks/usePage";
 
 export default function MyTickets() {
   const [tickets, setTickets] = useState<OrderStatusDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pager = usePage(tickets);
 
   useEffect(() => {
     orderClient.mine().then(setTickets).catch((e) => setError(errorMessage(e)));
@@ -23,6 +26,7 @@ export default function MyTickets() {
       {!tickets && !error && <Text color="gray">Loading…</Text>}
       {tickets?.length === 0 && <Text color="gray">You haven't opened any tickets yet.</Text>}
       {!!tickets?.length && (
+        <>
         <Table.Root variant="surface">
           <Table.Header>
             <Table.Row>
@@ -34,7 +38,7 @@ export default function MyTickets() {
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {tickets.map((t) => (
+            {pager.slice.map((t) => (
               <Table.Row key={t.trackingCode}>
                 <Table.Cell><Link className="underline" to={`/track/${t.trackingCode}`}>{t.reference}</Link></Table.Cell>
                 <Table.Cell>{t.serviceName}, {describeTicket(t)}</Table.Cell>
@@ -45,6 +49,8 @@ export default function MyTickets() {
             ))}
           </Table.Body>
         </Table.Root>
+          <Paginator page={pager.page} pageSize={pager.pageSize} total={pager.total} onChange={pager.setPage} />
+        </>
       )}
     </Flex>
   );

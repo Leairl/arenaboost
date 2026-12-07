@@ -116,14 +116,15 @@ export default function Layout() {
 
 function Footer() {
   const columns = [
-    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/track", label: "Track a ticket" }, { to: "/policy", label: "Service policy" }] },
+    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/track", label: "Track a ticket" }] },
     { title: "Account", links: [{ to: "/signin", label: "Sign in" }, { to: "/signup", label: "Create an account" }, { to: "/profile", label: "Profile" }] },
     { title: "Work with us", links: [{ to: "/signup", label: "Become a coach" }, { to: "/signup", label: "Become an advertiser" }] },
+    { title: "Legal", links: [{ to: "/policy", label: "Service policy" }, { to: "/terms", label: "Terms of use" }, { to: "/privacy", label: "Privacy policy" }] },
   ];
   return (
     <footer className="border-t border-white/10 bg-[#08090d]">
       <Container size="4" px="4" py="9">
-        <Grid columns={{ initial: "1", sm: "2", md: "4" }} gap="6">
+        <Grid columns={{ initial: "1", sm: "2", md: "5" }} gap="6">
           <Flex direction="column" gap="3">
             <Logo />
             <Text size="2" color="gray" className="max-w-xs">

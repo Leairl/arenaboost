@@ -63,14 +63,23 @@ builder.Services.AddScoped<PermissionService>();
 
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CatalogService>();
-builder.Services.Configure<EarningsOptions>(builder.Configuration.GetSection("Earnings"));
+builder.Services.AddOptions<EarningsOptions>().Bind(builder.Configuration.GetSection("Earnings"))
+    .Validate(o => o.AdvertiserCutPercent >= 0 && o.SiteCutPercent >= 0 && o.AdvertiserCutPercent + o.SiteCutPercent <= 100,
+        "Earnings:AdvertiserCutPercent and SiteCutPercent must be 0 or more and add up to at most 100.")
+    .ValidateOnStart();
 builder.Services.Configure<DiscountOptions>(builder.Configuration.GetSection("Discounts"));
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<TicketRequestService>();
 builder.Services.AddScoped<TicketMessageService>();
 builder.Services.AddScoped<ReviewService>();
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddHostedService<EmailSender>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection("Stripe"));
 builder.Services.AddScoped<PaymentService>();
+builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
+builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSeconds(15));
 
 var app = builder.Build();
 

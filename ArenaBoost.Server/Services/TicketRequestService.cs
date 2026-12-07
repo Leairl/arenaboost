@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ArenaBoost.Server.Services;
 
 // the only class that reads and writes ticket_requests: boosters asking for tickets, admins deciding
-public class TicketRequestService(AppDbContext db, OrderService orders, AccountService accounts, ILogger<TicketRequestService> logger)
+public class TicketRequestService(AppDbContext db, OrderService orders, AccountService accounts, DiscordService discord,
+    NotificationService notify,
+    ILogger<TicketRequestService> logger)
 {
     // the booster board: open tickets, with this booster's own request on each
     public async Task<List<BoardTicketDto>> Board(long boosterId, bool includeEarnings)
@@ -42,17 +44,22 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
         await db.SaveChangesAsync();
     }
 
-    // every ticket for the admin area, each with its booster requests
-    public async Task<List<AdminOrderDto>> AdminList(OrderStatus? status)
+    // one page of tickets for the admin area, each with its coach requests
+    public async Task<AdminOrderPageDto> AdminPage(OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize)
     {
-        var list = await orders.ListForAdmin(status);
-        var ids = list.Select(x => x.Order.Id).ToList();
-        var requests = await RequestsFor(ids);
-        return list.Select(x =>
+        var (items, total) = await orders.PageForAdmin(status, kind, sort, page, pageSize);
+        var requests = await RequestsFor(items.Select(x => x.Order.Id).ToList());
+        return new AdminOrderPageDto
         {
-            x.Dto.Requests = requests.GetValueOrDefault(x.Order.Id) ?? [];
-            return x.Dto;
-        }).ToList();
+            Items = items.Select(x =>
+            {
+                x.Dto.Requests = requests.GetValueOrDefault(x.Order.Id) ?? [];
+                return x.Dto;
+            }).ToList(),
+            Total = total,
+            Page = Math.Max(page, 1),
+            PageSize = Math.Clamp(pageSize, 1, OrderService.MaxPageSize),
+        };
     }
 
     public async Task<AdminOrderDto> AdminOne(Order order)
@@ -92,7 +99,24 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
         logger.LogInformation("Admin {AdminId} {Decision} booster {BoosterId} for order {OrderId}",
             adminId, approve ? "approved" : "declined", request.BoosterId, request.OrderId);
         var order = await orders.FindById(request.OrderId);
+        if (approve && order is not null)
+        {
+            order = await OpenDiscordChannel(order, request.BoosterId);
+            await notify.CoachApproved(order, request.BoosterId);
+        }
         return await AdminOne(order!);
+    }
+
+    // after approval the bot makes the customer + coach channel; without the bot, admins do it by hand
+    private async Task<Order> OpenDiscordChannel(Order order, long coachId)
+    {
+        if (!discord.Enabled || order.DiscordChannelId is not null) return order;
+        var coach = (await accounts.Names([coachId])).GetValueOrDefault(coachId);
+        var result = await discord.CreateTicketChannel(order.Reference, order.DiscordId, coach.DiscordId,
+            order.CustomerName, coach.Name ?? "your coach");
+        if (result is null) return order;
+        await orders.SetDiscordChannel(order.Id, result.ChannelId, result.CustomerFound && result.CoachFound);
+        return await orders.FindById(order.Id) ?? order;
     }
 
     private async Task<Dictionary<long, List<TicketRequestDto>>> RequestsFor(List<long> orderIds)

@@ -41,9 +41,19 @@ App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in Git
    Admin__Email='you@example.com'
    Stripe__SecretKey='sk_live_...'
    Stripe__WebhookSecret='whsec_...'
+   Email__Host='smtp.yourprovider.com'
+   Email__User='...'
+   Email__Password='...'
+   Email__From='ConquestCoaching <support@example.com>'
+   # optional
+   Discord__BotToken='...'
+   Discord__GuildId='...'
+   Earnings__SiteCutPercent=0
    ```
-   - `App__PublicUrl` is where Stripe sends customers back after paying.
-   - `Admin__Email`: sign up on the live site **first**, then set this to your email and restart. There's no email confirmation, so anyone could claim an email that has no account yet.
+   - `App__PublicUrl` is the site's address: Stripe sends customers back to it, and every link in emails points at it.
+   - `Email__*`: any SMTP provider. Without `Email__Host`, emails (confirmations, password resets, notifications) are only written to the log. See README → Email.
+   - `Discord__*`: the ticket-channel bot; see README → Discord bot.
+   - `Admin__Email`: your email. The account with it becomes an admin once that email is **confirmed** (the link in the sign-up email), so nobody else can claim it. Email sending (`Email__*`) has to work for that; until it does, use "Forgot password" and take the link from the API log (`journalctl -u <service>`), which confirms the email too.
    - **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://example.com/api/Payment/Webhook` with the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy its signing secret into `Stripe__WebhookSecret`.
 
 4. **Nginx** reverse proxy (`/etc/nginx/sites-available/arenaboost`, then symlink into `sites-enabled` and `sudo nginx -t && sudo systemctl reload nginx`):

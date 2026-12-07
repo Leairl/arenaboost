@@ -117,6 +117,10 @@ export default function SignUp() {
 
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
 
+          <Text size="1" color="gray">
+            By creating an account you agree to our <Link className="underline" to="/terms">terms of use</Link> and{" "}
+            <Link className="underline" to="/privacy">privacy policy</Link>.
+          </Text>
           <Button type="submit" size="3" disabled={submitting}>{submitting ? "Creating account…" : "Create account"}</Button>
           <Text size="2" color="gray">
             Already have an account? <Link className="underline" to={`/signin?${params.toString()}`}>Sign in</Link>
