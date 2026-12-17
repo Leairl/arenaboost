@@ -18,11 +18,14 @@ public class PlaceOrderRequest
     [Range(0, 10000)]
     public int? TargetRating { get; set; }
 
+    // pilot services: whoever opens the ticket confirms it means account sharing, with its risks
+    public bool AcceptAccountSharing { get; set; }
+
     // so admins can add the customer to a Discord group with the booster
     [Required, StringLength(120, MinimumLength = 2)]
     public string DiscordId { get; set; } = "";
 
-    // link to the character to boost, such as its armory page; never ask for account passwords
+    // link to the character to boost, such as its armory page; account logins are never stored on the site
     [Required, StringLength(300)]
     public string CharacterUrl { get; set; } = "";
 
@@ -45,6 +48,7 @@ public class OrderStatusDto
     public int CurrentRating { get; set; }
     public int TargetRating { get; set; }
     public int? Hours { get; set; }
+    public bool IsPilot { get; set; }
     public string CharacterUrl { get; set; } = "";
     public decimal QuotedPrice { get; set; }
     // before the returning-customer discount; equal to QuotedPrice when there was none
@@ -66,6 +70,8 @@ public class OrderStatusDto
     public DateTimeOffset? PolicyAcceptedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    // messages the viewer hasn't seen yet, from the people they're waiting on; only filled in ticket lists
+    public int UnreadMessages { get; set; }
 }
 
 // a ticket in an advertiser's list
@@ -89,6 +95,7 @@ public class BoardTicketDto
     public int CurrentRating { get; set; }
     public int TargetRating { get; set; }
     public int? Hours { get; set; }
+    public bool IsPilot { get; set; }
     public string CharacterUrl { get; set; } = "";
     public string? Notes { get; set; }
     // null without the earnings.view permission
@@ -105,6 +112,8 @@ public class BoosterJobDto : BoardTicketDto
     public DateTimeOffset? DiscordGroupReadyAt { get; set; }
     // when this coach marked the job finished; an admin still has to confirm it
     public DateTimeOffset? CoachFinishedAt { get; set; }
+    // messages from the customer or admins this coach hasn't seen yet
+    public int UnreadMessages { get; set; }
 }
 
 public class EarningsDto
@@ -141,6 +150,16 @@ public class TicketMessageDto
 public class PostMessageRequest
 {
     public Guid TrackingCode { get; set; }
+
+    [Required, StringLength(2000, MinimumLength = 1)]
+    public string Body { get; set; } = "";
+}
+
+// a coach writing on a ticket they're assigned to; coaches know the reference, not the tracking code
+public class PostJobMessageRequest
+{
+    [Required, StringLength(12)]
+    public string Reference { get; set; } = "";
 
     [Required, StringLength(2000, MinimumLength = 1)]
     public string Body { get; set; } = "";

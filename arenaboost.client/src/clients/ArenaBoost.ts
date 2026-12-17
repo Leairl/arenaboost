@@ -1859,6 +1859,80 @@ export class TicketBoardClient {
         }
         return Promise.resolve<BoosterJobsDto>(null as any);
     }
+
+    jobMessages(reference: string | undefined): Promise<TicketMessageDto[]> {
+        let url_ = this.baseUrl + "/api/TicketBoard/JobMessages?";
+        if (reference === null)
+            throw new globalThis.Error("The parameter 'reference' cannot be null.");
+        else if (reference !== undefined)
+            url_ += "reference=" + encodeURIComponent("" + reference) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processJobMessages(_response);
+        });
+    }
+
+    protected processJobMessages(response: Response): Promise<TicketMessageDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketMessageDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketMessageDto[]>(null as any);
+    }
+
+    postJobMessage(request: PostJobMessageRequest): Promise<TicketMessageDto> {
+        let url_ = this.baseUrl + "/api/TicketBoard/PostJobMessage";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processPostJobMessage(_response);
+        });
+    }
+
+    protected processPostJobMessage(response: Response): Promise<TicketMessageDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketMessageDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketMessageDto>(null as any);
+    }
 }
 
 export interface CurrentUserDto {
@@ -1927,11 +2001,12 @@ export interface BoostService {
     maxRating?: number;
     pricePerPoint?: number;
     pricePerHour?: number;
+    fixedPrice?: number;
     isActive?: boolean;
     createdAt?: string;
 }
 
-export type ServiceKind = "Hourly" | "GuaranteedRating";
+export type ServiceKind = "Hourly" | "GuaranteedRating" | "Pilot";
 
 export interface ServiceInput {
     game: string;
@@ -1942,6 +2017,7 @@ export interface ServiceInput {
     maxRating?: number;
     pricePerPoint?: number;
     pricePerHour?: number;
+    fixedPrice?: number;
     isActive?: boolean;
 }
 
@@ -1961,6 +2037,7 @@ export interface OrderStatusDto {
     currentRating?: number;
     targetRating?: number;
     hours?: number | undefined;
+    isPilot?: boolean;
     characterUrl?: string;
     quotedPrice?: number;
     listPrice?: number;
@@ -1978,6 +2055,7 @@ export interface OrderStatusDto {
     policyAcceptedAt?: string | undefined;
     createdAt?: string;
     updatedAt?: string;
+    unreadMessages?: number;
 }
 
 export interface AdminOrderDto extends OrderStatusDto {
@@ -2114,6 +2192,7 @@ export interface PlaceOrderRequest {
     hours?: number | undefined;
     currentRating?: number;
     targetRating?: number | undefined;
+    acceptAccountSharing?: boolean;
     discordId: string;
     characterUrl: string;
     customerName?: string | undefined;
@@ -2184,6 +2263,7 @@ export interface BoardTicketDto {
     currentRating?: number;
     targetRating?: number;
     hours?: number | undefined;
+    isPilot?: boolean;
     characterUrl?: string;
     notes?: string | undefined;
     earning?: number | undefined;
@@ -2204,6 +2284,12 @@ export interface BoosterJobDto extends BoardTicketDto {
     status?: OrderStatus;
     discordGroupReadyAt?: string | undefined;
     coachFinishedAt?: string | undefined;
+    unreadMessages?: number;
+}
+
+export interface PostJobMessageRequest {
+    reference: string;
+    body: string;
 }
 
 export interface FileResponse {

@@ -6,6 +6,7 @@ import { errorMessage, formatPrice, orderClient } from "../api";
 import { statusColor, statusLabel } from "../orderStatus";
 import { describeTicket, formatDate } from "../tickets";
 import PageHeader from "../components/PageHeader";
+import UnreadBadge from "../components/UnreadBadge";
 import Paginator from "../components/Paginator";
 import { usePage } from "../hooks/usePage";
 
@@ -40,7 +41,12 @@ export default function MyTickets() {
           <Table.Body>
             {pager.slice.map((t) => (
               <Table.Row key={t.trackingCode}>
-                <Table.Cell><Link className="underline" to={`/track/${t.trackingCode}`}>{t.reference}</Link></Table.Cell>
+                <Table.Cell>
+                  <Flex gap="2" align="center">
+                    <Link className="underline" to={`/track/${t.trackingCode}`}>{t.reference}</Link>
+                    <UnreadBadge count={t.unreadMessages} />
+                  </Flex>
+                </Table.Cell>
                 <Table.Cell>{t.serviceName}, {describeTicket(t)}</Table.Cell>
                 <Table.Cell>{formatPrice(t.quotedPrice)}</Table.Cell>
                 <Table.Cell>{t.status && <Badge color={statusColor[t.status]}>{statusLabel[t.status]}</Badge>}</Table.Cell>

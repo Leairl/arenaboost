@@ -5,10 +5,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArenaBoost.Server.Services;
 
-// the only class that reads and writes ticket_messages. The tracking code is the key to a ticket's
-// conversation, so a customer without an account can still talk to their advertiser.
+// the only class that reads and writes ticket_messages and ticket_message_reads. The tracking code is the key to a
+// ticket's conversation, so a customer without an account can still talk to their advertiser; the assigned coach
+// reaches it by reference instead.
 public class TicketMessageService(AppDbContext db, OrderService orders, AccountService accounts, PermissionService permissions)
 {
+    // author roles, as stored on each message
+    public const string CustomerRole = "Customer";
+    public const string AdvertiserRole = "Advertiser";
+    public const string AdminRole = "Admin";
+    public const string CoachRole = "Coach";
+
+    // whose messages count as new for whom: admins hear from both sides, coaches from the customer side and
+    // admins, customers from their coach and admins
+    public static readonly string[] ForAdmins = [CustomerRole, AdvertiserRole, CoachRole];
+    public static readonly string[] ForCoaches = [CustomerRole, AdvertiserRole, AdminRole];
+    public static readonly string[] ForCustomers = [AdminRole, CoachRole];
+
     // someone deleted their account: their messages stay on the ticket, under "Deleted user"
     public Task AnonymizeAuthor(long userId) => db.TicketMessages
         .Where(m => m.AuthorId == userId)
@@ -17,8 +30,54 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
     public async Task<List<TicketMessageDto>> List(Guid trackingCode, ClaimsPrincipal viewer)
     {
         var order = await orders.Find(trackingCode) ?? throw new OrderNotFoundException();
-        var viewerId = AccountService.Id(viewer);
-        return await db.TicketMessages.AsNoTracking()
+        return await ListAndMarkRead(order, AccountService.Id(viewer));
+    }
+
+    public async Task<TicketMessageDto> Post(PostMessageRequest request, ClaimsPrincipal viewer)
+    {
+        var order = await orders.Find(request.TrackingCode) ?? throw new OrderNotFoundException();
+        var user = await accounts.Get(viewer);
+        var (name, role) = await Author(order, user, viewer);
+        return await Add(order, user?.Id, name, role, request.Body);
+    }
+
+    // the coach's view of a ticket they're assigned to
+    public async Task<List<TicketMessageDto>> ListForCoach(string reference, long coachId) =>
+        await ListAndMarkRead(await CoachOrder(reference, coachId), coachId);
+
+    public async Task<TicketMessageDto> PostForCoach(PostJobMessageRequest request, AppUser coach)
+    {
+        var order = await CoachOrder(request.Reference, coach.Id);
+        return await Add(order, coach.Id, coach.DisplayName, CoachRole, request.Body);
+    }
+
+    // per ticket reference: messages the viewer hasn't read yet, from the given author roles, never their own
+    public async Task<Dictionary<string, int>> Unread(IEnumerable<string> references, long viewerId, string[] fromRoles)
+    {
+        var ids = await orders.IdsByReference(references);
+        if (ids.Count == 0) return [];
+        var orderIds = ids.Values.ToList();
+        var counts = await db.TicketMessages.AsNoTracking()
+            .Where(m => orderIds.Contains(m.OrderId) && fromRoles.Contains(m.AuthorRole)
+                && (m.AuthorId == null || m.AuthorId != viewerId)
+                && !db.TicketMessageReads.Any(r => r.OrderId == m.OrderId && r.UserId == viewerId && r.LastReadAt >= m.CreatedAt))
+            .GroupBy(m => m.OrderId)
+            .Select(g => new { OrderId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.OrderId, x => x.Count);
+        return ids.Where(x => counts.ContainsKey(x.Value)).ToDictionary(x => x.Key, x => counts[x.Value]);
+    }
+
+    private async Task<Order> CoachOrder(string reference, long coachId)
+    {
+        var order = await orders.FindByReference(reference) ?? throw new OrderNotFoundException();
+        // a ticket that isn't theirs looks the same as one that doesn't exist
+        if (order.BoosterId != coachId) throw new OrderNotFoundException();
+        return order;
+    }
+
+    private async Task<List<TicketMessageDto>> ListAndMarkRead(Order order, long? viewerId)
+    {
+        var list = await db.TicketMessages.AsNoTracking()
             .Where(m => m.OrderId == order.Id)
             .OrderBy(m => m.CreatedAt)
             .Select(m => new TicketMessageDto
@@ -30,23 +89,39 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
                 CreatedAt = m.CreatedAt,
             })
             .ToListAsync();
+        if (viewerId is { } id && list.Count > 0) await MarkRead(order.Id, id, list[^1].CreatedAt);
+        return list;
     }
 
-    public async Task<TicketMessageDto> Post(PostMessageRequest request, ClaimsPrincipal viewer)
+    // the conversation is polled every few seconds, so only write when there's something newer than last time
+    private async Task MarkRead(long orderId, long userId, DateTimeOffset upTo)
     {
-        var order = await orders.Find(request.TrackingCode) ?? throw new OrderNotFoundException();
+        var read = await db.TicketMessageReads.FirstOrDefaultAsync(r => r.OrderId == orderId && r.UserId == userId);
+        if (read is null) db.TicketMessageReads.Add(new TicketMessageRead { OrderId = orderId, UserId = userId, LastReadAt = upTo });
+        else if (read.LastReadAt < upTo) read.LastReadAt = upTo;
+        else return;
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // two tabs marked it read at the same moment; either write is fine
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private async Task<TicketMessageDto> Add(Order order, long? authorId, string name, string role, string body)
+    {
         if (order.Status == OrderStatus.Cancelled)
             throw new OrderValidationException("This ticket is cancelled.");
-
-        var user = await accounts.Get(viewer);
-        var (name, role) = await Author(order, user, viewer);
         var message = new TicketMessage
         {
             OrderId = order.Id,
-            AuthorId = user?.Id,
+            AuthorId = authorId,
             AuthorName = name,
             AuthorRole = role,
-            Body = request.Body.Trim(),
+            Body = body.Trim(),
             CreatedAt = DateTimeOffset.UtcNow,
         };
         db.TicketMessages.Add(message);
@@ -61,14 +136,15 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
     // the tracking code is the customer
     private async Task<(string Name, string Role)> Author(Order order, AppUser? user, ClaimsPrincipal viewer)
     {
-        if (user is null) return (order.CustomerName, "Customer");
+        if (user is null) return (order.CustomerName, CustomerRole);
 
         var roles = viewer.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
         string role;
-        if (roles.Contains(RoleNames.Admin)) role = "Admin";
-        else if (user.Id == order.AdvertiserId) role = "Advertiser";
-        else if (user.Id == order.BuyerId) role = "Customer";
-        else return (order.CustomerName, "Customer");
+        if (roles.Contains(RoleNames.Admin)) role = AdminRole;
+        else if (user.Id == order.BoosterId) return (user.DisplayName, CoachRole);
+        else if (user.Id == order.AdvertiserId) role = AdvertiserRole;
+        else if (user.Id == order.BuyerId) role = CustomerRole;
+        else return (order.CustomerName, CustomerRole);
 
         if (!await permissions.Has(roles, Permissions.TicketsMessage)) throw new TicketForbiddenException();
         return (user.DisplayName, role);

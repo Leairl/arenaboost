@@ -225,6 +225,11 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("description");
 
+                    b.Property<decimal>("FixedPrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("fixed_price");
+
                     b.Property<string>("Game")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -277,6 +282,7 @@ namespace ArenaBoost.Server.Migrations
                             Id = 1L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "We get you to the target rating in the 2v2 bracket.",
+                            FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "GuaranteedRating",
@@ -291,6 +297,7 @@ namespace ArenaBoost.Server.Migrations
                             Id = 2L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "We get you to the target rating in the 3v3 bracket.",
+                            FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "GuaranteedRating",
@@ -305,6 +312,7 @@ namespace ArenaBoost.Server.Migrations
                             Id = 3L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Rating coaching in Solo Shuffle.",
+                            FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = false,
                             Kind = "GuaranteedRating",
@@ -319,6 +327,7 @@ namespace ArenaBoost.Server.Migrations
                             Id = 4L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Play 2v2 with a coach, paid by the hour.",
+                            FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "Hourly",
@@ -333,6 +342,7 @@ namespace ArenaBoost.Server.Migrations
                             Id = 5L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Description = "Play 3v3 with coaches, paid by the hour.",
+                            FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "Hourly",
@@ -340,6 +350,36 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 1400,
                             Name = "3v3 Hourly",
                             PricePerHour = 25m,
+                            PricePerPoint = 0m
+                        },
+                        new
+                        {
+                            Id = 6L,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "A coach plays on your account until you earn the Gladiator title this season. This is account sharing: our coaches connect through VPN services to keep your account as safe as possible.",
+                            FixedPrice = 0m,
+                            Game = "World of Warcraft",
+                            IsActive = false,
+                            Kind = "Pilot",
+                            MaxRating = 0,
+                            MinRating = 0,
+                            Name = "Gladiator pilot",
+                            PricePerHour = 0m,
+                            PricePerPoint = 0m
+                        },
+                        new
+                        {
+                            Id = 7L,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "A coach plays on your account until you earn a Rank 1 title, the top of the season's ladder. This is account sharing: our coaches connect through VPN services to keep your account as safe as possible.",
+                            FixedPrice = 0m,
+                            Game = "World of Warcraft",
+                            IsActive = false,
+                            Kind = "Pilot",
+                            MaxRating = 0,
+                            MinRating = 0,
+                            Name = "Rank 1 pilot",
+                            PricePerHour = 0m,
                             PricePerPoint = 0m
                         });
                 });
@@ -352,6 +392,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("AccountSharingAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("account_sharing_accepted_at");
 
                     b.Property<decimal>("AdvertiserEarning")
                         .HasPrecision(10, 2)
@@ -422,6 +466,10 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<int?>("Hours")
                         .HasColumnType("integer")
                         .HasColumnName("hours");
+
+                    b.Property<bool>("IsPilot")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_pilot");
 
                     b.Property<decimal>("ListPrice")
                         .HasPrecision(10, 2)
@@ -656,6 +704,27 @@ namespace ArenaBoost.Server.Migrations
                     b.HasIndex("OrderId", "CreatedAt");
 
                     b.ToTable("ticket_messages", (string)null);
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.TicketMessageRead", b =>
+                {
+                    b.Property<long>("OrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("LastReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_read_at");
+
+                    b.HasKey("OrderId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ticket_message_reads", (string)null);
                 });
 
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketRequest", b =>
@@ -964,6 +1033,21 @@ namespace ArenaBoost.Server.Migrations
                     b.HasOne("ArenaBoost.Server.Data.Order", null)
                         .WithMany()
                         .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.TicketMessageRead", b =>
+                {
+                    b.HasOne("ArenaBoost.Server.Data.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

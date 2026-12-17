@@ -9,6 +9,7 @@ export function KindFilterControl({ value, onChange }: { value: KindFilter; onCh
       <SegmentedControl.Item value="all">All</SegmentedControl.Item>
       <SegmentedControl.Item value="Hourly">Hourly</SegmentedControl.Item>
       <SegmentedControl.Item value="GuaranteedRating">Guaranteed</SegmentedControl.Item>
+      <SegmentedControl.Item value="Pilot">Pilot</SegmentedControl.Item>
     </SegmentedControl.Root>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
-import { Badge, Button, Callout, Flex, Link, Table, Tabs, Text } from "@radix-ui/themes";
-import type { BoardTicketDto, BoosterJobsDto } from "../clients/ArenaBoost";
+import { Badge, Button, Callout, Dialog, Flex, Link, Table, Tabs, Text } from "@radix-ui/themes";
+import type { BoardTicketDto, BoosterJobDto, BoosterJobsDto } from "../clients/ArenaBoost";
 import { errorMessage, formatPrice, ticketBoardClient } from "../api";
 import { useAuth } from "../auth/context";
 import { statusColor, statusLabel } from "../orderStatus";
@@ -9,6 +9,9 @@ import { P } from "../permissions";
 import { describeTicket, formatDate, kindLabel } from "../tickets";
 import EarningsCards from "./EarningsCards";
 import PageHeader from "../components/PageHeader";
+import UnreadBadge from "../components/UnreadBadge";
+import { Field, Section } from "../components/TicketParts";
+import TicketMessages from "./TicketMessages";
 import Paginator from "../components/Paginator";
 import { usePage } from "../hooks/usePage";
 
@@ -126,7 +129,15 @@ function MyJobs() {
   const [data, setData] = useState<BoosterJobsDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // the job whose conversation is open
+  const [chat, setChat] = useState<BoosterJobDto | null>(null);
   const jobPager = usePage(data?.jobs);
+
+  // opening a conversation reads it, so its badge goes away
+  function openChat(job: BoosterJobDto) {
+    setChat(job);
+    setData((d) => d && { ...d, jobs: d.jobs?.map((j) => (j.reference === job.reference ? { ...j, unreadMessages: 0 } : j)) } as BoosterJobsDto);
+  }
 
   async function finish(reference: string) {
     if (!confirm(`Mark ticket ${reference} as finished? An admin will check with the customer and complete it.`)) return;
@@ -166,11 +177,18 @@ function MyJobs() {
           </Table.Header>
           <Table.Body>
             {jobPager.slice.map((j) => (
-              <Table.Row key={j.reference}>
-                <Table.Cell>{j.reference}</Table.Cell>
+              <Table.Row key={j.reference} className="cursor-pointer transition-colors hover:bg-white/[0.04]"
+                onClick={() => openChat(j)}>
+                <Table.Cell>
+                  <Flex gap="2" align="center">
+                    <span className="font-mono">{j.reference}</span>
+                    <UnreadBadge count={j.unreadMessages} />
+                  </Flex>
+                </Table.Cell>
                 <Table.Cell>
                   <Text as="div">{j.serviceName}, {describeTicket(j)}</Text>
-                  <Link href={j.characterUrl} target="_blank" rel="noopener noreferrer" size="1">View character</Link>
+                  <Link href={j.characterUrl} target="_blank" rel="noopener noreferrer" size="1"
+                    onClick={(e) => e.stopPropagation()}>View character</Link>
                 </Table.Cell>
                 <Table.Cell>
                   {j.discordGroupReadyAt
@@ -180,9 +198,14 @@ function MyJobs() {
                 {data.earnings && <Table.Cell><Text weight="bold">{formatPrice(j.earning ?? 0)}</Text></Table.Cell>}
                 <Table.Cell>{j.status && <Badge color={statusColor[j.status]}>{statusLabel[j.status]}</Badge>}</Table.Cell>
                 <Table.Cell>
-                  {j.status === "InProgress" && (j.coachFinishedAt
-                    ? <Badge color="blue">Finished, waiting for admin</Badge>
-                    : <Button size="1" disabled={busy === j.reference} onClick={() => finish(j.reference!)}>Mark finished</Button>)}
+                  <Flex gap="2" align="center" wrap="wrap">
+                    {/* the whole row opens the job; this button is the keyboard way in */}
+                    <Button size="1" variant="soft" onClick={(e) => { e.stopPropagation(); openChat(j); }}>Open</Button>
+                    {j.status === "InProgress" && (j.coachFinishedAt
+                      ? <Badge color="blue">Finished, waiting for admin</Badge>
+                      : <Button size="1" disabled={busy === j.reference}
+                          onClick={(e) => { e.stopPropagation(); finish(j.reference!); }}>Mark finished</Button>)}
+                  </Flex>
                 </Table.Cell>
               </Table.Row>
             ))}
@@ -191,6 +214,74 @@ function MyJobs() {
         <Paginator page={jobPager.page} pageSize={jobPager.pageSize} total={jobPager.total} onChange={jobPager.setPage} />
         </>
       )}
+
+      <Dialog.Root open={chat !== null} onOpenChange={(open) => { if (!open) setChat(null); }}>
+        <Dialog.Content maxWidth="1040px">
+          {chat && <JobTicket job={data?.jobs?.find((j) => j.reference === chat.reference) ?? chat}
+            showEarning={!!data?.earnings} busy={busy === chat.reference} onFinish={() => finish(chat.reference!)} />}
+        </Dialog.Content>
+      </Dialog.Root>
+    </Flex>
+  );
+}
+
+// one job opened from the list: what the coach needs to know on the left, the conversation on the right
+function JobTicket({ job, showEarning, busy, onFinish }: {
+  job: BoosterJobDto;
+  showEarning: boolean;
+  busy: boolean;
+  onFinish: () => void;
+}) {
+  return (
+    <Flex direction="column" gap="4">
+      <Flex justify="between" align="start" gap="4" wrap="wrap" pr="1">
+        <div>
+          <Dialog.Title mb="1" className="font-mono tracking-wide">Ticket {job.reference}</Dialog.Title>
+          <Dialog.Description size="2" color="gray">
+            {job.serviceName} · {describeTicket(job)}{job.paidAt && ` · paid ${formatDate(job.paidAt)}`}
+          </Dialog.Description>
+        </div>
+        <Flex direction="column" gap="1" align="end">
+          <Text size="1" color="gray" className="uppercase tracking-wider">Status</Text>
+          {job.status && <Badge size="2" variant="soft" color={statusColor[job.status]}>{statusLabel[job.status]}</Badge>}
+        </Flex>
+      </Flex>
+
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start">
+        <Flex direction="column" gap="4" className="min-w-0">
+          <Section title="Job">
+            <Field label="Service">{job.serviceName}{job.serviceKind && <Text color="gray"> ({kindLabel[job.serviceKind]})</Text>}</Field>
+            <Field label={job.isPilot ? "Type" : job.hours ? "Hours" : "Rating"}>{describeTicket(job)}</Field>
+            <Field label="Character">
+              <Link href={job.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">{job.characterUrl}</Link>
+            </Field>
+            {job.notes && <Field label="Notes"><span className="whitespace-pre-wrap">{job.notes}</span></Field>}
+            {showEarning && <Field label="You earn"><Text weight="bold">{formatPrice(job.earning ?? 0)}</Text></Field>}
+          </Section>
+
+          <Section title="Progress">
+            <Field label="Discord group">
+              {job.discordGroupReadyAt
+                ? <Badge color="green">Set up {formatDate(job.discordGroupReadyAt)}</Badge>
+                : <Badge color="amber">Admins are setting it up</Badge>}
+            </Field>
+            {job.status === "InProgress" && (
+              <Field label="Finished">
+                {job.coachFinishedAt
+                  ? <Badge color="blue">Marked {formatDate(job.coachFinishedAt)}, waiting for admin</Badge>
+                  : <Button size="1" disabled={busy} onClick={onFinish}>Mark finished</Button>}
+              </Field>
+            )}
+          </Section>
+        </Flex>
+
+        <div className="min-w-0 md:sticky md:top-0">
+          <TicketMessages reference={job.reference} closed={job.status === "Cancelled"}
+            hint="Talk with the customer and our admins here. New messages show up on their own." />
+        </div>
+      </div>
+
+      <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>
     </Flex>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { Badge, Button, Callout, Card, Checkbox, Code, Dialog, Flex, Link, Select, Table, Text, TextArea, TextField } from "@radix-ui/themes";
 import type { AdminOrderDto, AdminOrderPageDto, AdminOrderSummaryDto, OrderStatus, TicketSort } from "../../clients/ArenaBoost";
@@ -6,6 +6,9 @@ import { adminClient, errorMessage, formatPrice } from "../../api";
 import { orderStatuses, statusColor, statusLabel } from "../../orderStatus";
 import { describeTicket, formatDate } from "../../tickets";
 import Paginator from "../../components/Paginator";
+import UnreadBadge from "../../components/UnreadBadge";
+import TicketMessages from "../TicketMessages";
+import { Field, Money, Section } from "../../components/TicketParts";
 import { KindFilterControl, PriceHeader } from "./listControls";
 import type { KindFilter, PriceSort } from "./listSort";
 
@@ -87,7 +90,7 @@ export default function AdminOrders() {
             </Card>
           ))}
           <Text size="1" color="gray" className="self-end">
-            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kind === "Hourly" ? "hourly" : "guaranteed"} only)`}.
+            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kind === "Hourly" ? "hourly" : kind === "Pilot" ? "pilot" : "guaranteed"} only)`}.
           </Text>
         </Flex>
       )}
@@ -102,7 +105,7 @@ export default function AdminOrders() {
       ))}
 
       <Dialog.Root open={open !== null} onOpenChange={(v) => { if (!v) setOpen(null); }}>
-        <Dialog.Content maxWidth="680px">
+        <Dialog.Content maxWidth="1120px">
           {open && <ManageTicket order={open} onChange={changed} />}
         </Dialog.Content>
       </Dialog.Root>
@@ -143,6 +146,12 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
 
   useEffect(load, [load, version]);
 
+  // opening a ticket shows its messages, so its "new" badge goes away
+  function manage(o: AdminOrderDto) {
+    setData((d) => d && { ...d, items: d.items?.map((x) => (x.trackingCode === o.trackingCode ? { ...x, unreadMessages: 0 } : x)) });
+    onManage(o);
+  }
+
   return (
     <Flex direction="column" gap="2">
       <Flex align="center" gap="2">
@@ -169,9 +178,13 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
           {data?.items?.map((o) => {
             const pending = o.requests?.filter((r) => r.status === "Pending").length ?? 0;
             return (
-              <Table.Row key={o.trackingCode}>
+              <Table.Row key={o.trackingCode} className="cursor-pointer transition-colors hover:bg-white/[0.04]"
+                onClick={() => manage(o)}>
                 <Table.Cell>
-                  {o.reference}
+                  <Flex gap="2" align="center">
+                    <span className="font-mono">{o.reference}</span>
+                    <UnreadBadge count={o.unreadMessages} />
+                  </Flex>
                   <Text as="div" size="1" color="gray">{formatDate(o.createdAt)}</Text>
                 </Table.Cell>
                 <Table.Cell>{o.serviceName}, {describeTicket(o)}</Table.Cell>
@@ -197,7 +210,10 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
                     ? <Badge color="amber">{pending} request{pending === 1 ? "" : "s"}</Badge>
                     : <Text color="gray">—</Text>)}
                 </Table.Cell>
-                <Table.Cell><Button size="1" variant="soft" onClick={() => onManage(o)}>Manage</Button></Table.Cell>
+                <Table.Cell>
+                  {/* the whole row opens the ticket; this button is the keyboard way in */}
+                  <Button size="1" variant="soft" onClick={(e) => { e.stopPropagation(); manage(o); }}>Open</Button>
+                </Table.Cell>
               </Table.Row>
             );
           })}
@@ -256,6 +272,9 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         </Flex>
       </Flex>
 
+      {/* the ticket on the left, its conversation on the right */}
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-start">
+      <Flex direction="column" gap="4" className="min-w-0">
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
 
       {order.coachFinishedAt && order.status === "InProgress" && (
@@ -285,7 +304,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         </Field>
         {order.notes && <Field label="Notes"><span className="whitespace-pre-wrap">{order.notes}</span></Field>}
         <Field label="Ticket page">
-          <RouterLink className="underline" to={`/track/${order.trackingCode}`}>Open ticket and messages</RouterLink>
+          <RouterLink className="underline" to={`/track/${order.trackingCode}`}>See it as the customer does</RouterLink>
         </Field>
       </Section>
 
@@ -398,47 +417,16 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           </Text>
         )}
       </Section>
+      </Flex>
+
+      <div className="min-w-0 md:sticky md:top-0">
+        <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"}
+          hint="Talk with the customer and their coach here. New messages show up on their own." />
+      </div>
+      </div>
 
       <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>
     </Flex>
-  );
-}
-
-// a titled block in the ticket dialog
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="panel p-4">
-      <Text as="div" size="1" weight="bold" mb="3" className="uppercase tracking-wider text-white/50">{title}</Text>
-      {children}
-    </section>
-  );
-}
-
-// a label and value on one row; the value wraps under itself, never under the label
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[7.5rem_1fr] gap-3 items-baseline text-sm py-0.5">
-      <Text size="2" color="gray">{label}</Text>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-// one line of the money breakdown, amount right-aligned so the figures line up
-function Money({ label, value, strong, muted, color }: {
-  label: string;
-  value?: number;
-  strong?: boolean;
-  muted?: boolean;
-  color?: "green" | "amber";
-}) {
-  return (
-    <div className="flex justify-between gap-4">
-      <Text size="2" color={muted ? "gray" : undefined} weight={strong ? "bold" : undefined}>{label}</Text>
-      <Text size="2" color={color ?? (muted ? "gray" : undefined)} weight={strong ? "bold" : undefined} className="whitespace-nowrap">
-        {(value ?? 0) < 0 ? `−${formatPrice(-(value ?? 0))}` : formatPrice(value ?? 0)}
-      </Text>
-    </div>
   );
 }
 

@@ -1,0 +1,80 @@
+/* Fonts: add to index.html <head> (or swap for the site's own display font)
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+*/
+
+.mte { background: #070A12; color: #E6ECF5; font-family: Inter, system-ui, sans-serif; padding: 88px 24px 96px; }
+.mte-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+
+.mte-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; }
+.mte-intro { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.mte-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .18em; color: #6FA8FF; text-transform: uppercase; }
+.mte-h { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-size: 64px; line-height: .95; letter-spacing: .01em; text-transform: uppercase; color: #fff; }
+.mte-lede { margin: 0; font-size: 17px; line-height: 1.6; color: #A7B3C6; }
+.mte-totals { display: flex; gap: 32px; flex-wrap: wrap; }
+.mte-totals > div { display: flex; flex-direction: column; gap: 2px; }
+.mte-total-value { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 40px; line-height: 1; color: #fff; }
+.mte-total-label { font-size: 12px; color: #8E9AB0; letter-spacing: .06em; text-transform: uppercase; }
+
+/* margin-top leaves room for Awaken's head rising above her card */
+.mte-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-top: 56px; }
+
+/* a black edge, the same black as the video's frame, so the media and the card meet without a visible seam */
+.mte-card { position: relative; background: #0E1420; border: 1px solid #000; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.mte-card-overflow { overflow: visible; }
+
+/* Both media areas share the banner's 3:1 shape so the cards line up at any width */
+.mte-media { position: relative; aspect-ratio: 3 / 1; }
+.mte-media-dopamine { overflow: hidden; border-radius: 15px 15px 0 0; }
+.mte-media-dopamine img { display: block; width: 100%; height: 100%; object-fit: cover;
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); }
+
+/* Awaken: her head rises above the card. The card itself is exactly like Dopamine's (border, corners, background);
+   only the head above it is special. The MP4's top band is black apart from her head, and mix-blend-mode: lighten
+   hides that black against this dark page. Do NOT put clip-path, filter, opacity<1, transform or isolation on
+   .mte-awaken-above: any of them isolates the blend and the black comes back. */
+.mte-media-awaken { overflow: visible; }
+/* the decoded video stays in the page (some browsers stop decoding hidden ones) but can't be seen */
+.mte-awaken-source { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.mte-media-awaken canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* up to 200px of the band above the card; the canvas shows the band's bottom part, where her head is */
+.mte-awaken-above { position: absolute; left: 0; right: 0; bottom: 100%; height: 200px; overflow: hidden; pointer-events: none; }
+.mte-awaken-above canvas { mix-blend-mode: lighten; }
+/* inside the card: the scene, clipped to the card's rounded top like Dopamine's banner and faded into the card */
+.mte-awaken-inside { position: absolute; inset: 0; overflow: hidden; border-radius: 15px 15px 0 0; pointer-events: none; }
+.mte-awaken-inside canvas {
+  -webkit-mask-image: linear-gradient(to bottom, #000 74%, transparent 99%); mask-image: linear-gradient(to bottom, #000 74%, transparent 99%); }
+
+.mte-body { padding: 28px; display: flex; flex-direction: column; gap: 22px; flex: 1; }
+.mte-title { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: -16px; }
+.mte-name { margin: 0; display: flex; align-items: center; height: 34px; font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 34px; line-height: 1; color: #fff; letter-spacing: .01em; }
+/* the badge is a fixed-height box with its text centred, lined up with the middle of the name */
+.mte-badge { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 9px;
+  font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .06em; text-transform: uppercase;
+  border: 1px solid; border-radius: 6px; }
+.mte-role { font-size: 14px; color: #A7B3C6; }
+
+.mte-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mte-stat { background: #0A101A; border: 1px solid #1C2638; border-radius: 10px; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; }
+.mte-stat-value { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 30px; line-height: 1; }
+.mte-stat-label { font-size: 12px; color: #A7B3C6; }
+
+.mte-highlight { display: flex; gap: 12px; align-items: flex-start; border: 1px solid; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+.mte-highlight strong { color: #fff; }
+.mte-icon-trophy { flex-shrink: 0; margin-top: 1px; }
+
+.mte-bio { margin: 0; font-size: 15px; line-height: 1.65; color: #A7B3C6; }
+.mte-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.mte-tag { font-size: 12px; color: #C9D3E3; background: #151D2B; border-radius: 999px; padding: 6px 12px; }
+
+.mte-vods { margin-top: auto; min-height: 46px; display: flex; align-items: center; justify-content: center; padding: 0 18px;
+  border: 1px solid #2A3548; color: #D7DEEA; text-decoration: none; font-weight: 500; font-size: 15px; border-radius: 10px; }
+.mte-vods:hover { background: rgba(255,255,255,.06); }
+
+.mte-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; border-top: 1px solid #1C2638; padding-top: 32px; }
+.mte-value { display: flex; gap: 14px; align-items: center; }
+.mte-value svg { flex-shrink: 0; }
+.mte-value > div { display: flex; flex-direction: column; gap: 4px; }
+.mte-value-title { font-weight: 600; font-size: 15px; color: #fff; }
+
+@media (max-width: 520px) { .mte-h { font-size: 48px; } }

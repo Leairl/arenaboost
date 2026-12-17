@@ -14,6 +14,7 @@ public class TicketBoardController(
     TicketRequestService requests,
     AccountService accounts,
     PermissionService permissions,
+    TicketMessageService messages,
     ILogger<TicketBoardController> logger) : AppControllerBase(logger)
 {
     [HttpGet("Advertiser")]
@@ -56,20 +57,34 @@ public class TicketBoardController(
         {
             var me = await Me();
             await orders.MarkFinishedByCoach(request.Reference, me.Id);
-            var withEarnings = await Can(Permissions.EarningsView);
-            var (jobs, earnings) = await orders.ListAssigned(me.Id, withEarnings);
-            return Ok(new BoosterJobsDto { Jobs = jobs, Earnings = withEarnings ? earnings : null });
+            return Ok(await Jobs(me.Id));
         }, "mark a job finished");
 
     [HttpGet("MyJobs")]
     [HasPermission(Permissions.TicketsViewAssigned)]
     public Task<ActionResult<BoosterJobsDto>> MyJobs() =>
-        Run<BoosterJobsDto>(async () =>
-        {
-            var withEarnings = await Can(Permissions.EarningsView);
-            var (jobs, earnings) = await orders.ListAssigned((await Me()).Id, withEarnings);
-            return Ok(new BoosterJobsDto { Jobs = jobs, Earnings = withEarnings ? earnings : null });
-        }, "load the booster's jobs");
+        Run<BoosterJobsDto>(async () => Ok(await Jobs((await Me()).Id)), "load the booster's jobs");
+
+    // the conversation on a job: the coach talks with the customer and admins
+    [HttpGet("JobMessages")]
+    [HasPermission(Permissions.TicketsViewAssigned)]
+    public Task<ActionResult<List<TicketMessageDto>>> JobMessages(string reference) =>
+        Run<List<TicketMessageDto>>(async () => Ok(await messages.ListForCoach(reference, (await Me()).Id)), "load a job's messages");
+
+    [HttpPost("PostJobMessage")]
+    [HasPermission(Permissions.TicketsViewAssigned)]
+    public Task<ActionResult<TicketMessageDto>> PostJobMessage(PostJobMessageRequest request) =>
+        Run<TicketMessageDto>(async () => Ok(await messages.PostForCoach(request, await Me())), "post a message on a job");
+
+    // the coach's jobs, with earnings when they may see them and new messages per job
+    private async Task<BoosterJobsDto> Jobs(long coachId)
+    {
+        var withEarnings = await Can(Permissions.EarningsView);
+        var (jobs, earnings) = await orders.ListAssigned(coachId, withEarnings);
+        var unread = await messages.Unread(jobs.Select(j => j.Reference), coachId, TicketMessageService.ForCoaches);
+        foreach (var j in jobs) j.UnreadMessages = unread.GetValueOrDefault(j.Reference);
+        return new BoosterJobsDto { Jobs = jobs, Earnings = withEarnings ? earnings : null };
+    }
 
     private async Task<bool> Can(string permission) => (await permissions.For(User)).Contains(permission);
 

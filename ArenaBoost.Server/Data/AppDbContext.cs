@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<BoostService> Services => Set<BoostService>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
+    public DbSet<TicketMessageRead> TicketMessageReads => Set<TicketMessageRead>();
     public DbSet<TicketRequest> TicketRequests => Set<TicketRequest>();
     public DbSet<Review> Reviews => Set<Review>();
 
@@ -82,6 +83,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.MaxRating).HasColumnName("max_rating");
             e.Property(x => x.PricePerPoint).HasColumnName("price_per_point").HasPrecision(10, 4);
             e.Property(x => x.PricePerHour).HasColumnName("price_per_hour").HasPrecision(10, 2);
+            e.Property(x => x.FixedPrice).HasColumnName("fixed_price").HasPrecision(10, 2);
             e.Property(x => x.IsActive).HasColumnName("is_active");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.HasIndex(x => new { x.IsActive, x.Game });
@@ -93,7 +95,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.12m, IsActive = true, CreatedAt = seeded },
                 new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating coaching in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.15m, IsActive = false, CreatedAt = seeded },
                 new BoostService { Id = 4, Game = "World of Warcraft", Name = "2v2 Hourly", Description = "Play 2v2 with a coach, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2400, PricePerHour = 20m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Play 3v3 with coaches, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded });
+                new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Play 3v3 with coaches, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded },
+                // pilots start hidden with no price: set the price in Admin → Services, then put them on sale
+                new BoostService { Id = 6, Game = "World of Warcraft", Name = "Gladiator pilot", Description = "A coach plays on your account until you earn the Gladiator title this season. This is account sharing: our coaches connect through VPN services to keep your account as safe as possible.", Kind = ServiceKind.Pilot, FixedPrice = 0m, IsActive = false, CreatedAt = seeded },
+                new BoostService { Id = 7, Game = "World of Warcraft", Name = "Rank 1 pilot", Description = "A coach plays on your account until you earn a Rank 1 title, the top of the season's ladder. This is account sharing: our coaches connect through VPN services to keep your account as safe as possible.", Kind = ServiceKind.Pilot, FixedPrice = 0m, IsActive = false, CreatedAt = seeded });
         });
 
         b.Entity<Order>(e =>
@@ -112,6 +117,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.CurrentRating).HasColumnName("current_rating");
             e.Property(x => x.TargetRating).HasColumnName("target_rating");
             e.Property(x => x.Hours).HasColumnName("hours");
+            e.Property(x => x.IsPilot).HasColumnName("is_pilot");
+            e.Property(x => x.AccountSharingAcceptedAt).HasColumnName("account_sharing_accepted_at");
             e.Property(x => x.QuotedPrice).HasColumnName("quoted_price").HasPrecision(10, 2);
             e.Property(x => x.ListPrice).HasColumnName("list_price").HasPrecision(10, 2);
             e.Property(x => x.DiscountPercent).HasColumnName("discount_percent").HasPrecision(5, 2);
@@ -164,6 +171,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.OrderId, x.CreatedAt });
             e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<TicketMessageRead>(e =>
+        {
+            e.ToTable("ticket_message_reads");
+            e.HasKey(x => new { x.OrderId, x.UserId });
+            e.Property(x => x.OrderId).HasColumnName("order_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.LastReadAt).HasColumnName("last_read_at");
+            e.HasIndex(x => x.UserId);
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<TicketRequest>(e =>

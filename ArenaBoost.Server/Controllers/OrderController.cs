@@ -35,7 +35,14 @@ public class OrderController(
     [HttpGet("Mine")]
     [HasPermission(Permissions.TicketsViewOwn)]
     public Task<ActionResult<List<OrderStatusDto>>> Mine() =>
-        Run<List<OrderStatusDto>>(async () => Ok(await orders.ListMine((await Me()).Id)), "load the user's orders");
+        Run<List<OrderStatusDto>>(async () =>
+        {
+            var me = await Me();
+            var list = await orders.ListMine(me.Id);
+            var unread = await messages.Unread(list.Select(o => o.Reference), me.Id, TicketMessageService.ForCustomers);
+            foreach (var o in list) o.UnreadMessages = unread.GetValueOrDefault(o.Reference);
+            return Ok(list);
+        }, "load the user's orders");
 
     [HttpGet("GetStatus")]
     public Task<ActionResult<OrderStatusDto>> GetStatus(Guid trackingCode) =>

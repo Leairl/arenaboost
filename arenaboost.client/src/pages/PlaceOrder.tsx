@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
-  Button, Callout, Card, Code, Flex, Grid, Heading, SegmentedControl, Select, Text, TextArea, TextField,
+  Button, Callout, Card, Checkbox, Code, Flex, Grid, Heading, SegmentedControl, Select, Text, TextArea, TextField,
 } from "@radix-ui/themes";
 import type { AdvertisedTicketDto, BoostService, OrderStatusDto } from "../clients/ArenaBoost";
 import { catalogClient, errorMessage, formatPrice, orderClient, paymentClient } from "../api";
@@ -31,6 +31,8 @@ export default function PlaceOrder() {
   const [customerName, setCustomerName] = useState("");
   const [notes, setNotes] = useState("");
   const [acceptPolicy, setAcceptPolicy] = useState(false);
+  // pilots are played on the customer's account; whoever orders one confirms they understand that
+  const [acceptSharing, setAcceptSharing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<OrderStatusDto | null>(null);
@@ -51,9 +53,11 @@ export default function PlaceOrder() {
 
   const service = services.find((s) => String(s.id) === serviceId);
   const hourly = service?.kind === "Hourly";
+  const pilot = service?.kind === "Pilot";
   const current = Number(currentRating);
   const target = Number(targetRating);
   const estimate = !service ? null
+    : pilot ? service.fixedPrice ?? 0
     : hourly ? Number(hours) * (service.pricePerHour ?? 0)
     : targetRating && target > current ? (target - current) * (service.pricePerPoint ?? 0)
     : null;
@@ -75,7 +79,8 @@ export default function PlaceOrder() {
       serviceId: Number(serviceId),
       hours: hourly ? Number(hours) : undefined,
       currentRating: currentRating ? current : 0,
-      targetRating: hourly ? undefined : target,
+      targetRating: hourly || pilot ? undefined : target,
+      acceptAccountSharing: pilot && acceptSharing,
       discordId,
       characterUrl,
       customerName: mode === "customer" ? customerName : undefined,
@@ -193,7 +198,33 @@ export default function PlaceOrder() {
                 </Select.Root>
               </label>
 
-              {hourly ? (
+              {pilot ? (
+                <Flex direction="column" gap="3">
+                  <label className="flex flex-col gap-1">
+                    <Text size="2" weight="medium">Current rating (optional)</Text>
+                    <TextField.Root type="number" min={0} max={10000} value={currentRating}
+                      onChange={(e) => setCurrentRating(e.target.value)} />
+                    <Text size="1" color="gray">Tell us the bracket and spec in the notes below.</Text>
+                  </label>
+                  <Callout.Root color="amber" variant="surface">
+                    <Callout.Text>
+                      <strong>A pilot means account sharing.</strong> A coach logs in and plays on {mode === "customer" ? "the customer's" : "your"} account
+                      until the title is earned. Our coaches connect through VPN services to keep the account as safe as
+                      possible, but sharing an account is a risk and can lead to action by Blizzard, including a ban.{" "}
+                      <a href="/policy#risks" className="underline">Read about the risks</a>.
+                    </Callout.Text>
+                  </Callout.Root>
+                  <Text as="label" size="2">
+                    <Flex gap="2" align="start">
+                      <Checkbox mt="1" checked={acceptSharing} onCheckedChange={(v) => setAcceptSharing(v === true)} required />
+                      <span>
+                        {mode === "customer" ? "The customer understands" : "I understand"} that a coach will play on the
+                        account, and accept the risks of account sharing.
+                      </span>
+                    </Flex>
+                  </Text>
+                </Flex>
+              ) : hourly ? (
                 <Flex gap="3">
                   <label className="flex flex-col gap-1 flex-1">
                     <Text size="2" weight="medium">Hours</Text>
@@ -220,7 +251,7 @@ export default function PlaceOrder() {
                   </label>
                 </Flex>
               )}
-              {service && (
+              {service && !pilot && (
                 <Text size="1" color="gray">
                   {hourly
                     ? `Recommended for ratings ${service.minRating}–${service.maxRating}. Hourly play doesn't guarantee a rating.`
@@ -265,7 +296,8 @@ export default function PlaceOrder() {
                 <Text as="div" size="4" weight="bold">{service.name}</Text>
                 <Text as="div" size="2" color="gray">
                   {service.kind && kindLabel[service.kind]}
-                  {hourly ? ` · ${hours || 0} hour${Number(hours) === 1 ? "" : "s"}`
+                  {pilot ? " · account sharing"
+                    : hourly ? ` · ${hours || 0} hour${Number(hours) === 1 ? "" : "s"}`
                     : targetRating && target > current ? ` · ${current} → ${target}` : ""}
                 </Text>
               </div>
@@ -288,12 +320,12 @@ export default function PlaceOrder() {
             {/* advertisers' customers accept the policy themselves when they pay from the ticket link */}
             {mode === "self" && <PolicyConsent checked={acceptPolicy} onChange={setAcceptPolicy} />}
             {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-            <Button type="submit" size="3" disabled={submitting || !serviceId || (mode === "self" && !acceptPolicy)}>
+            <Button type="submit" size="3" disabled={submitting || !serviceId || (mode === "self" && !acceptPolicy) || (pilot && !acceptSharing)}>
               {submitting ? "Opening ticket…" : mode === "customer" ? "Open ticket for customer" : "Continue to payment"}
             </Button>
             <ul className="flex flex-col gap-1.5 text-xs text-white/60">
               <li>✓ Secure card payment through Stripe</li>
-              <li>✓ We never ask for your account password</li>
+              <li>✓ Account sharing only if you choose it</li>
               <li>✓ Private Discord group with your coach</li>
             </ul>
           </div>

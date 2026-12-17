@@ -45,6 +45,13 @@ public class CatalogService(AppDbContext db)
 
     private static void Validate(ServiceInput input)
     {
+        if (input.Kind == ServiceKind.Pilot)
+        {
+            // a pilot is one fixed price; ratings don't apply
+            if (input.FixedPrice < 1)
+                throw new OrderValidationException("Pilot services need a price of at least $1.");
+            return;
+        }
         if (input.MaxRating <= input.MinRating)
             throw new OrderValidationException("Max rating must be higher than min rating.");
         if (input.Kind == ServiceKind.Hourly && input.PricePerHour <= 0)
@@ -63,6 +70,7 @@ public class CatalogService(AppDbContext db)
         s.MaxRating = input.MaxRating;
         s.PricePerPoint = input.PricePerPoint;
         s.PricePerHour = input.PricePerHour;
+        s.FixedPrice = input.FixedPrice;
         s.IsActive = input.IsActive;
     }
 }

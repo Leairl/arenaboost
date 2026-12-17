@@ -29,6 +29,10 @@ public class ServiceInput
     [Range(0, 10000)]
     public decimal PricePerHour { get; set; }
 
+    // pilot services: the whole price
+    [Range(0, 100000)]
+    public decimal FixedPrice { get; set; }
+
     public bool IsActive { get; set; }
 }
 

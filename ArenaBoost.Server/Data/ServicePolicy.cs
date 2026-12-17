@@ -4,5 +4,5 @@ namespace ArenaBoost.Server.Data;
 // Change Version whenever the policy text changes, so each ticket records which wording was agreed to.
 public static class ServicePolicy
 {
-    public const string Version = "2026-12-06";
+    public const string Version = "2026-12-07";
 }
