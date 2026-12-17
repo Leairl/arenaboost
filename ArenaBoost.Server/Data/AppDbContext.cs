@@ -14,6 +14,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketMessageRead> TicketMessageReads => Set<TicketMessageRead>();
     public DbSet<TicketRequest> TicketRequests => Set<TicketRequest>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<TicketAgreement> TicketAgreements => Set<TicketAgreement>();
+    public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
+    public DbSet<TicketSession> TicketSessions => Set<TicketSession>();
+    public DbSet<BattleNetLink> BattleNetLinks => Set<BattleNetLink>();
+    public DbSet<LfgCharacter> LfgCharacters => Set<LfgCharacter>();
+    public DbSet<LfgPosting> LfgPostings => Set<LfgPosting>();
+    public DbSet<LfgQueueEntry> LfgQueueEntries => Set<LfgQueueEntry>();
+    public DbSet<LfgGroup> LfgGroups => Set<LfgGroup>();
+    public DbSet<LfgGroupMember> LfgGroupMembers => Set<LfgGroupMember>();
+    public DbSet<LfgGroupMessage> LfgGroupMessages => Set<LfgGroupMessage>();
+    public DbSet<LfgSubscription> LfgSubscriptions => Set<LfgSubscription>();
+    public DbSet<LfgSettings> LfgSettings => Set<LfgSettings>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -56,6 +68,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 ClaimType = Permissions.ClaimType,
                 ClaimValue = p,
             })).ToArray());
+            e.HasData(Permissions.AddedLater.Select(x => new IdentityRoleClaim<long>
+            {
+                Id = (int)x.Id,
+                RoleId = roleIds[x.Role],
+                ClaimType = Permissions.ClaimType,
+                ClaimValue = x.Permission,
+            }).ToArray());
             e.Property(x => x.Id).HasIdentityOptions(startValue: 1000);
         });
         b.Entity<IdentityUserRole<long>>().ToTable("user_roles");
@@ -130,6 +149,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.StripeCheckoutSessionId).HasColumnName("stripe_checkout_session_id").HasMaxLength(255);
             e.Property(x => x.StripePaymentIntentId).HasColumnName("stripe_payment_intent_id").HasMaxLength(255);
             e.Property(x => x.PaidAt).HasColumnName("paid_at");
+            e.Property(x => x.BillingName).HasColumnName("billing_name").HasMaxLength(200);
+            e.Property(x => x.BillingEmail).HasColumnName("billing_email").HasMaxLength(256);
+            e.Property(x => x.PaymentMethodType).HasColumnName("payment_method_type").HasMaxLength(40);
+            e.Property(x => x.CardBrand).HasColumnName("card_brand").HasMaxLength(40);
+            e.Property(x => x.PaymentLast4).HasColumnName("payment_last4").HasMaxLength(4);
+            e.Property(x => x.CardCountry).HasColumnName("card_country").HasMaxLength(2);
+            e.Property(x => x.ThreeDSecureResult).HasColumnName("three_d_secure_result").HasMaxLength(40);
+            e.Property(x => x.PaymentProcessingAt).HasColumnName("payment_processing_at");
+            e.Property(x => x.DisputeId).HasColumnName("dispute_id").HasMaxLength(255);
+            e.Property(x => x.DisputeStatus).HasColumnName("dispute_status").HasMaxLength(40);
+            e.Property(x => x.DisputeReason).HasColumnName("dispute_reason").HasMaxLength(60);
+            e.Property(x => x.DisputeAmount).HasColumnName("dispute_amount").HasPrecision(10, 2);
+            e.Property(x => x.DisputedAt).HasColumnName("disputed_at");
+            e.Property(x => x.DisputeEvidenceDueBy).HasColumnName("dispute_evidence_due_by");
             e.Property(x => x.RefundedAmount).HasColumnName("refunded_amount").HasPrecision(10, 2);
             e.Property(x => x.RefundedAt).HasColumnName("refunded_at");
             e.Property(x => x.StripeRefundId).HasColumnName("stripe_refund_id").HasMaxLength(255);
@@ -152,6 +185,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.AdvertiserId);
             e.HasIndex(x => x.BoosterId);
             e.HasIndex(x => x.RefundRequestStatus);
+            e.HasIndex(x => x.StripePaymentIntentId);
             e.HasOne<BoostService>().WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AdvertiserId).OnDelete(DeleteBehavior.Restrict);
@@ -204,6 +238,183 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         ConfigureReviews(b);
+        ConfigureLfg(b);
+        ConfigureEvidence(b);
+    }
+
+    // the chargeback paper trail: signed agreements, the ticket event log, and logged sessions
+    private static void ConfigureEvidence(ModelBuilder b)
+    {
+        b.Entity<TicketAgreement>(e =>
+        {
+            e.ToTable("ticket_agreements");
+            e.HasKey(x => x.OrderId);
+            e.Property(x => x.OrderId).HasColumnName("order_id");
+            e.Property(x => x.Version).HasColumnName("version").HasMaxLength(20);
+            e.Property(x => x.Text).HasColumnName("text").HasMaxLength(10000);
+            e.Property(x => x.TextSha256).HasColumnName("text_sha256").HasMaxLength(64);
+            e.Property(x => x.SignedName).HasColumnName("signed_name").HasMaxLength(200);
+            e.Property(x => x.BillingName).HasColumnName("billing_name").HasMaxLength(200);
+            e.Property(x => x.SignedByUserId).HasColumnName("signed_by_user_id");
+            e.Property(x => x.Ip).HasColumnName("ip").HasMaxLength(64);
+            e.Property(x => x.UserAgent).HasColumnName("user_agent").HasMaxLength(500);
+            e.Property(x => x.SignedAt).HasColumnName("signed_at");
+            e.HasOne<Order>().WithOne().HasForeignKey<TicketAgreement>(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.SignedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<TicketEvent>(e =>
+        {
+            e.ToTable("ticket_events");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.OrderId).HasColumnName("order_id");
+            e.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(40);
+            e.Property(x => x.Detail).HasColumnName("detail").HasMaxLength(2000);
+            e.Property(x => x.ActorRole).HasColumnName("actor_role").HasMaxLength(32);
+            e.Property(x => x.ActorUserId).HasColumnName("actor_user_id");
+            e.Property(x => x.Ip).HasColumnName("ip").HasMaxLength(64);
+            e.Property(x => x.UserAgent).HasColumnName("user_agent").HasMaxLength(500);
+            e.Property(x => x.At).HasColumnName("at");
+            e.HasIndex(x => new { x.OrderId, x.At });
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<TicketSession>(e =>
+        {
+            e.ToTable("ticket_sessions");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.OrderId).HasColumnName("order_id");
+            e.Property(x => x.CoachId).HasColumnName("coach_id");
+            e.Property(x => x.HeldAt).HasColumnName("held_at");
+            e.Property(x => x.Minutes).HasColumnName("minutes");
+            e.Property(x => x.Summary).HasColumnName("summary").HasMaxLength(1000);
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
+            e.Property(x => x.QuestionedAt).HasColumnName("questioned_at");
+            e.Property(x => x.QuestionNote).HasColumnName("question_note").HasMaxLength(1000);
+            e.HasIndex(x => new { x.OrderId, x.HeldAt });
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CoachId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    // LFG tables: snake_case columns and enums as text, like the rest of the schema
+    private static void ConfigureLfg(ModelBuilder b)
+    {
+        b.Entity<BattleNetLink>(e =>
+        {
+            e.ToTable("battle_net_links");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.BattleNetId).HasMaxLength(64);
+            e.Property(x => x.BattleTag).HasMaxLength(64);
+            e.Property(x => x.Region).HasMaxLength(4);
+            e.HasIndex(x => x.BattleNetId).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<LfgCharacter>(e =>
+        {
+            e.ToTable("lfg_characters");
+            e.Property(x => x.Region).HasMaxLength(4);
+            e.Property(x => x.Name).HasMaxLength(40);
+            e.Property(x => x.RealmSlug).HasMaxLength(80);
+            e.Property(x => x.RealmName).HasMaxLength(80);
+            e.Property(x => x.ClassName).HasMaxLength(40);
+            e.Property(x => x.ActiveSpec).HasMaxLength(40);
+            e.Property(x => x.Faction).HasMaxLength(20);
+            e.Property(x => x.ShuffleRatings).HasMaxLength(400);
+            e.Property(x => x.RankOneTitles).HasMaxLength(1000);
+            e.HasIndex(x => new { x.Region, x.BlizzardId }).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<LfgPosting>(e =>
+        {
+            e.ToTable("lfg_postings");
+            e.Property(x => x.Spec).HasMaxLength(40);
+            e.Property(x => x.Comps).HasMaxLength(400);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.HasIndex(x => x.UserId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LfgCharacter>().WithMany().HasForeignKey(x => x.CharacterId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<LfgQueueEntry>(e =>
+        {
+            e.ToTable("lfg_queue_entries");
+            e.Property(x => x.Region).HasMaxLength(4);
+            e.Property(x => x.Comps).HasMaxLength(400);
+            e.HasIndex(x => new { x.Status, x.Bracket, x.Region, x.QueuedAt });
+            e.HasIndex(x => x.UserId);
+            e.HasOne<LfgPosting>().WithMany().HasForeignKey(x => x.PostingId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LfgGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<LfgGroup>(e =>
+        {
+            e.ToTable("lfg_groups");
+            e.Property(x => x.Region).HasMaxLength(4);
+            e.Property(x => x.Comp).HasMaxLength(40);
+            e.Property(x => x.DiscordInviteUrl).HasMaxLength(200);
+            e.Property(x => x.DiscordReadyBy).HasMaxLength(80);
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+        });
+        b.Entity<LfgGroupMember>(e =>
+        {
+            e.ToTable("lfg_group_members");
+            e.Property(x => x.CharacterName).HasMaxLength(40);
+            e.Property(x => x.RealmName).HasMaxLength(80);
+            e.Property(x => x.ClassName).HasMaxLength(40);
+            e.Property(x => x.Spec).HasMaxLength(40);
+            e.HasIndex(x => x.GroupId);
+            e.HasIndex(x => x.UserId);
+            e.HasOne<LfgGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<LfgQueueEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<LfgGroupMessage>(e =>
+        {
+            e.ToTable("lfg_group_messages");
+            e.Property(x => x.AuthorName).HasMaxLength(80);
+            e.Property(x => x.AuthorRole).HasMaxLength(20);
+            e.Property(x => x.Body).HasMaxLength(2000);
+            e.HasIndex(x => new { x.GroupId, x.CreatedAt });
+            e.HasOne<LfgGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<LfgSubscription>(e =>
+        {
+            e.ToTable("lfg_subscriptions");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.StripeCustomerId).HasMaxLength(64);
+            e.Property(x => x.StripeSubscriptionId).HasMaxLength(64);
+            e.Property(x => x.Status).HasMaxLength(32);
+            e.Property(x => x.LastCheckoutSessionId).HasMaxLength(100);
+            e.HasIndex(x => x.StripeSubscriptionId).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<LfgSettings>(e =>
+        {
+            e.ToTable("lfg_settings");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.MonthlyPrice).HasPrecision(10, 2);
+            // the queue starts behind the paywall at $9.99 a month; admins change it on Admin → LFG
+            e.HasData(new LfgSettings { Id = 1, PaywallEnabled = true, MonthlyPrice = 9.99m, UpdatedAt = new DateTimeOffset(2026, 12, 16, 0, 0, 0, TimeSpan.Zero) });
+        });
+
+        foreach (var type in new[] { typeof(BattleNetLink), typeof(LfgCharacter), typeof(LfgPosting), typeof(LfgQueueEntry),
+                     typeof(LfgGroup), typeof(LfgGroupMember), typeof(LfgGroupMessage), typeof(LfgSubscription), typeof(LfgSettings) })
+        {
+            foreach (var p in b.Entity(type).Metadata.GetProperties())
+            {
+                p.SetColumnName(SnakeCase(p.Name));
+                if (p.ClrType.IsEnum)
+                {
+                    p.SetProviderClrType(typeof(string));
+                    p.SetMaxLength(20);
+                }
+            }
+        }
     }
 
     private static void ConfigureReviews(ModelBuilder b) => b.Entity<Review>(e =>

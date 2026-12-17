@@ -71,6 +71,10 @@ builder.Services.Configure<DiscountOptions>(builder.Configuration.GetSection("Di
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<TicketRequestService>();
 builder.Services.AddScoped<TicketMessageService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<TicketEvidenceService>();
+builder.Services.AddScoped<TicketAgreementService>();
+builder.Services.AddScoped<TicketEvidenceReport>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
@@ -81,6 +85,25 @@ builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection("Stri
 builder.Services.AddScoped<PaymentService>();
 builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
 builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSeconds(15));
+
+// LFG: Battle.net verification, postings, the queue and its monthly membership
+builder.Services.Configure<BlizzardOptions>(builder.Configuration.GetSection("Blizzard"));
+if (builder.Configuration.GetValue<bool>("Blizzard:Fake"))
+{
+    // made-up Battle.net accounts must never verify anyone on a real site
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("Blizzard:Fake is for local development only. Remove it and set Blizzard:ClientId and ClientSecret.");
+    builder.Services.AddSingleton<IBlizzardApi, FakeBlizzardApi>();
+}
+else
+{
+    builder.Services.AddHttpClient<IBlizzardApi, BlizzardApi>(c => c.Timeout = TimeSpan.FromSeconds(15));
+}
+builder.Services.AddScoped<BattleNetService>();
+builder.Services.AddScoped<LfgPostingService>();
+builder.Services.AddScoped<LfgPaywallService>();
+builder.Services.AddScoped<LfgQueueService>();
+if (!isNswag) builder.Services.AddHostedService<LfgMaintenance>();
 
 var app = builder.Build();
 

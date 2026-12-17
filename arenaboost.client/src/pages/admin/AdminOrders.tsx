@@ -197,6 +197,8 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
                   {o.paidAt ? <Badge color="green">paid</Badge> : <Badge color="amber">unpaid</Badge>}
                   {!!o.refundedAmount && <Text as="div" size="1" color="amber">refunded {formatPrice(o.refundedAmount)}</Text>}
                   {o.refundRequestStatus === "Pending" && <Badge color="red" mt="1">Refund requested</Badge>}
+                  {o.disputeStatus && !["won", "lost", "warning_closed"].includes(o.disputeStatus) &&
+                    <Badge color="red" mt="1">Chargeback</Badge>}
                 </Table.Cell>
                 <Table.Cell>
                   <Text as="div" size="1">Coach {formatPrice(o.boosterEarning)}</Text>
@@ -206,6 +208,7 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
                 </Table.Cell>
                 <Table.Cell>
                   {o.coachFinishedAt && o.status === "InProgress" && <Badge color="blue" mb="1">Coach finished</Badge>}
+                  {o.status === "Open" && o.paidAt && !o.agreementSignedAt && <Badge color="gray" mb="1">Agreement unsigned</Badge>}
                   {o.boosterName ?? (pending > 0
                     ? <Badge color="amber">{pending} request{pending === 1 ? "" : "s"}</Badge>
                     : <Text color="gray">—</Text>)}
@@ -260,6 +263,9 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           <Dialog.Description size="2" color="gray">
             {order.serviceName} · {describeTicket(order)} · opened {formatDate(order.createdAt)}
           </Dialog.Description>
+          <RouterLink to={`/admin/tickets/${order.trackingCode}/evidence`} target="_blank" className="text-sm underline text-white/70">
+            Evidence &amp; paper trail ↗
+          </RouterLink>
         </div>
         <Flex direction="column" gap="1" align="end">
           <Text size="1" color="gray" className="uppercase tracking-wider">Status</Text>
@@ -276,6 +282,8 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-start">
       <Flex direction="column" gap="4" className="min-w-0">
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+
+      {order.disputeStatus && <DisputeBanner order={order} />}
 
       {order.coachFinishedAt && order.status === "InProgress" && (
         <Callout.Root color="blue">
@@ -341,6 +349,10 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           {order.stripePaymentIntentId && (
             <Field label="Stripe"><StripePayment id={order.stripePaymentIntentId} url={order.stripePaymentUrl} /></Field>
           )}
+          {order.paymentMethodType && (
+            <Field label="Paid with"><PaymentMethod order={order} /></Field>
+          )}
+          {order.billingName && <Field label="Cardholder">{order.billingName}</Field>}
           <Field label="Policy">
             {order.policyAcceptedAt
               ? <>Accepted {formatDate(order.policyAcceptedAt)} <Text color="gray">(version {order.policyVersion})</Text></>
@@ -352,6 +364,18 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
       </Section>
 
       <Section title="Coach">
+        {order.paidAt && !order.agreementSignedAt && !order.boosterName && order.status === "Open" && (
+          <Callout.Root color="amber" size="1" mb="3">
+            <Callout.Text>
+              Waiting for the customer to sign the coaching agreement on their ticket page. A coach can be approved after that.
+            </Callout.Text>
+          </Callout.Root>
+        )}
+        {order.agreementSignedAt && (
+          <Field label="Agreement">
+            <Badge color="green">Signed</Badge> <Text size="2" color="gray">by {order.agreementSignedName}, {formatDate(order.agreementSignedAt)}</Text>
+          </Field>
+        )}
         {order.boosterName ? (
           <Flex direction="column" gap="2">
             <Field label="Coach">{order.boosterName}</Field>
@@ -398,7 +422,8 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
                   <Table.Cell justify="end">
                     {r.status === "Pending" ? (
                       <Flex gap="2" justify="end">
-                        <Button size="1" disabled={busy || order.status !== "Open"}
+                        <Button size="1" disabled={busy || order.status !== "Open" || !order.agreementSignedAt}
+                          title={order.agreementSignedAt ? undefined : "The customer hasn't signed the coaching agreement yet"}
                           onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: true }))}>Approve</Button>
                         <Button size="1" variant="soft" color="gray" disabled={busy}
                           onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: false }))}>Decline</Button>
@@ -427,6 +452,40 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
 
       <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>
     </Flex>
+  );
+}
+
+// "Visa •••• 4242 (US) · 3D Secure ✓" or "Bank account •••• 6789 (ACH)"
+export function PaymentMethod({ order }: { order: AdminOrderDto }) {
+  if (order.paymentMethodType === "us_bank_account")
+    return <Text size="2">Bank account •••• {order.paymentLast4} <Text color="gray">(ACH)</Text></Text>;
+  if (order.paymentMethodType !== "card") return <Text size="2">{order.paymentMethodType}</Text>;
+  const secure = order.threeDSecureResult === "authenticated" || order.threeDSecureResult === "attempt_acknowledged";
+  return (
+    <Flex gap="2" align="center" wrap="wrap">
+      <Text size="2" className="capitalize">{order.cardBrand} •••• {order.paymentLast4}</Text>
+      {order.cardCountry && <Text size="2" color="gray">({order.cardCountry})</Text>}
+      <Badge color={secure ? "green" : "gray"} title="With 3D Secure the bank, not you, carries fraud chargebacks">
+        3D Secure: {order.threeDSecureResult?.replace(/_/g, " ") ?? "not used"}
+      </Badge>
+    </Flex>
+  );
+}
+
+// a chargeback on the ticket's payment, with its deadline and where to answer it
+function DisputeBanner({ order }: { order: AdminOrderDto }) {
+  const open = !["won", "lost", "warning_closed"].includes(order.disputeStatus ?? "");
+  return (
+    <Callout.Root color={open ? "red" : order.disputeStatus === "won" ? "green" : "gray"}>
+      <Callout.Text>
+        <strong>Chargeback: {order.disputeStatus?.replace(/_/g, " ")}</strong> · {formatPrice(order.disputeAmount ?? 0)} ·
+        reason {order.disputeReason?.replace(/_/g, " ")}
+        {open && order.disputeEvidenceDueBy && <> · evidence due {formatDate(order.disputeEvidenceDueBy)}</>}
+        {" "}·{" "}
+        <RouterLink className="underline" to={`/admin/tickets/${order.trackingCode}/evidence`} target="_blank">Evidence</RouterLink>
+        {order.disputeUrl && <> · <Link href={order.disputeUrl} target="_blank" rel="noopener noreferrer">Open in Stripe ↗</Link></>}
+      </Callout.Text>
+    </Callout.Root>
   );
 }
 

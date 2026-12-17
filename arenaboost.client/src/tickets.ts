@@ -14,3 +14,9 @@ export function describeTicket(t: { hours?: number | null; currentRating?: numbe
 }
 
 export const formatDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleString() : "");
+
+// "45 min", "1 h" or "1 h 30 min"
+export function formatMinutes(m: number) {
+  const h = Math.floor(m / 60);
+  return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`;
+}

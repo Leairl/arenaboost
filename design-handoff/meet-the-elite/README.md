@@ -34,6 +34,6 @@ Design mockup: https://claude.ai/artifact/DSRsb46sJ3Z4Pdbdn8yZQi
 ## Facts used (verify before publishing)
 
 - Dopamine: 10× R1 Mage, 3516 peak, 5th place AWC 2022 NA Circuit with Novus (Liquipedia), NA, English
-- Awaken: 5× R1 multi-class healer, 3rd place AWC The War Within Season 3 NA Cup #1 (2025), NA, English
+- Awaken: 5× R1 multi-class healer, AWC Grand Finalist (4th place, The War Within Season 3), NA, English
 - 100+ clients coached
 - VODs: twitch.tv/dopaminex/videos, twitch.tv/awakentv/videos

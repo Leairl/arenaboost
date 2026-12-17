@@ -117,6 +117,122 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
                     ButtonUrl = Site,
                 });
 
+    // the queue found a group: each member has to accept it on the group page
+    public async Task LfgMatched(long groupId, string bracket, IEnumerable<long> memberIds, TimeSpan acceptWithin)
+    {
+        foreach (var (_, (address, name)) in await accounts.Contacts(memberIds))
+            Send(address, $"We found you a {bracket} group", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = $"Your {bracket} group is ready to accept",
+                Paragraphs =
+                [
+                    $"The LFG queue matched you with players whose composition and rating fit yours.",
+                    $"Everyone has {(int)acceptWithin.TotalMinutes} minutes to accept. If someone doesn't, the others go back into the queue.",
+                ],
+                ButtonLabel = "See your group",
+                ButtonUrl = $"{Site}/lfg/groups/{groupId}",
+            });
+    }
+
+    // everyone accepted: the members can talk and set up their Discord, and admins can set it up for them
+    public async Task LfgFormed(long groupId, string bracket, IEnumerable<long> memberIds)
+    {
+        foreach (var (_, (address, name)) in await accounts.Contacts(memberIds))
+            Send(address, $"Your {bracket} group is formed", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = "Your group is formed",
+                Paragraphs =
+                [
+                    "Everyone accepted. Your group page now shows each player's Discord and BattleTag.",
+                    "Make a Discord group yourselves and share the invite on the page, or wait for an admin to set one up.",
+                ],
+                ButtonLabel = "Open your group",
+                ButtonUrl = $"{Site}/lfg/groups/{groupId}",
+            });
+        foreach (var (address, name) in await accounts.AdminContacts())
+            Send(address, $"New {bracket} LFG group #{groupId}", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = $"LFG group #{groupId} is formed",
+                Paragraphs = ["A new group formed in the queue. Set up its Discord group, unless the members do it themselves."],
+                ButtonLabel = "Open Admin → LFG",
+                ButtonUrl = $"{Site}/admin",
+            });
+    }
+
+    // the ticket is paid: the payer signs the coaching agreement before the first session
+    public async Task SignAgreement(Order order)
+    {
+        if (order.BuyerId is not { } buyerId || !(await accounts.Contacts([buyerId])).TryGetValue(buyerId, out var buyer)) return;
+        Send(buyer.Email, $"Sign your coaching agreement for ticket {order.Reference}", new EmailContent
+        {
+            Greeting = $"Hi {buyer.Name},",
+            Heading = "Payment received. One last step",
+            Paragraphs =
+            [
+                $"Thanks for paying for ticket {order.Reference} ({OrderService.Describe(order)}).",
+                "Before your first session, please sign the short coaching agreement on your ticket page. Type the name on the card or bank account you paid with. A coach is assigned once it's signed.",
+            ],
+            ButtonLabel = "Sign the agreement",
+            ButtonUrl = TicketLink(order),
+        });
+    }
+
+    // the coach logged a session: the customer confirms it on their ticket page
+    public async Task SessionLogged(Order order, DateTimeOffset heldAt, int minutes)
+    {
+        if (order.BuyerId is not { } buyerId || !(await accounts.Contacts([buyerId])).TryGetValue(buyerId, out var buyer)) return;
+        Send(buyer.Email, $"Confirm your session on ticket {order.Reference}", new EmailContent
+        {
+            Greeting = $"Hi {buyer.Name},",
+            Heading = "How was your session?",
+            Paragraphs =
+            [
+                $"Your coach logged a {minutes}-minute session on {heldAt.UtcDateTime:MMMM d} (UTC) for ticket {order.Reference}.",
+                "Please confirm it on your ticket page, or tell us if it didn't happen as logged.",
+            ],
+            ButtonLabel = "Confirm the session",
+            ButtonUrl = TicketLink(order),
+        });
+    }
+
+    // the customer says a logged session didn't happen: admins look into it
+    public async Task SessionQuestioned(Order order, string note)
+    {
+        foreach (var (address, name) in await accounts.AdminContacts())
+            Send(address, $"Session questioned on ticket {order.Reference}", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = $"A customer questioned a session on {order.Reference}",
+                Paragraphs = ["The customer says a session their coach logged didn't happen as logged. Check with both before it turns into a chargeback."],
+                Quote = note,
+                QuoteBy = "The customer",
+                ButtonLabel = "Open Admin → Tickets",
+                ButtonUrl = $"{Site}/admin",
+            });
+    }
+
+    // a chargeback was opened on a ticket's payment
+    public async Task DisputeOpened(Order order, string reason, decimal amount, DateTimeOffset? dueBy)
+    {
+        foreach (var (address, name) in await accounts.AdminContacts())
+            Send(address, $"Chargeback on ticket {order.Reference}", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = $"Chargeback on ticket {order.Reference}",
+                Paragraphs =
+                [
+                    $"The customer's bank opened a chargeback for {amount:0.00} (reason: {reason.Replace('_', ' ')}).",
+                    dueBy is { } d ? $"Evidence is due by {d.UtcDateTime:MMMM d, yyyy}." : "Answer it soon: Stripe gives a deadline for evidence.",
+                    "Open the ticket in Admin → Tickets → Evidence: it fills in the evidence in Stripe from the ticket's records for you to check and submit.",
+                ],
+                ButtonLabel = "Open Admin → Tickets",
+                ButtonUrl = $"{Site}/admin",
+            });
+    }
+
     private static string A(string word) => ("aeiou".Contains(char.ToLowerInvariant(word[0])) ? "an " : "a ") + word;
 
     public void Send(string to, string subject, EmailContent content) => email.Enqueue(content.To(to, subject));

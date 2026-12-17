@@ -7,6 +7,8 @@ import Stars from "../components/Stars";
 import ServiceCard from "../components/ServiceCard";
 import HeroCarousel from "../components/HeroCarousel";
 import MeetTheElite from "../components/MeetTheElite";
+import arenaScene from "../assets/arena-scene.svg?raw";
+import "../components/hero-arena.css";
 
 // things the site actually does; no invented review counts or stats
 const trust = [
@@ -54,23 +56,34 @@ export default function Home() {
         {
           id: "arena",
           label: "Arena coaching",
+          className: "hero-slide-arena",
           content: (
-            <Container size="4" px="4" className="relative">
-              <div className="pt-20 pb-24 md:pt-28 md:pb-32 max-w-3xl">
-                <div className="eyebrow mb-4">World of Warcraft arena coaching</div>
-                <h1 className="display text-6xl md:text-8xl text-white">
-                  Climb the <span style={{ color: "var(--accent-11)" }}>arena</span> ladder
-                </h1>
-                <Text as="p" size="4" color="gray" mt="5" className="max-w-xl">
-                  Play 2v2 and 3v3 with approved coaches, by the hour or with a guaranteed rating. Pay securely, with
-                  account sharing only if you choose it.
-                </Text>
-                <Flex gap="3" mt="7" wrap="wrap">
-                  <Button asChild size="4"><a href="#services">See services</a></Button>
-                  <Button asChild size="4" variant="soft" color="gray"><Link to="/track">Track a ticket</Link></Button>
-                </Flex>
-              </div>
-            </Container>
+            <>
+              {/* our own SVG file, inlined so hero-arena.css can animate its braziers, embers and banners */}
+              <div className="arena-scene" aria-hidden="true" dangerouslySetInnerHTML={{ __html: arenaScene }} />
+              <div className="arena-shade" aria-hidden="true" />
+              <Container size="4" px="4" className="relative">
+                <div className="pt-24 pb-28 md:pt-36 md:pb-40 max-w-3xl">
+                  <div className="eyebrow mb-4" style={{ color: "#ffd36b" }}>World of Warcraft arena coaching</div>
+                  <h1 className="arena-title display text-6xl md:text-8xl lg:text-9xl text-white">
+                    Climb the <span className="arena-gold arena-gold-shine">arena</span> ladder
+                  </h1>
+                  <Text as="p" size="4" mt="5" className="max-w-xl text-white/80">
+                    Play 2v2 and 3v3 with approved coaches, by the hour or with a guaranteed rating. Pay securely, with
+                    account sharing only if you choose it.
+                  </Text>
+                  <Flex gap="3" mt="7" wrap="wrap">
+                    <Button asChild size="4" className="arena-cta"><a href="#services">See services</a></Button>
+                    <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
+                  </Flex>
+                  <div className="mt-8 flex flex-wrap gap-2">
+                    <span className="arena-chip"><strong>15×</strong> combined Rank 1</span>
+                    <span className="arena-chip">Coached by AWC competitors</span>
+                    <span className="arena-chip"><strong>100+</strong> clients coached</span>
+                  </div>
+                </div>
+              </Container>
+            </>
           ),
         },
         {

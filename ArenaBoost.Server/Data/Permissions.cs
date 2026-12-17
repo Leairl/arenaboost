@@ -22,6 +22,8 @@ public static class Permissions
     public const string AdminUsers = "admin.users";
     public const string AdminRoles = "admin.roles";
     public const string AdminReviews = "admin.reviews";
+    public const string LfgUse = "lfg.use";
+    public const string AdminLfg = "admin.lfg";
 
     public static readonly IReadOnlyList<PermissionInfo> All =
     [
@@ -39,6 +41,8 @@ public static class Permissions
         new(AdminUsers, "Admin", "Change users' roles and decide role requests"),
         new(AdminRoles, "Admin", "Change which permissions each role has"),
         new(AdminReviews, "Admin", "Hide or show customer reviews"),
+        new(LfgUse, "LFG", "Link Battle.net, post characters and queue for arena partners"),
+        new(AdminLfg, "Admin", "See LFG groups, set up their Discord, and set the LFG membership price"),
     ];
 
     public static bool Exists(string name) => All.Any(p => p.Name == name);
@@ -50,4 +54,12 @@ public static class Permissions
         [RoleNames.Coach] = [TicketsViewOpen, TicketsRequest, TicketsViewAssigned, EarningsView],
         [RoleNames.Advertiser] = [TicketsCreateForCustomer, TicketsViewReferred, TicketsMessage, EarningsView],
     };
+
+    // permissions added after launch, seeded with their own fixed ids (from 100) so the ids above never shift
+    public static readonly IReadOnlyList<(long Id, string Role, string Permission)> AddedLater =
+    [
+        (100, RoleNames.Buyer, LfgUse),
+        (101, RoleNames.Coach, LfgUse),
+        (102, RoleNames.Advertiser, LfgUse),
+    ];
 }

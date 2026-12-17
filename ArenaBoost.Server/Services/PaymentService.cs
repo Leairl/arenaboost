@@ -12,6 +12,13 @@ public class StripeOptions
     // whsec_... from the Stripe dashboard or `stripe listen`
     public string WebhookSecret { get; set; } = "";
     public string Currency { get; set; } = "usd";
+    // 3D Secure on card payments (tickets and LFG memberships): "any" asks the bank to authenticate whenever the card
+    // supports it, which moves "I didn't authorize this" chargebacks to the bank; "automatic" leaves it to Stripe Radar
+    public string RequestThreeDSecure { get; set; } = "any";
+    // tickets costing this much or more (in Currency) are paid by bank instead of card; 0 offers card for everything
+    public decimal LargeOrderAmount { get; set; } = 500m;
+    // the payment methods for those, comma-separated Stripe types; each must be turned on in the Stripe dashboard
+    public string LargeOrderPaymentMethods { get; set; } = "us_bank_account";
 }
 
 // takes payment for orders through Stripe Checkout; order rows are changed only through OrderService
@@ -20,6 +27,9 @@ public class PaymentService(
     Microsoft.Extensions.Options.IOptions<StripeOptions> options,
     OrderService orders,
     CatalogService catalog,
+    LfgPaywallService lfgPaywall,
+    TicketEvidenceService evidence,
+    NotificationService notify,
     ILogger<PaymentService> logger)
 {
     private readonly StripeOptions opt = options.Value;
@@ -37,6 +47,8 @@ public class PaymentService(
             ?? throw new OrderNotFoundException();
         if (order.Status != OrderStatus.AwaitingPayment)
             throw new OrderValidationException("This order doesn't need paying.");
+        if (order.PaymentProcessingAt is not null)
+            throw new OrderValidationException("Your bank payment is still clearing. That takes up to 4 business days; this page updates when it's done.");
         // paying makes the ticket a binding agreement, so the payer has to accept the policy first
         if (!acceptPolicy)
             throw new OrderValidationException("Please read and accept the service policy before paying.");
@@ -54,6 +66,10 @@ public class PaymentService(
                 await orders.MarkPaid(order.TrackingCode, existing.Id, existing.PaymentIntentId);
                 throw new OrderValidationException("This order is already paid.");
             }
+            // a bank payment is clearing (or waiting for the customer to verify their account): paying again would pay twice
+            if (existing.Status == "complete" && existing.PaymentIntentId is { } pending
+                && (await new PaymentIntentService(Client).GetAsync(pending)).Status is "processing" or "requires_action")
+                throw new OrderValidationException("Your bank payment is still clearing. That takes up to 4 business days; this page updates when it's done.");
         }
 
         var amount = (long)Math.Round(order.QuotedPrice * 100m);
@@ -62,11 +78,26 @@ public class PaymentService(
         var service = await catalog.Get(order.ServiceId);
         var origin = (config["App:PublicUrl"] ?? requestOrigin).TrimEnd('/');
         var code = order.TrackingCode.ToString();
-        var session = await sessions.CreateAsync(new SessionCreateOptions
+        var byBank = orders.PayByBank(order);
+        var bankMethods = opt.LargeOrderPaymentMethods.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+        var options = new SessionCreateOptions
         {
             Mode = "payment",
             ClientReferenceId = code,
             Metadata = new Dictionary<string, string> { ["tracking_code"] = code },
+            // on the payment itself too, so a chargeback (which names only the payment) leads back to the ticket
+            PaymentIntentData = new SessionPaymentIntentDataOptions
+            {
+                Description = $"ConquestCoaching ticket {order.Reference}",
+                Metadata = new Dictionary<string, string> { ["tracking_code"] = code, ["ticket"] = order.Reference },
+            },
+            // big tickets: bank only (bank debits can't be charged back like cards); otherwise every method the
+            // dashboard allows, with 3D Secure on cards
+            AllowedPaymentMethodTypes = byBank && bankMethods.Count > 0 ? bankMethods : null,
+            PaymentMethodOptions = byBank ? null : new SessionPaymentMethodOptionsOptions
+            {
+                Card = new SessionPaymentMethodOptionsCardOptions { RequestThreeDSecure = opt.RequestThreeDSecure },
+            },
             LineItems =
             [
                 new SessionLineItemOptions
@@ -88,8 +119,23 @@ public class PaymentService(
             ],
             SuccessUrl = $"{origin}/track/{code}?paid=1",
             CancelUrl = $"{origin}/track/{code}",
-        });
+        };
+        Session session;
+        try
+        {
+            session = await sessions.CreateAsync(options);
+        }
+        catch (StripeException ex) when (byBank)
+        {
+            // usually: ACH Direct Debit isn't turned on in the Stripe dashboard yet
+            logger.LogError(ex, "Stripe refused a bank checkout ({Methods}) for ticket {Reference}", opt.LargeOrderPaymentMethods, order.Reference);
+            throw new OrderValidationException("Bank payment isn't available right now. Message us on the ticket and we'll send you payment details.");
+        }
         await orders.SetCheckoutSession(order.Id, session.Id);
+        await evidence.Record(order.Id, TicketEventKinds.CheckoutStarted,
+            $"Accepted the service policy (version {ServicePolicy.Version}) and opened Stripe Checkout {session.Id} for {order.QuotedPrice:0.00} {opt.Currency.ToUpperInvariant()}, " +
+            (byBank ? $"bank payment only ({string.Join(", ", bankMethods)})" : $"card with 3D Secure ({opt.RequestThreeDSecure})"),
+            TicketEvidenceService.CustomerRole);
         return session.Url;
     }
 
@@ -117,7 +163,22 @@ public class PaymentService(
         {
             case EventTypes.CheckoutSessionCompleted:
             case EventTypes.CheckoutSessionAsyncPaymentSucceeded:
-                if (evt.Data.Object is Session session) await ApplySession(session);
+                // subscription sessions are LFG memberships; payment sessions are tickets
+                if (evt.Data.Object is Session { Mode: "subscription" } membership) await lfgPaywall.ApplySession(membership);
+                else if (evt.Data.Object is Session session) await ApplySession(session);
+                break;
+            case EventTypes.CheckoutSessionAsyncPaymentFailed:
+                if (evt.Data.Object is Session { Mode: "payment" } failed) await BankPaymentFailed(failed);
+                break;
+            case EventTypes.ChargeDisputeCreated:
+            case EventTypes.ChargeDisputeUpdated:
+            case EventTypes.ChargeDisputeClosed:
+                if (evt.Data.Object is Dispute dispute) await ApplyDispute(dispute, evt.Type == EventTypes.ChargeDisputeCreated);
+                break;
+            case EventTypes.CustomerSubscriptionCreated:
+            case EventTypes.CustomerSubscriptionUpdated:
+            case EventTypes.CustomerSubscriptionDeleted:
+                if (evt.Data.Object is Subscription subscription) await lfgPaywall.ApplySubscription(subscription);
                 break;
             default:
                 logger.LogDebug("Ignoring Stripe event {Type}", evt.Type);
@@ -160,13 +221,26 @@ public class PaymentService(
         }
 
         await orders.RecordRefund(order.Id, amount, refund.Id, cancel);
+        await evidence.Record(order.Id, TicketEventKinds.Refunded,
+            $"Refunded {amount:0.00} through Stripe (refund {refund.Id}){(cancel ? " and cancelled the ticket" : "")}", TicketEvidenceService.AdminRole, adminId);
         logger.LogInformation("User {AdminId} refunded {Amount} on ticket {Reference} (refund {RefundId}, cancelled {Cancel})",
             adminId, amount, order.Reference, refund.Id, cancel);
     }
 
     private async Task ApplySession(Session session)
     {
-        if (session.PaymentStatus != "paid") return;
+        if (session.PaymentStatus != "paid")
+        {
+            // a bank payment was made and is clearing; Stripe sends async_payment_succeeded or _failed later
+            if (session.Status == "complete" && Guid.TryParse(session.ClientReferenceId, out var clearing)
+                && await orders.Find(clearing) is { Status: OrderStatus.AwaitingPayment, PaymentProcessingAt: null } waiting)
+            {
+                await orders.SetPaymentProcessing(waiting.Id, true);
+                await evidence.Record(waiting.Id, TicketEventKinds.PaymentProcessing,
+                    $"Bank payment submitted through Stripe Checkout {session.Id}; clearing", TicketEvidenceService.StripeRole);
+            }
+            return;
+        }
         if (!Guid.TryParse(session.ClientReferenceId, out var trackingCode))
         {
             logger.LogWarning("Paid Stripe session {SessionId} has no tracking code", session.Id);
@@ -189,10 +263,120 @@ public class PaymentService(
         }
 
         if (await orders.MarkPaid(trackingCode, session.Id, session.PaymentIntentId))
+        {
             logger.LogInformation("Order {TrackingCode} paid through Stripe session {SessionId}", trackingCode, session.Id);
+            var details = await ReadPaymentDetails(session);
+            await orders.RecordPaymentDetails(order.Id, details);
+            await evidence.Record(order.Id, TicketEventKinds.Paid, DescribePayment(session, details), TicketEvidenceService.StripeRole);
+            await notify.SignAgreement(order);
+        }
         else if (order.Status != OrderStatus.AwaitingPayment && order.StripeCheckoutSessionId != session.Id)
             // a second session was paid for an order that was already paid; needs a refund in Stripe
             logger.LogWarning("Order {TrackingCode} was paid again by Stripe session {SessionId}; refund it in the Stripe dashboard",
                 trackingCode, session.Id);
+    }
+
+    // cardholder, method, card and 3D Secure result of a paid session, from its payment's charge
+    private async Task<PaymentDetails> ReadPaymentDetails(Session session)
+    {
+        string? name = session.CustomerDetails?.Name, email = session.CustomerDetails?.Email;
+        if (session.PaymentIntentId is null) return new PaymentDetails(name, email, null, null, null, null, null);
+        try
+        {
+            var intent = await new PaymentIntentService(Client).GetAsync(session.PaymentIntentId,
+                new PaymentIntentGetOptions { Expand = ["latest_charge"] });
+            var charge = intent.LatestCharge;
+            var method = charge?.PaymentMethodDetails;
+            var card = method?.Card;
+            return new PaymentDetails(
+                charge?.BillingDetails?.Name ?? name,
+                charge?.BillingDetails?.Email ?? email,
+                method?.Type,
+                card?.Brand,
+                card?.Last4 ?? method?.UsBankAccount?.Last4,
+                card?.Country,
+                card?.ThreeDSecure?.Result);
+        }
+        catch (StripeException ex)
+        {
+            logger.LogWarning(ex, "Couldn't read the payment details of {PaymentIntentId}", session.PaymentIntentId);
+            return new PaymentDetails(name, email, null, null, null, null, null);
+        }
+    }
+
+    private string DescribePayment(Session session, PaymentDetails d)
+    {
+        var how = d.MethodType == "card"
+            ? $"{d.CardBrand} card ending {d.Last4} issued in {d.Country}, 3D Secure: {d.ThreeDSecureResult ?? "not used"}"
+            : d.MethodType == "us_bank_account" ? $"US bank account ending {d.Last4} (ACH)" : d.MethodType ?? "unknown method";
+        return $"Paid {(session.AmountTotal ?? 0) / 100m:0.00} {opt.Currency.ToUpperInvariant()} through Stripe (payment {session.PaymentIntentId}): " +
+            $"{how}; cardholder {d.BillingName ?? "not given"}, email {d.BillingEmail ?? "not given"}";
+    }
+
+    // the bank debit didn't go through: the ticket stays unpaid and the customer can pay again
+    private async Task BankPaymentFailed(Session session)
+    {
+        if (!Guid.TryParse(session.ClientReferenceId, out var code) || await orders.Find(code) is not { } order) return;
+        await orders.SetPaymentProcessing(order.Id, false);
+        await evidence.Record(order.Id, TicketEventKinds.PaymentFailed,
+            $"The bank payment from Stripe Checkout {session.Id} failed", TicketEvidenceService.StripeRole);
+        logger.LogWarning("Bank payment failed for ticket {Reference} (session {SessionId})", order.Reference, session.Id);
+    }
+
+    // a chargeback: recorded on the ticket, and admins are told when it opens
+    private async Task ApplyDispute(Dispute dispute, bool opened)
+    {
+        var order = dispute.PaymentIntentId is { } pi ? await orders.FindByPaymentIntent(pi) : null;
+        if (order is null)
+        {
+            logger.LogWarning("Stripe dispute {DisputeId} is for a payment that isn't a ticket ({PaymentIntentId})", dispute.Id, dispute.PaymentIntentId);
+            return;
+        }
+        var amount = dispute.Amount / 100m;
+        DateTimeOffset? due = dispute.EvidenceDetails?.DueBy is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)) : null;
+        await orders.RecordDispute(order.Id, dispute.Id, dispute.Status, dispute.Reason, amount, due);
+        await evidence.Record(order.Id, TicketEventKinds.Dispute,
+            $"Chargeback {dispute.Id}: {dispute.Status}, reason {dispute.Reason}, {amount:0.00} {dispute.Currency?.ToUpperInvariant()}" +
+            (due is { } by ? $", evidence due {by:yyyy-MM-dd}" : ""), TicketEvidenceService.StripeRole);
+        logger.LogWarning("Chargeback {DisputeId} on ticket {Reference}: {Status} ({Reason})", dispute.Id, order.Reference, dispute.Status, dispute.Reason);
+        if (opened) await notify.DisputeOpened(order, dispute.Reason, amount, due);
+    }
+
+    // fills in the chargeback's evidence in Stripe from the ticket's paper trail, without submitting it,
+    // so an admin can check it (and add files) in the dashboard before sending
+    public async Task PrepareDisputeEvidence(TicketEvidenceDto ev, long adminId)
+    {
+        if (!Enabled) throw new PaymentUnavailableException();
+        var order = await orders.Find(ev.Order.TrackingCode) ?? throw new OrderNotFoundException();
+        if (order.DisputeId is null) throw new OrderValidationException("This ticket has no chargeback.");
+        if (order.DisputeStatus is "won" or "lost" or "under_review" or "warning_under_review" or "warning_closed")
+            throw new OrderValidationException("Stripe isn't taking evidence for this chargeback any more.");
+
+        var text = DisputeEvidenceText.Build(ev);
+        try
+        {
+            await new DisputeService(Client).UpdateAsync(order.DisputeId, new DisputeUpdateOptions
+            {
+                Submit = false,
+                Evidence = new DisputeEvidenceOptions
+                {
+                    CustomerName = order.BillingName ?? ev.Agreement?.SignedName ?? order.CustomerName,
+                    CustomerEmailAddress = order.BillingEmail ?? ev.BuyerEmail,
+                    CustomerPurchaseIp = text.PurchaseIp,
+                    ProductDescription = text.Product,
+                    ServiceDate = text.ServiceDate,
+                    AccessActivityLog = text.ActivityLog,
+                    RefundPolicyDisclosure = text.RefundPolicy,
+                    UncategorizedText = text.Summary,
+                },
+            });
+        }
+        catch (StripeException ex)
+        {
+            logger.LogWarning(ex, "Stripe refused the evidence for dispute {DisputeId}", order.DisputeId);
+            throw new OrderValidationException($"Stripe didn't take the evidence: {ex.StripeError?.Message ?? ex.Message}");
+        }
+        await evidence.Record(order.Id, TicketEventKinds.EvidencePrepared,
+            $"Filled in the evidence for chargeback {order.DisputeId} in Stripe (not submitted)", TicketEvidenceService.AdminRole, adminId);
     }
 }

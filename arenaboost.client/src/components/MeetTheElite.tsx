@@ -43,7 +43,7 @@ const coaches: Record<"dopamine" | "awaken", Coach> = {
       { value: "[0]+ yrs", label: "Coaching" }, // TODO: fill in
     ],
     bio: "A 10× Rank 1 Mage and AWC competitor who has helped many clients earn the PvP rewards they were chasing. Specializes in [setups, kiting, crowd-control chains].", // TODO: fill in specialties
-    tags: ["Frost", "Fire", "2v2 & 3v3", "Solo Shuffle"],
+    tags: ["Frost", "Fire"],
     vodsUrl: "https://www.twitch.tv/dopaminex/videos",
   },
   awaken: {
@@ -52,8 +52,8 @@ const coaches: Record<"dopamine" | "awaken", Coach> = {
     accent: "#4ADE80",
     badge: { text: "#A7EFC2", bg: "#0F2A1B", border: "#245A3A" },
     highlight: {
-      strong: "3rd place",
-      rest: "AWC The War Within Season 3, NA Cup #1 (2025)",
+      strong: "4th place · Grand Finalist",
+      rest: "AWC The War Within Season 3",
       bg: "#10241A",
       border: "#245A3A",
       text: "#D4F0DE",
@@ -63,8 +63,8 @@ const coaches: Record<"dopamine" | "awaken", Coach> = {
       { value: "3346", label: "Peak rating" },
       { value: "[0]", label: "Healers at R1" }, // TODO: fill in
     ],
-    bio: "A 5× Rank 1 healer and AWC top-3 finisher across multiple classes, so Awaken can coach whichever healer you play and show your DPS how to play around you.",
-    tags: ["Discipline", "Holy Priest", "Mistweaver", "Holy Paladin", "2v2 & 3v3", "Solo Shuffle"],
+    bio: "A 5× Rank 1 healer and AWC Grand Finalist across multiple classes, so Awaken can coach whichever healer you play and show your DPS how to play around you.",
+    tags: ["Discipline", "Holy Priest", "Mistweaver", "Holy Paladin"],
     vodsUrl: "https://www.twitch.tv/awakentv/videos",
   },
 };

@@ -2,20 +2,21 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Badge, Button, Callout, Flex, Text, TextArea } from "@radix-ui/themes";
 import classNames from "classnames";
 import type { TicketMessageDto } from "../clients/ArenaBoost";
-import { errorMessage, orderClient, ticketBoardClient } from "../api";
+import { errorMessage, lfgClient, orderClient, ticketBoardClient } from "../api";
 import { formatDate } from "../tickets";
 import { Section } from "../components/TicketParts";
 
 // how often an open ticket checks for new messages
 const POLL_MS = 3000;
 
-const roleColor: Record<string, "blue" | "cyan" | "violet" | "gray"> = { Admin: "blue", Advertiser: "cyan", Coach: "violet" };
+const roleColor: Record<string, "blue" | "cyan" | "violet" | "green" | "gray"> = { Admin: "blue", Advertiser: "cyan", Coach: "violet", Member: "green" };
 
 // the conversation on a ticket between the customer, their advertiser, their coach and admins. The customer's side
-// opens it with the tracking code; the assigned coach with the reference.
-export default function TicketMessages({ trackingCode, reference, closed, hint }: {
+// opens it with the tracking code; the assigned coach with the reference. An LFG group's chat uses the same thread.
+export default function TicketMessages({ trackingCode, reference, groupId, closed, hint }: {
   trackingCode?: string;
   reference?: string;
+  groupId?: number;
   closed: boolean;
   hint?: string;
 }) {
@@ -25,7 +26,7 @@ export default function TicketMessages({ trackingCode, reference, closed, hint }
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback((background: boolean) => {
-    (reference ? ticketBoardClient.jobMessages(reference) : orderClient.getMessages(trackingCode))
+    (groupId ? lfgClient.groupMessages(groupId) : reference ? ticketBoardClient.jobMessages(reference) : orderClient.getMessages(trackingCode))
       .then((list) => {
         // keep the same array when nothing changed, so the list doesn't re-render every few seconds
         setMessages((old) => old && old.length === list.length
@@ -34,7 +35,7 @@ export default function TicketMessages({ trackingCode, reference, closed, hint }
       })
       // a missed background check (network blip) isn't worth an error box; the next one retries
       .catch((e) => { if (!background) setError(errorMessage(e)); });
-  }, [trackingCode, reference]);
+  }, [trackingCode, reference, groupId]);
 
   // new messages show up on their own: check every few seconds while the tab is visible,
   // pause while it's hidden, and check straight away when it's shown again
@@ -57,7 +58,9 @@ export default function TicketMessages({ trackingCode, reference, closed, hint }
     setError(null);
     setSending(true);
     try {
-      const m = reference
+      const m = groupId
+        ? await lfgClient.postGroupMessage({ groupId, body })
+        : reference
         ? await ticketBoardClient.postJobMessage({ reference, body })
         : await orderClient.postMessage({ trackingCode, body });
       setMessages((list) => [...(list ?? []), m]);

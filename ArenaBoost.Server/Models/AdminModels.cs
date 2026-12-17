@@ -58,6 +58,24 @@ public class AdminOrderDto : OrderStatusDto
     // the coach marked the job finished and it's waiting for an admin to complete it
     public DateTimeOffset? CoachFinishedAt { get; set; }
     public List<TicketRequestDto> Requests { get; set; } = [];
+    // the coaching agreement: a coach can only be approved once it's signed
+    public DateTimeOffset? AgreementSignedAt { get; set; }
+    public string? AgreementSignedName { get; set; }
+    // what Stripe recorded about the payment
+    public string? BillingName { get; set; }
+    public string? BillingEmail { get; set; }
+    public string? PaymentMethodType { get; set; }
+    public string? CardBrand { get; set; }
+    public string? PaymentLast4 { get; set; }
+    public string? CardCountry { get; set; }
+    public string? ThreeDSecureResult { get; set; }
+    // a chargeback on the payment
+    public string? DisputeStatus { get; set; }
+    public string? DisputeReason { get; set; }
+    public decimal? DisputeAmount { get; set; }
+    public DateTimeOffset? DisputedAt { get; set; }
+    public DateTimeOffset? DisputeEvidenceDueBy { get; set; }
+    public string? DisputeUrl { get; set; }
 }
 
 public class TicketRequestDto

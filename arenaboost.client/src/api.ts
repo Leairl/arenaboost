@@ -1,11 +1,12 @@
 import {
-  AccountClient, AdminClient, CatalogClient, OrderClient, PaymentClient, ReviewClient, SwaggerException, TicketBoardClient,
+  AccountClient, AdminClient, CatalogClient, LfgClient, OrderClient, PaymentClient, ReviewClient, SwaggerException, TicketBoardClient,
 } from "./clients/ArenaBoost";
 
 // the SPA talks to the API only through the NSwag-generated clients
 export const accountClient = new AccountClient();
 export const adminClient = new AdminClient();
 export const catalogClient = new CatalogClient();
+export const lfgClient = new LfgClient();
 export const orderClient = new OrderClient();
 export const paymentClient = new PaymentClient();
 export const reviewClient = new ReviewClient();

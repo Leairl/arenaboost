@@ -4,6 +4,33 @@ Deploys run from GitHub Actions (**Actions → Deploy → Run workflow**). The w
 
 Request flow: browser → Cloudflare → Nginx :443 → Kestrel `127.0.0.1:5000` → Postgres (Docker, `127.0.0.1:5432`).
 
+## Where it runs: conquestcoaching.io on Amazon Lightsail
+
+The workflow and scripts here are built for one Ubuntu server on **Amazon Lightsail** (an EC2 instance works the same way;
+Lightsail is simpler and has a fixed monthly price). Nothing is deployed yet: no server exists and no deploy secrets
+are set in GitHub. To go live, in this order:
+
+1. **Buy the domain** `conquestcoaching.io` at [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/)
+   (Cloudflare dashboard → Domain Registration → Register Domains). It sells at cost with no markup on renewal
+   (about $50/year for .io), and the domain's DNS is then already on Cloudflare, which step 5 below needs.
+   [Porkbun](https://porkbun.com) is a little cheaper for the first year; if you buy there, add the domain to a free
+   Cloudflare account and switch its nameservers to Cloudflare's.
+2. **Create the server**: Lightsail → Create instance → Linux/Unix → OS only → newest **Ubuntu LTS**, plan
+   **2 GB RAM** (about $12/month with a public IPv4; the API, Postgres and a 2 GB swap fit). Attach a **static IP**
+   (free while attached) and, under Networking, open **HTTPS 443** and keep **SSH 22**.
+3. **Point the domain at it**: in Cloudflare DNS add `A conquestcoaching.io → <static IP>` and
+   `CNAME www → conquestcoaching.io`, both **Proxied** (orange cloud).
+4. Do the **one-time server setup** below, then add the **GitHub secrets**, then run **Actions → Deploy**.
+5. **Leave Resend's test mode** (needs the domain from step 1):
+   - Resend → **Domains** → Add `mail.conquestcoaching.io`.
+   - Copy every record it shows (DKIM `TXT`, SPF `MX` and `TXT` on `send.mail…`) into Cloudflare DNS exactly as given,
+     all **DNS only** (grey cloud).
+   - Wait for **Verified**, then add `_dmarc.mail.conquestcoaching.io TXT "v=DMARC1; p=none;"`.
+   - Set `Email__From='ConquestCoaching <support@mail.conquestcoaching.io>'` in `/etc/arenaboost/arenaboost.env`
+     (and in your local `.env` if you want local mail to reach other people too), then restart the service.
+   - Until then Resend only delivers to the address on your Resend account, from `onboarding@resend.dev`.
+   - Use a **separate Resend API key** for production, not the one in your local `.env`.
+
 ## GitHub repository secrets
 
 | Secret | Value |
@@ -37,31 +64,35 @@ App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in Git
    ```
    POSTGRES_PASSWORD='<long random password>'
    ConnectionStrings__Postgres='Host=localhost;Port=5432;Database=arenaboost;Username=arenaboost;Password=<same password>'
-   App__PublicUrl='https://example.com'
+   App__PublicUrl='https://conquestcoaching.io'
    Admin__Email='you@example.com'
    Stripe__SecretKey='sk_live_...'
    Stripe__WebhookSecret='whsec_...'
    Email__Host='smtp.resend.com'
    Email__User='resend'
    Email__Password='re_...'
-   Email__From='ConquestCoaching <support@mail.example.com>'
+   Email__From='ConquestCoaching <support@mail.conquestcoaching.io>'
    # optional
    Discord__BotToken='...'
    Discord__GuildId='...'
    Earnings__SiteCutPercent=0
+   Blizzard__ClientId='...'
+   Blizzard__ClientSecret='...'
    ```
    - `App__PublicUrl` is the site's address: Stripe sends customers back to it, and every link in emails points at it.
    - `Email__*`: Resend (above), or any SMTP provider. The From address must be on a domain verified in Resend. Without `Email__Host`, emails (confirmations, password resets, notifications) are only written to the log. See README → Email.
    - `Discord__*`: the ticket-channel bot; see README → Discord bot.
    - `Admin__Email`: your email. The account with it becomes an admin once that email is **confirmed** (the link in the sign-up email), so nobody else can claim it. Email sending (`Email__*`) has to work for that; until it does, use "Forgot password" and take the link from the API log (`journalctl -u <service>`), which confirms the email too.
-   - **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://example.com/api/Payment/Webhook` with the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy its signing secret into `Stripe__WebhookSecret`.
+   - **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://conquestcoaching.io/api/Payment/Webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` (bank payments), `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` (chargebacks), `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted` (LFG memberships: renewals, cancellations, failed payments). Copy its signing secret into `Stripe__WebhookSecret`.
+   - **Stripe settings for chargeback protection** (README → Chargeback protection): turn on **ACH Direct Debit** in Settings → Payment methods (big tickets are paid by bank); set a clear **statement descriptor** in Settings → Public details (for example `CONQUESTCOACHING`) so customers recognise the charge on their statement instead of disputing it; optionally add a Radar rule to block payments where 3D Secure fails.
+   - `Blizzard__*`: the LFG Battle.net login. Create a client at https://develop.battle.net/access/clients with the redirect URL `https://conquestcoaching.io/api/Lfg/BattleNetCallback`. Without it, LFG pages load but nobody can link a Battle.net account. Never set `Blizzard__Fake` in production (the API refuses to start with it).
 
 4. **Nginx** reverse proxy (`/etc/nginx/sites-available/arenaboost`, then symlink into `sites-enabled` and `sudo nginx -t && sudo systemctl reload nginx`):
    ```nginx
    server {
        listen 443 ssl;
        http2 on;
-       server_name example.com;
+       server_name conquestcoaching.io www.conquestcoaching.io;
        ssl_certificate     /etc/ssl/arenaboost/origin.pem;
        ssl_certificate_key /etc/ssl/arenaboost/origin.key;
        location / {
@@ -74,7 +105,6 @@ App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in Git
        }
    }
    ```
-   Replace `example.com` with the real domain.
 
 5. **Cloudflare**
    - Add a proxied DNS record for the domain and set SSL mode to **Full (strict)**.
@@ -98,4 +128,4 @@ App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in Git
 
 - The workflow log ends with `deployed <sha>`.
 - `systemctl status arenaboost` shows active; logs: `journalctl -u arenaboost -f`.
-- Browse to `https://example.com` (your domain).
+- Browse to `https://conquestcoaching.io`.

@@ -879,6 +879,80 @@ export class AdminClient {
         return Promise.resolve<AdminOrderDto>(null as any);
     }
 
+    ticketEvidence(trackingCode: string | undefined): Promise<TicketEvidenceDto> {
+        let url_ = this.baseUrl + "/api/Admin/TicketEvidence?";
+        if (trackingCode === null)
+            throw new globalThis.Error("The parameter 'trackingCode' cannot be null.");
+        else if (trackingCode !== undefined)
+            url_ += "trackingCode=" + encodeURIComponent("" + trackingCode) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processTicketEvidence(_response);
+        });
+    }
+
+    protected processTicketEvidence(response: Response): Promise<TicketEvidenceDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketEvidenceDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketEvidenceDto>(null as any);
+    }
+
+    prepareDisputeEvidence(request: TicketActionRequest): Promise<TicketEvidenceDto> {
+        let url_ = this.baseUrl + "/api/Admin/PrepareDisputeEvidence";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processPrepareDisputeEvidence(_response);
+        });
+    }
+
+    protected processPrepareDisputeEvidence(response: Response): Promise<TicketEvidenceDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketEvidenceDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketEvidenceDto>(null as any);
+    }
+
     getReviews(): Promise<AdminReviewDto[]> {
         let url_ = this.baseUrl + "/api/Admin/GetReviews";
         url_ = url_.replace(/[?&]$/, "");
@@ -1171,6 +1245,778 @@ export class CatalogClient {
     }
 }
 
+export class LfgClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    catalog(): Promise<LfgCatalogDto> {
+        let url_ = this.baseUrl + "/api/Lfg/Catalog";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCatalog(_response);
+        });
+    }
+
+    protected processCatalog(response: Response): Promise<LfgCatalogDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgCatalogDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgCatalogDto>(null as any);
+    }
+
+    board(bracket: LfgBracket | null | undefined, role: LfgRole | null | undefined, region: string | null | undefined, className: string | null | undefined, minRating: number | null | undefined, maxRating: number | null | undefined, page: number | undefined, pageSize: number | undefined): Promise<LfgBoardDto> {
+        let url_ = this.baseUrl + "/api/Lfg/Board?";
+        if (bracket !== undefined && bracket !== null)
+            url_ += "bracket=" + encodeURIComponent("" + bracket) + "&";
+        if (role !== undefined && role !== null)
+            url_ += "role=" + encodeURIComponent("" + role) + "&";
+        if (region !== undefined && region !== null)
+            url_ += "region=" + encodeURIComponent("" + region) + "&";
+        if (className !== undefined && className !== null)
+            url_ += "className=" + encodeURIComponent("" + className) + "&";
+        if (minRating !== undefined && minRating !== null)
+            url_ += "minRating=" + encodeURIComponent("" + minRating) + "&";
+        if (maxRating !== undefined && maxRating !== null)
+            url_ += "maxRating=" + encodeURIComponent("" + maxRating) + "&";
+        if (page === null)
+            throw new globalThis.Error("The parameter 'page' cannot be null.");
+        else if (page !== undefined)
+            url_ += "page=" + encodeURIComponent("" + page) + "&";
+        if (pageSize === null)
+            throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
+        else if (pageSize !== undefined)
+            url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processBoard(_response);
+        });
+    }
+
+    protected processBoard(response: Response): Promise<LfgBoardDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgBoardDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgBoardDto>(null as any);
+    }
+
+    me(): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/Me";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processMe(_response);
+        });
+    }
+
+    protected processMe(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    refreshCharacter(request: LfgIdRequest): Promise<LfgCharacterDto> {
+        let url_ = this.baseUrl + "/api/Lfg/RefreshCharacter";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRefreshCharacter(_response);
+        });
+    }
+
+    protected processRefreshCharacter(response: Response): Promise<LfgCharacterDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgCharacterDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgCharacterDto>(null as any);
+    }
+
+    createPosting(request: CreateLfgPostingRequest): Promise<LfgPostingDto> {
+        let url_ = this.baseUrl + "/api/Lfg/CreatePosting";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreatePosting(_response);
+        });
+    }
+
+    protected processCreatePosting(response: Response): Promise<LfgPostingDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgPostingDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgPostingDto>(null as any);
+    }
+
+    closePosting(request: LfgIdRequest): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/ClosePosting";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processClosePosting(_response);
+        });
+    }
+
+    protected processClosePosting(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    queue(request: LfgIdRequest): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/Queue";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processQueue(_response);
+        });
+    }
+
+    protected processQueue(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    leaveQueue(request: LfgIdRequest): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/LeaveQueue";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processLeaveQueue(_response);
+        });
+    }
+
+    protected processLeaveQueue(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    group(id: number | undefined): Promise<LfgGroupDto> {
+        let url_ = this.baseUrl + "/api/Lfg/Group?";
+        if (id === null)
+            throw new globalThis.Error("The parameter 'id' cannot be null.");
+        else if (id !== undefined)
+            url_ += "id=" + encodeURIComponent("" + id) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGroup(_response);
+        });
+    }
+
+    protected processGroup(response: Response): Promise<LfgGroupDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgGroupDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgGroupDto>(null as any);
+    }
+
+    respondToGroup(request: LfgRespondRequest): Promise<LfgGroupDto> {
+        let url_ = this.baseUrl + "/api/Lfg/RespondToGroup";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRespondToGroup(_response);
+        });
+    }
+
+    protected processRespondToGroup(response: Response): Promise<LfgGroupDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgGroupDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgGroupDto>(null as any);
+    }
+
+    groupMessages(id: number | undefined): Promise<TicketMessageDto[]> {
+        let url_ = this.baseUrl + "/api/Lfg/GroupMessages?";
+        if (id === null)
+            throw new globalThis.Error("The parameter 'id' cannot be null.");
+        else if (id !== undefined)
+            url_ += "id=" + encodeURIComponent("" + id) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGroupMessages(_response);
+        });
+    }
+
+    protected processGroupMessages(response: Response): Promise<TicketMessageDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketMessageDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketMessageDto[]>(null as any);
+    }
+
+    postGroupMessage(request: LfgGroupMessageRequest): Promise<TicketMessageDto> {
+        let url_ = this.baseUrl + "/api/Lfg/PostGroupMessage";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processPostGroupMessage(_response);
+        });
+    }
+
+    protected processPostGroupMessage(response: Response): Promise<TicketMessageDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketMessageDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketMessageDto>(null as any);
+    }
+
+    setGroupDiscord(request: LfgDiscordRequest): Promise<LfgGroupDto> {
+        let url_ = this.baseUrl + "/api/Lfg/SetGroupDiscord";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSetGroupDiscord(_response);
+        });
+    }
+
+    protected processSetGroupDiscord(response: Response): Promise<LfgGroupDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgGroupDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgGroupDto>(null as any);
+    }
+
+    subscribe(): Promise<CheckoutDto> {
+        let url_ = this.baseUrl + "/api/Lfg/Subscribe";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSubscribe(_response);
+        });
+    }
+
+    protected processSubscribe(response: Response): Promise<CheckoutDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as CheckoutDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<CheckoutDto>(null as any);
+    }
+
+    confirmSubscription(): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/ConfirmSubscription";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processConfirmSubscription(_response);
+        });
+    }
+
+    protected processConfirmSubscription(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    cancelSubscription(): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/CancelSubscription";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCancelSubscription(_response);
+        });
+    }
+
+    protected processCancelSubscription(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    resumeSubscription(): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/ResumeSubscription";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processResumeSubscription(_response);
+        });
+    }
+
+    protected processResumeSubscription(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    adminSettings(): Promise<LfgSettingsDto> {
+        let url_ = this.baseUrl + "/api/Lfg/AdminSettings";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAdminSettings(_response);
+        });
+    }
+
+    protected processAdminSettings(response: Response): Promise<LfgSettingsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgSettingsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgSettingsDto>(null as any);
+    }
+
+    adminUpdateSettings(request: LfgSettingsDto): Promise<LfgSettingsDto> {
+        let url_ = this.baseUrl + "/api/Lfg/AdminUpdateSettings";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAdminUpdateSettings(_response);
+        });
+    }
+
+    protected processAdminUpdateSettings(response: Response): Promise<LfgSettingsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgSettingsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgSettingsDto>(null as any);
+    }
+
+    adminGroups(): Promise<LfgAdminGroupsDto> {
+        let url_ = this.baseUrl + "/api/Lfg/AdminGroups";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAdminGroups(_response);
+        });
+    }
+
+    protected processAdminGroups(response: Response): Promise<LfgAdminGroupsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgAdminGroupsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgAdminGroupsDto>(null as any);
+    }
+
+    adminCloseGroup(request: LfgIdRequest): Promise<LfgAdminGroupsDto> {
+        let url_ = this.baseUrl + "/api/Lfg/AdminCloseGroup";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAdminCloseGroup(_response);
+        });
+    }
+
+    protected processAdminCloseGroup(response: Response): Promise<LfgAdminGroupsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgAdminGroupsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgAdminGroupsDto>(null as any);
+    }
+}
+
 export class OrderClient {
     private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
     private baseUrl: string;
@@ -1356,6 +2202,154 @@ export class OrderClient {
             });
         }
         return Promise.resolve<OrderStatusDto>(null as any);
+    }
+
+    agreement(trackingCode: string | undefined): Promise<AgreementDto> {
+        let url_ = this.baseUrl + "/api/Order/Agreement?";
+        if (trackingCode === null)
+            throw new globalThis.Error("The parameter 'trackingCode' cannot be null.");
+        else if (trackingCode !== undefined)
+            url_ += "trackingCode=" + encodeURIComponent("" + trackingCode) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAgreement(_response);
+        });
+    }
+
+    protected processAgreement(response: Response): Promise<AgreementDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AgreementDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AgreementDto>(null as any);
+    }
+
+    signAgreement(request: SignAgreementRequest): Promise<AgreementDto> {
+        let url_ = this.baseUrl + "/api/Order/SignAgreement";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSignAgreement(_response);
+        });
+    }
+
+    protected processSignAgreement(response: Response): Promise<AgreementDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AgreementDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AgreementDto>(null as any);
+    }
+
+    sessions(trackingCode: string | undefined): Promise<TicketSessionsDto> {
+        let url_ = this.baseUrl + "/api/Order/Sessions?";
+        if (trackingCode === null)
+            throw new globalThis.Error("The parameter 'trackingCode' cannot be null.");
+        else if (trackingCode !== undefined)
+            url_ += "trackingCode=" + encodeURIComponent("" + trackingCode) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSessions(_response);
+        });
+    }
+
+    protected processSessions(response: Response): Promise<TicketSessionsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketSessionsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketSessionsDto>(null as any);
+    }
+
+    answerSession(request: AnswerSessionRequest): Promise<TicketSessionsDto> {
+        let url_ = this.baseUrl + "/api/Order/AnswerSession";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAnswerSession(_response);
+        });
+    }
+
+    protected processAnswerSession(response: Response): Promise<TicketSessionsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketSessionsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketSessionsDto>(null as any);
     }
 
     getMessages(trackingCode: string | undefined): Promise<TicketMessageDto[]> {
@@ -1827,6 +2821,80 @@ export class TicketBoardClient {
         return Promise.resolve<BoosterJobsDto>(null as any);
     }
 
+    logSession(request: LogSessionRequest): Promise<TicketSessionsDto> {
+        let url_ = this.baseUrl + "/api/TicketBoard/LogSession";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processLogSession(_response);
+        });
+    }
+
+    protected processLogSession(response: Response): Promise<TicketSessionsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketSessionsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketSessionsDto>(null as any);
+    }
+
+    jobSessions(reference: string | undefined): Promise<TicketSessionsDto> {
+        let url_ = this.baseUrl + "/api/TicketBoard/JobSessions?";
+        if (reference === null)
+            throw new globalThis.Error("The parameter 'reference' cannot be null.");
+        else if (reference !== undefined)
+            url_ += "reference=" + encodeURIComponent("" + reference) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processJobSessions(_response);
+        });
+    }
+
+    protected processJobSessions(response: Response): Promise<TicketSessionsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TicketSessionsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<TicketSessionsDto>(null as any);
+    }
+
     myJobs(): Promise<BoosterJobsDto> {
         let url_ = this.baseUrl + "/api/TicketBoard/MyJobs";
         url_ = url_.replace(/[?&]$/, "");
@@ -2053,6 +3121,8 @@ export interface OrderStatusDto {
     refundRequestReply?: string | undefined;
     policyVersion?: string | undefined;
     policyAcceptedAt?: string | undefined;
+    paymentProcessing?: boolean;
+    payByBank?: boolean;
     createdAt?: string;
     updatedAt?: string;
     unreadMessages?: number;
@@ -2075,6 +3145,21 @@ export interface AdminOrderDto extends OrderStatusDto {
     discordChannelUrl?: string | undefined;
     coachFinishedAt?: string | undefined;
     requests?: TicketRequestDto[];
+    agreementSignedAt?: string | undefined;
+    agreementSignedName?: string | undefined;
+    billingName?: string | undefined;
+    billingEmail?: string | undefined;
+    paymentMethodType?: string | undefined;
+    cardBrand?: string | undefined;
+    paymentLast4?: string | undefined;
+    cardCountry?: string | undefined;
+    threeDSecureResult?: string | undefined;
+    disputeStatus?: string | undefined;
+    disputeReason?: string | undefined;
+    disputeAmount?: number | undefined;
+    disputedAt?: string | undefined;
+    disputeEvidenceDueBy?: string | undefined;
+    disputeUrl?: string | undefined;
 }
 
 export interface TicketRequestDto {
@@ -2126,6 +3211,57 @@ export interface DecideRequestRequest {
 
 export interface TicketActionRequest {
     trackingCode?: string;
+}
+
+export interface TicketEvidenceDto {
+    order?: AdminOrderDto;
+    buyerEmail?: string | undefined;
+    agreement?: TicketAgreementDto | undefined;
+    sessions?: TicketSessionDto[];
+    events?: TicketEventDto[];
+    messages?: TicketMessageDto[];
+}
+
+export interface TicketAgreementDto {
+    version?: string;
+    text?: string;
+    textSha256?: string;
+    signedName?: string;
+    billingName?: string | undefined;
+    signedInToAccount?: boolean;
+    ip?: string | undefined;
+    userAgent?: string | undefined;
+    signedAt?: string;
+}
+
+export interface TicketSessionDto {
+    id?: number;
+    coachName?: string;
+    heldAt?: string;
+    minutes?: number;
+    summary?: string;
+    createdAt?: string;
+    confirmedAt?: string | undefined;
+    questionedAt?: string | undefined;
+    questionNote?: string | undefined;
+}
+
+export interface TicketEventDto {
+    at?: string;
+    kind?: string;
+    detail?: string;
+    actorRole?: string;
+    actorName?: string | undefined;
+    ip?: string | undefined;
+    userAgent?: string | undefined;
+}
+
+export interface TicketMessageDto {
+    authorName?: string;
+    authorRole?: string;
+    body?: string;
+    mine?: boolean;
+    createdAt?: string;
 }
 
 export interface ReviewDto {
@@ -2187,6 +3323,189 @@ export interface SetRolePermissionsRequest {
     permissions?: string[];
 }
 
+export interface LfgCatalogDto {
+    classes?: LfgClassDto[];
+    comps?: LfgCompDto[];
+    regions?: string[];
+    maxRatingGap?: number;
+}
+
+export interface LfgClassDto {
+    name?: string;
+    color?: string;
+    specs?: LfgSpecDto[];
+}
+
+export interface LfgSpecDto {
+    name?: string;
+    role?: LfgRole;
+}
+
+export type LfgRole = "Healer" | "Melee" | "Ranged" | "Tank";
+
+export interface LfgCompDto {
+    key?: string;
+    bracket?: LfgBracket;
+    label?: string;
+    slots?: LfgSlot[];
+}
+
+export type LfgBracket = "TwoVsTwo" | "ThreeVsThree";
+
+export type LfgSlot = "Healer" | "Melee" | "Ranged" | "Dps";
+
+export interface LfgBoardDto {
+    items?: LfgPostingDto[];
+    total?: number;
+    queued2v2?: number;
+    queued3v3?: number;
+}
+
+export interface LfgPostingDto {
+    id?: number;
+    bracket?: LfgBracket;
+    spec?: string;
+    role?: LfgRole;
+    comps?: string[];
+    note?: string | undefined;
+    status?: LfgPostingStatus;
+    character?: LfgCharacterDto;
+    matchRating?: number;
+    mine?: boolean;
+    createdAt?: string;
+}
+
+export type LfgPostingStatus = "Active" | "Closed";
+
+export interface LfgCharacterDto {
+    id?: number;
+    name?: string;
+    realmName?: string;
+    region?: string;
+    className?: string;
+    activeSpec?: string | undefined;
+    level?: number;
+    faction?: string | undefined;
+    rating2v2?: number;
+    rating3v3?: number;
+    shuffleRatings?: { [key: string]: number; };
+    best2v2?: number;
+    best3v3?: number;
+    gladiatorCount?: number;
+    rankOneTitles?: string[];
+    pvpCheckedAt?: string | undefined;
+    onAccount?: boolean;
+    armoryUrl?: string;
+}
+
+export interface LfgMeDto {
+    blizzardEnabled?: boolean;
+    battleTag?: string | undefined;
+    region?: string | undefined;
+    linkedAt?: string | undefined;
+    characters?: LfgCharacterDto[];
+    postings?: LfgPostingDto[];
+    queue?: LfgQueueEntryDto[];
+    subscription?: LfgSubscriptionDto;
+}
+
+export interface LfgQueueEntryDto {
+    id?: number;
+    postingId?: number;
+    bracket?: LfgBracket;
+    rating?: number;
+    status?: LfgQueueStatus;
+    groupId?: number | undefined;
+    groupStatus?: LfgGroupStatus | undefined;
+    queuedAt?: string;
+}
+
+export type LfgQueueStatus = "Queued" | "Matched" | "Left";
+
+export type LfgGroupStatus = "Proposed" | "Formed" | "Disbanded";
+
+export interface LfgSubscriptionDto {
+    paywallEnabled?: boolean;
+    monthlyPrice?: number;
+    active?: boolean;
+    status?: string | undefined;
+    currentPeriodEnd?: string | undefined;
+    cancelAtPeriodEnd?: boolean;
+    exempt?: boolean;
+}
+
+export interface LfgIdRequest {
+    id?: number;
+}
+
+export interface CreateLfgPostingRequest {
+    characterId?: number;
+    bracket?: LfgBracket;
+    spec: string;
+    comps?: string[];
+    note?: string | undefined;
+}
+
+export interface LfgGroupDto {
+    id?: number;
+    bracket?: LfgBracket;
+    region?: string;
+    status?: LfgGroupStatus;
+    compLabel?: string;
+    members?: LfgGroupMemberDto[];
+    discordInviteUrl?: string | undefined;
+    discordReadyAt?: string | undefined;
+    discordReadyBy?: string | undefined;
+    createdAt?: string;
+    formedAt?: string | undefined;
+    respondBy?: string | undefined;
+    viewerIsMember?: boolean;
+}
+
+export interface LfgGroupMemberDto {
+    characterName?: string;
+    realmName?: string;
+    className?: string;
+    spec?: string;
+    role?: LfgRole;
+    rating?: number;
+    accepted?: boolean | undefined;
+    isMe?: boolean;
+    displayName?: string | undefined;
+    discordId?: string | undefined;
+    battleTag?: string | undefined;
+}
+
+export interface LfgRespondRequest {
+    groupId?: number;
+    accept?: boolean;
+}
+
+export interface LfgGroupMessageRequest {
+    groupId?: number;
+    body: string;
+}
+
+export interface LfgDiscordRequest {
+    groupId?: number;
+    inviteUrl?: string | undefined;
+    ready?: boolean;
+}
+
+export interface CheckoutDto {
+    url?: string;
+}
+
+export interface LfgSettingsDto {
+    paywallEnabled?: boolean;
+    monthlyPrice?: number;
+    activeSubscribers?: number;
+}
+
+export interface LfgAdminGroupsDto {
+    groups?: LfgGroupDto[];
+}
+
 export interface PlaceOrderRequest {
     serviceId?: number;
     hours?: number | undefined;
@@ -2210,12 +3529,31 @@ export interface DiscountDto {
     percent?: number;
 }
 
-export interface TicketMessageDto {
-    authorName?: string;
-    authorRole?: string;
-    body?: string;
-    mine?: boolean;
-    createdAt?: string;
+export interface AgreementDto {
+    version?: string;
+    text?: string;
+    canSign?: boolean;
+    billingNameHint?: string | undefined;
+    signedName?: string | undefined;
+    signedAt?: string | undefined;
+    textSha256?: string | undefined;
+}
+
+export interface SignAgreementRequest {
+    trackingCode?: string;
+    fullName: string;
+    agree?: boolean;
+}
+
+export interface TicketSessionsDto {
+    sessions?: TicketSessionDto[];
+}
+
+export interface AnswerSessionRequest {
+    trackingCode?: string;
+    sessionId?: number;
+    confirm?: boolean;
+    note?: string | undefined;
 }
 
 export interface PostMessageRequest {
@@ -2226,10 +3564,6 @@ export interface PostMessageRequest {
 export interface RequestRefundRequest {
     trackingCode?: string;
     reason: string;
-}
-
-export interface CheckoutDto {
-    url?: string;
 }
 
 export interface ReviewSummaryDto {
@@ -2285,6 +3619,13 @@ export interface BoosterJobDto extends BoardTicketDto {
     discordGroupReadyAt?: string | undefined;
     coachFinishedAt?: string | undefined;
     unreadMessages?: number;
+}
+
+export interface LogSessionRequest {
+    reference: string;
+    heldAt?: string;
+    minutes?: number;
+    summary: string;
 }
 
 export interface PostJobMessageRequest {

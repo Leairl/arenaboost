@@ -11,6 +11,8 @@ import TicketRefundRequest from "./TicketRefundRequest";
 import PageHeader from "../components/PageHeader";
 import PolicyConsent from "../components/PolicyConsent";
 import { Field, Money, Section } from "../components/TicketParts";
+import TicketAgreement from "../components/TicketAgreement";
+import TicketSessions from "../components/TicketSessions";
 
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,7 +85,15 @@ export default function TrackOrder() {
   const notices = (
     <>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-      {awaitingPayment && (
+      {awaitingPayment && order?.paymentProcessing && (
+        <Callout.Root color="blue">
+          <Callout.Text>
+            Your bank payment is on its way. Bank transfers take up to 4 business days to clear; this page and your
+            ticket update on their own when it does.
+          </Callout.Text>
+        </Callout.Root>
+      )}
+      {awaitingPayment && !order?.paymentProcessing && (
         <Callout.Root color="amber">
           <Callout.Text>
             {returnedFromStripe
@@ -93,7 +103,7 @@ export default function TrackOrder() {
         </Callout.Root>
       )}
       {returnedFromStripe && order?.status === "Open" && (
-        <Callout.Root color="green"><Callout.Text>Payment received. Your ticket is open for coaches.</Callout.Text></Callout.Root>
+        <Callout.Root color="green"><Callout.Text>Payment received. Sign the coaching agreement below and we'll assign your coach.</Callout.Text></Callout.Root>
       )}
       {payError && <Callout.Root color="red"><Callout.Text>{payError}</Callout.Text></Callout.Root>}
     </>
@@ -141,6 +151,8 @@ export default function TrackOrder() {
       {/* details on the left, the conversation on the right (stacked on small screens) */}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start">
         <Flex direction="column" gap="4" className="min-w-0">
+          <TicketAgreement trackingCode={order.trackingCode} paid={!!order.paidAt} />
+
           <Section title="Details">
             <Field label="Service">{order.serviceName}</Field>
             <Field label={order.isPilot ? "Type" : order.hours ? "Hours" : "Rating"}>{describeTicket(order)}</Field>
@@ -176,15 +188,25 @@ export default function TrackOrder() {
                 </Field>
               )}
             </div>
-            {awaitingPayment && !returnedFromStripe && (
+            {awaitingPayment && !returnedFromStripe && !order.paymentProcessing && (
               <Flex direction="column" gap="3" mt="4" className="border-t border-white/10 pt-4">
+                {order.payByBank && (
+                  <Text as="p" size="2" color="gray">
+                    Larger tickets are paid straight from a US bank account (ACH) instead of by card. Stripe verifies the
+                    account in a few clicks; the payment then takes up to 4 business days to clear.
+                  </Text>
+                )}
                 <PolicyConsent checked={acceptPolicy} onChange={setAcceptPolicy} />
                 <Button className="self-start" onClick={pay} disabled={paying || !acceptPolicy}>
-                  {paying ? "Opening payment…" : `Pay ${formatPrice(order.quotedPrice)}`}
+                  {paying ? "Opening payment…" : order.payByBank ? `Pay ${formatPrice(order.quotedPrice)} by bank` : `Pay ${formatPrice(order.quotedPrice)}`}
                 </Button>
               </Flex>
             )}
           </Section>
+
+          {(order.status === "InProgress" || order.status === "Completed") && (
+            <TicketSessions mode="customer" trackingCode={order.trackingCode} />
+          )}
 
           <TicketRefundRequest order={order} onChange={setOrder} />
           {order.status === "Completed" && <TicketReview trackingCode={order.trackingCode} />}
