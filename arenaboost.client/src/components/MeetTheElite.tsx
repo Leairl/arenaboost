@@ -20,8 +20,6 @@ type Coach = {
   highlight: { strong: string; rest: string; bg: string; border: string; text: string };
   stats: Stat[];
   bio: string;
-  tags: string[];
-  vodsUrl: string;
 };
 
 const coaches: Record<"dopamine" | "awaken", Coach> = {
@@ -43,8 +41,6 @@ const coaches: Record<"dopamine" | "awaken", Coach> = {
       { value: "[0]+ yrs", label: "Coaching" }, // TODO: fill in
     ],
     bio: "A 10× Rank 1 Mage and AWC competitor who has helped many clients earn the PvP rewards they were chasing. Specializes in [setups, kiting, crowd-control chains].", // TODO: fill in specialties
-    tags: ["Frost", "Fire"],
-    vodsUrl: "https://www.twitch.tv/dopaminex/videos",
   },
   awaken: {
     name: "Awaken",
@@ -64,8 +60,6 @@ const coaches: Record<"dopamine" | "awaken", Coach> = {
       { value: "[0]", label: "Healers at R1" }, // TODO: fill in
     ],
     bio: "A 5× Rank 1 healer and AWC Grand Finalist across multiple classes, so Awaken can coach whichever healer you play and show your DPS how to play around you.",
-    tags: ["Discipline", "Holy Priest", "Mistweaver", "Holy Paladin"],
-    vodsUrl: "https://www.twitch.tv/awakentv/videos",
   },
 };
 
@@ -110,12 +104,6 @@ function CoachBody({ c }: { c: Coach }) {
       </div>
 
       <p className="mte-bio">{bio}</p>
-
-      <div className="mte-tags">
-        {c.tags.map((t) => <span className="mte-tag" key={t}>{t}</span>)}
-      </div>
-
-      <a className="mte-vods" href={c.vodsUrl} target="_blank" rel="noopener noreferrer">Watch VODs</a>
     </div>
   );
 }
