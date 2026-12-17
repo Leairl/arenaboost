@@ -5,6 +5,7 @@
 
 /* type and surfaces on top of Radix Themes */
 .radix-themes {
+  --container-4: 1280px; /* the site column: header, sections and footer all share it */
   --default-font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --heading-font-family: "Barlow Condensed", "Inter Variable", ui-sans-serif, sans-serif;
   --heading-letter-spacing: 0.01em;
@@ -161,4 +162,53 @@ body {
   html, body, .radix-themes { background: #fff !important; color: #000 !important; }
   .panel { background: #fff !important; border-color: #ccc !important; break-inside: avoid; }
   .evidence-page .text-white, .evidence-page h1 { color: #000 !important; }
+}
+
+/* the reviews carousel: swipe or use the arrows; no scrollbar */
+.review-track { scrollbar-width: none; }
+.review-track::-webkit-scrollbar { display: none; }
+.review-track:focus-visible { outline: 2px solid var(--accent-8); outline-offset: 4px; border-radius: 14px; }
+
+/* services as plan cards: each kind has its accent; the selected card glows in it */
+.plan-card {
+  --plan: var(--blue-9); --plan-soft: var(--blue-a3); --plan-line: var(--blue-a6); --plan-text: var(--blue-11); --plan-on: #fff;
+  position: relative; display: flex; flex-direction: column; cursor: pointer;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px;
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+}
+.plan-card[data-accent="violet"] { --plan: var(--violet-9); --plan-soft: var(--violet-a3); --plan-line: var(--violet-a6); --plan-text: var(--violet-11); }
+.plan-card[data-accent="amber"] { --plan: var(--amber-9); --plan-soft: var(--amber-a3); --plan-line: var(--amber-a6); --plan-text: var(--amber-11); --plan-on: #1a1306; }
+.plan-card[data-accent="green"] { --plan: var(--green-9); --plan-soft: var(--green-a3); --plan-line: var(--green-a6); --plan-text: var(--green-11); --plan-on: #06170d; }
+.plan-card:hover { border-color: color-mix(in srgb, var(--plan) 35%, transparent); transform: translateY(-2px); }
+.plan-card[data-selected] {
+  border-color: color-mix(in srgb, var(--plan) 75%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--plan) 35%, transparent),
+    0 0 28px -4px color-mix(in srgb, var(--plan) 45%, transparent),
+    0 0 80px -20px color-mix(in srgb, var(--plan) 55%, transparent);
+}
+.plan-icon {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px;
+  color: var(--plan-text); background: var(--plan-soft); border: 1px solid var(--plan-line);
+}
+.plan-icon svg { width: 22px; height: 22px; }
+.plan-check { color: var(--plan-text); }
+.plan-toggle { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.plan-toggle > * {
+  flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid transparent;
+  font-size: 14px; font-weight: 500; text-align: center; color: rgba(255, 255, 255, 0.75);
+}
+.plan-toggle > button { cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.plan-toggle > button:hover { color: #fff; }
+.plan-toggle > button[aria-checked="true"] { color: #fff; background: var(--plan-soft); border-color: var(--plan-line); }
+.plan-toggle > button:focus-visible { outline: 2px solid var(--plan); outline-offset: 1px; }
+.plan-cta {
+  display: block; text-align: center; padding: 11px 16px; border-radius: 8px; font-weight: 600; font-size: 16px;
+  color: var(--plan-on); background: var(--plan); transition: filter 0.15s;
+}
+.plan-cta:hover { filter: brightness(1.1); }
+.plan-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .plan-card, .plan-card:hover { transition: none; transform: none; }
 }

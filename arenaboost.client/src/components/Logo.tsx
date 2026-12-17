@@ -1,28 +1,16 @@
 import { Link } from "react-router";
 
-// shield with two rank-up chevrons, plus the wordmark
-export function LogoMark({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5aa9ff" />
-          <stop offset="1" stopColor="#1d5fd6" />
-        </linearGradient>
-      </defs>
-      <path d="M16 2 28 7v9c0 7-5.2 12.2-12 14C9.2 28.2 4 23 4 16V7z" fill="url(#logo-g)" />
-      <path d="m10 17 6-5 6 5M10 22l6-5 6 5" fill="none" stroke="#fff" strokeWidth="2.6"
-        strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+// the gold lion (public/logo-lion.png, transparent background); the sign-in page shows it. The tab icon is the same file.
+export function LogoMark({ size = 30 }: { size?: number }) {
+  return <img src="/logo-lion.png" width={size} height={size} alt="" aria-hidden="true" className="shrink-0" />;
 }
 
+// the wordmark, in the header and footer
 export default function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5" aria-label="ConquestCoaching home">
-      <LogoMark />
+    <Link to="/" className="flex items-center" aria-label="ConquestCoaching home">
       <span className="display text-2xl text-white">
-        Conquest<span style={{ color: "var(--accent-11)" }}>Coaching</span>
+        Conquest<span style={{ color: "#ffd36b" }}>Coaching</span>
       </span>
     </Link>
   );

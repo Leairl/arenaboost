@@ -21,4 +21,13 @@ public class ReviewController(ReviewService reviews, ILogger<ReviewController> l
     [HttpPost("Create")]
     public Task<ActionResult<ReviewDto>> Create(CreateReviewRequest request) =>
         Run<ReviewDto>(async () => Ok(await reviews.Create(request)), "add a review");
+
+    // an invite link a customer we served off the site opened: who it's for, and their review if they wrote one
+    [HttpGet("Invite")]
+    public Task<ActionResult<ReviewInviteInfoDto>> Invite(string token) =>
+        Run<ReviewInviteInfoDto>(async () => Ok(await reviews.InviteInfo(token)), "load a review invite");
+
+    [HttpPost("CreateFromInvite")]
+    public Task<ActionResult<ReviewDto>> CreateFromInvite(CreateInvitedReviewRequest request) =>
+        Run<ReviewDto>(async () => Ok(await reviews.CreateFromInvite(request)), "add an invited review");
 }

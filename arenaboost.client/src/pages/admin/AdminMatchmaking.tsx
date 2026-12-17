@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Callout, Checkbox, Code, Flex, Select, Text, TextArea } from "@radix-ui/themes";
 import type { AdminMatchmakingRequestDto, MatchmakingStatus } from "../../clients/ArenaBoost";
 import { errorMessage, matchmakingClient } from "../../api";
-import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel, timeAgo } from "../../matchmaking";
+import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel } from "../../matchmaking";
+import { timeAgo } from "../../timeAgo";
 
 const statuses: MatchmakingStatus[] = ["Open", "InProgress", "Done", "Cancelled"];
 

@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MatchmakingSubscription> MatchmakingSubscriptions => Set<MatchmakingSubscription>();
     public DbSet<MatchmakingSettings> MatchmakingSettings => Set<MatchmakingSettings>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<ReviewInvite> ReviewInvites => Set<ReviewInvite>();
     public DbSet<TicketAgreement> TicketAgreements => Set<TicketAgreement>();
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
     public DbSet<TicketSession> TicketSessions => Set<TicketSession>();
@@ -341,24 +342,47 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         }
     }
 
-    private static void ConfigureReviews(ModelBuilder b) => b.Entity<Review>(e =>
+    private static void ConfigureReviews(ModelBuilder b)
     {
-        e.ToTable("reviews");
-        e.Property(x => x.Id).HasColumnName("id");
-        e.Property(x => x.OrderId).HasColumnName("order_id");
-        e.Property(x => x.AuthorName).HasColumnName("author_name").HasMaxLength(80);
-        e.Property(x => x.Rating).HasColumnName("rating");
-        e.Property(x => x.Body).HasColumnName("body").HasMaxLength(1000);
-        e.Property(x => x.CoachId).HasColumnName("coach_id");
-        e.Property(x => x.IsHidden).HasColumnName("is_hidden");
-        e.Property(x => x.CreatedAt).HasColumnName("created_at");
-        e.ToTable(t => t.HasCheckConstraint("ck_reviews_rating", "rating BETWEEN 1 AND 5"));
-        // one review per ticket
-        e.HasIndex(x => x.OrderId).IsUnique();
-        e.HasIndex(x => new { x.IsHidden, x.CreatedAt });
-        e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
-        e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CoachId).OnDelete(DeleteBehavior.SetNull);
-    });
+        b.Entity<Review>(e =>
+        {
+            e.ToTable("reviews");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.OrderId).HasColumnName("order_id");
+            e.Property(x => x.InviteId).HasColumnName("invite_id");
+            e.Property(x => x.AuthorName).HasColumnName("author_name").HasMaxLength(80);
+            e.Property(x => x.Rating).HasColumnName("rating");
+            e.Property(x => x.Body).HasColumnName("body").HasMaxLength(1000);
+            e.Property(x => x.CoachId).HasColumnName("coach_id");
+            e.Property(x => x.IsHidden).HasColumnName("is_hidden");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_reviews_rating", "rating BETWEEN 1 AND 5");
+                // every review comes from a ticket or an invite
+                t.HasCheckConstraint("ck_reviews_source", "order_id IS NOT NULL OR invite_id IS NOT NULL");
+            });
+            // one review per ticket, one per invite
+            e.HasIndex(x => x.OrderId).IsUnique();
+            e.HasIndex(x => x.InviteId).IsUnique();
+            e.HasIndex(x => new { x.IsHidden, x.CreatedAt });
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CoachId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<ReviewInvite>().WithMany().HasForeignKey(x => x.InviteId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ReviewInvite>(e =>
+        {
+            e.ToTable("review_invites");
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.CustomerName).HasMaxLength(80);
+            e.Property(x => x.ServiceName).HasMaxLength(120);
+            e.Property(x => x.CoachName).HasMaxLength(80);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.CreatedAt);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
+            foreach (var p in e.Metadata.GetProperties()) p.SetColumnName(SnakeCase(p.Name));
+        });
+    }
 
     private static string SnakeCase(string name) =>
         Regex.Replace(name, "(?<=[a-z0-9])([A-Z])", "_$1").ToLowerInvariant();

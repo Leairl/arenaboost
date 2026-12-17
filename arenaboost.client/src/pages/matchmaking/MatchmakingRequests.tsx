@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Badge, Button, Callout, Flex, SegmentedControl, Text, TextArea, TextField } from "@radix-ui/themes";
 import type { ArenaBracket, MatchmakingDto, MatchmakingKind, MatchmakingRequestDto } from "../../clients/ArenaBoost";
 import { errorMessage, matchmakingClient } from "../../api";
-import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel, timeAgo } from "../../matchmaking";
+import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel } from "../../matchmaking";
+import { timeAgo } from "../../timeAgo";
 
 // a subscriber asks us for partners (we set up the session) or sends a VOD for a pro to review
 export function RequestForm({ data, onChange }: { data: MatchmakingDto; onChange: (d: MatchmakingDto) => void }) {

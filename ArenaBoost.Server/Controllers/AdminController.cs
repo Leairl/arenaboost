@@ -143,6 +143,26 @@ public class AdminController(
         Run<bool>(async () => await reviews.SetHidden(request.Id, request.Hidden, AccountService.Id(User)) ? Ok(true) : NotFound(),
             "hide a review");
 
+    [HttpGet("GetReviewInvites")]
+    [HasPermission(Permissions.AdminReviews)]
+    public Task<ActionResult<List<ReviewInviteDto>>> GetReviewInvites() =>
+        Run<List<ReviewInviteDto>>(async () => Ok(await reviews.Invites()), "load review invites");
+
+    // returns the new invite with its token, the only time the token is shown
+    [HttpPost("CreateReviewInvite")]
+    [HasPermission(Permissions.AdminReviews)]
+    public Task<ActionResult<ReviewInviteDto>> CreateReviewInvite(CreateReviewInviteRequest request) =>
+        Run<ReviewInviteDto>(async () => Ok(await reviews.CreateInvite(AccountService.Id(User), request)), "make a review invite");
+
+    [HttpPost("DeleteReviewInvite")]
+    [HasPermission(Permissions.AdminReviews)]
+    public Task<ActionResult<bool>> DeleteReviewInvite(ReviewInviteIdRequest request) =>
+        Run<bool>(async () =>
+        {
+            await reviews.DeleteInvite(request.Id);
+            return Ok(true);
+        }, "delete a review invite");
+
     [HttpGet("GetUsers")]
     [HasPermission(Permissions.AdminUsers)]
     public Task<ActionResult<List<UserDto>>> GetUsers() =>

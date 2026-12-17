@@ -5,6 +5,7 @@ import type { AdminReviewDto } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage } from "../../api";
 import { formatDate } from "../../tickets";
 import Stars from "../../components/Stars";
+import AdminReviewInvites from "./AdminReviewInvites";
 
 // every review, newest first; hiding one takes it off the site without deleting it
 export default function AdminReviews() {
@@ -25,16 +26,24 @@ export default function AdminReviews() {
     }
   }
 
-  if (error) return <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>;
-  if (!reviews) return <Text color="gray">Loading…</Text>;
-  if (reviews.length === 0) return <Text color="gray">No reviews yet. Customers can review a ticket once it's completed.</Text>;
+  return (
+    <Flex direction="column" gap="5">
+      <AdminReviewInvites />
+      {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+      {!reviews && !error && <Text color="gray">Loading…</Text>}
+      {reviews?.length === 0 && <Text color="gray">No reviews yet. Customers can review a ticket once it's completed, or through an invite link.</Text>}
+      {!!reviews?.length && <ReviewTable reviews={reviews} onToggle={toggle} />}
+    </Flex>
+  );
+}
 
+function ReviewTable({ reviews, onToggle: toggle }: { reviews: AdminReviewDto[]; onToggle: (r: AdminReviewDto) => void }) {
   return (
     <Table.Root variant="surface">
       <Table.Header>
         <Table.Row>
           <Table.ColumnHeaderCell>Review</Table.ColumnHeaderCell>
-          <Table.ColumnHeaderCell>Ticket</Table.ColumnHeaderCell>
+          <Table.ColumnHeaderCell>From</Table.ColumnHeaderCell>
           <Table.ColumnHeaderCell>On the site</Table.ColumnHeaderCell>
         </Table.Row>
       </Table.Header>
@@ -47,7 +56,7 @@ export default function AdminReviews() {
               <Text as="div" size="1" color="gray" mt="1">{formatDate(r.createdAt)}</Text>
             </Table.Cell>
             <Table.Cell>
-              <Link className="underline" to={`/track/${r.trackingCode}`}>{r.reference}</Link>
+              {r.invited ? <Badge color="blue">Invite link</Badge> : <Link className="underline" to={`/track/${r.trackingCode}`}>{r.reference}</Link>}
               <Text as="div" size="1" color="gray">{r.serviceName}{r.coachName && `, coach ${r.coachName}`}</Text>
             </Table.Cell>
             <Table.Cell>

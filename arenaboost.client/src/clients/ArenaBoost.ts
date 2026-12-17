@@ -1023,6 +1023,113 @@ export class AdminClient {
         return Promise.resolve<boolean>(null as any);
     }
 
+    getReviewInvites(): Promise<ReviewInviteDto[]> {
+        let url_ = this.baseUrl + "/api/Admin/GetReviewInvites";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetReviewInvites(_response);
+        });
+    }
+
+    protected processGetReviewInvites(response: Response): Promise<ReviewInviteDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ReviewInviteDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReviewInviteDto[]>(null as any);
+    }
+
+    createReviewInvite(request: CreateReviewInviteRequest): Promise<ReviewInviteDto> {
+        let url_ = this.baseUrl + "/api/Admin/CreateReviewInvite";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateReviewInvite(_response);
+        });
+    }
+
+    protected processCreateReviewInvite(response: Response): Promise<ReviewInviteDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ReviewInviteDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReviewInviteDto>(null as any);
+    }
+
+    deleteReviewInvite(request: ReviewInviteIdRequest): Promise<boolean> {
+        let url_ = this.baseUrl + "/api/Admin/DeleteReviewInvite";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDeleteReviewInvite(_response);
+        });
+    }
+
+    protected processDeleteReviewInvite(response: Response): Promise<boolean> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as boolean;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<boolean>(null as any);
+    }
+
     getUsers(): Promise<UserDto[]> {
         let url_ = this.baseUrl + "/api/Admin/GetUsers";
         url_ = url_.replace(/[?&]$/, "");
@@ -2324,6 +2431,80 @@ export class ReviewClient {
         }
         return Promise.resolve<ReviewDto>(null as any);
     }
+
+    invite(token: string | undefined): Promise<ReviewInviteInfoDto> {
+        let url_ = this.baseUrl + "/api/Review/Invite?";
+        if (token === null)
+            throw new globalThis.Error("The parameter 'token' cannot be null.");
+        else if (token !== undefined)
+            url_ += "token=" + encodeURIComponent("" + token) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processInvite(_response);
+        });
+    }
+
+    protected processInvite(response: Response): Promise<ReviewInviteInfoDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ReviewInviteInfoDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReviewInviteInfoDto>(null as any);
+    }
+
+    createFromInvite(request: CreateInvitedReviewRequest): Promise<ReviewDto> {
+        let url_ = this.baseUrl + "/api/Review/CreateFromInvite";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateFromInvite(_response);
+        });
+    }
+
+    protected processCreateFromInvite(response: Response): Promise<ReviewDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ReviewDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReviewDto>(null as any);
+    }
 }
 
 export class TicketBoardClient {
@@ -2925,6 +3106,7 @@ export interface ReviewDto {
     authorName?: string;
     serviceName?: string;
     coachName?: string | undefined;
+    invited?: boolean;
     createdAt?: string;
 }
 
@@ -2938,6 +3120,29 @@ export interface AdminReviewDto extends ReviewDto {
 export interface SetReviewHiddenRequest {
     id?: number;
     hidden?: boolean;
+}
+
+export interface ReviewInviteDto {
+    id?: number;
+    customerName?: string;
+    serviceName?: string;
+    coachName?: string | undefined;
+    status?: ReviewInviteStatus;
+    createdAt?: string;
+    expiresAt?: string;
+    token?: string | undefined;
+}
+
+export type ReviewInviteStatus = "Waiting" | "Reviewed" | "Expired";
+
+export interface CreateReviewInviteRequest {
+    customerName: string;
+    serviceName: string;
+    coachName?: string | undefined;
+}
+
+export interface ReviewInviteIdRequest {
+    id?: number;
 }
 
 export interface UserDto {
@@ -3111,11 +3316,27 @@ export interface RequestRefundRequest {
 export interface ReviewSummaryDto {
     average?: number;
     count?: number;
+    starCounts?: number[];
     reviews?: ReviewDto[];
 }
 
 export interface CreateReviewRequest {
     trackingCode?: string;
+    rating?: number;
+    body: string;
+}
+
+export interface ReviewInviteInfoDto {
+    customerName?: string;
+    serviceName?: string;
+    coachName?: string | undefined;
+    status?: ReviewInviteStatus;
+    review?: ReviewDto | undefined;
+}
+
+export interface CreateInvitedReviewRequest {
+    token: string;
+    authorName?: string | undefined;
     rating?: number;
     body: string;
 }
