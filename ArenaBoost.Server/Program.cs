@@ -105,8 +105,28 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
 });
-app.UseDefaultFiles();
-app.UseStaticFiles();
+// one address for the site: www.conquestcoaching.io sends visitors and search engines to conquestcoaching.io
+app.Use(async (context, next) =>
+{
+    var host = context.Request.Host;
+    if (!app.Environment.IsDevelopment() && host.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+    {
+        var port = host.Port is { } p ? $":{p}" : "";
+        var r = context.Request;
+        context.Response.Redirect($"{r.Scheme}://{host.Host[4..]}{port}{r.PathBase}{r.Path}{r.QueryString}", permanent: true);
+        return;
+    }
+    await next();
+});
+// the bundles' names change with their contents, so browsers and Cloudflare can keep them for good
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    },
+});
 if (app.Environment.IsDevelopment())
 {
     app.UseOpenApi();
@@ -118,7 +138,12 @@ app.MapControllers();
 app.MapGet("/healthz", async (AppDbContext db) =>
     await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503))
     .ExcludeFromDescription();
-app.MapFallbackToFile("/index.html");
+app.MapGet("/robots.txt", (HttpContext c, IConfiguration config) =>
+    Results.Text(SeoPages.Robots(SeoPages.Origin(c, config)), "text/plain")).ExcludeFromDescription();
+app.MapGet("/sitemap.xml", (HttpContext c, IConfiguration config) =>
+    Results.Text(SeoPages.Sitemap(SeoPages.Origin(c, config)), "application/xml")).ExcludeFromDescription();
+// every page of the app, with its own title and description in <head> (see SeoPages)
+app.MapFallback((HttpContext c, IWebHostEnvironment env, IConfiguration config) => SeoPages.Serve(c, env, config));
 app.Run();
 
 // lets the test project start the app (WebApplicationFactory<Program>)
