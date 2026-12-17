@@ -12,11 +12,8 @@ public class AccountDeletionService(
     TicketRequestService requests,
     TicketMessageService messages,
     ReviewService reviews,
-    LfgPostingService lfgPostings,
-    ProfilePictureService pictures,
-    LfgQueueService lfgQueue,
-    LfgPaywallService lfgPaywall,
-    LfgCharacterService lfgCharacters)
+    MembershipService membership,
+    MatchmakingService matchmaking)
 {
     // step 1, signed in: checks it's allowed, then emails the confirmation link
     public async Task Request(ClaimsPrincipal principal)
@@ -37,12 +34,8 @@ public class AccountDeletionService(
         await requests.WithdrawPending(user.Id);
         await messages.AnonymizeAuthor(user.Id);
         await reviews.AnonymizeAuthor(await orders.BoughtBy(user.Id));
-        await lfgPaywall.CancelNow(user.Id);
-        await lfgQueue.LeaveAll(user.Id);
-        await lfgPostings.CloseAll(user.Id);
-        await lfgCharacters.Forget(user.Id);
-        await pictures.Remove(user.Id);
-        user.PictureUpdatedAt = null;
+        await membership.CancelNow(user.Id);
+        await matchmaking.Forget(user.Id);
         await accounts.Anonymize(user);
     }
 

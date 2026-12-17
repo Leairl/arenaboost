@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArenaBoost.Server.Controllers;
 
-// turns the app's exceptions into status codes: rule broken 400, membership needed 402, forbidden 403, missing 404,
+// turns the app's exceptions into status codes: rule broken 400, forbidden 403, missing 404,
 // payments unavailable 503, anything else 500
 public abstract class AppControllerBase(ILogger logger) : ControllerBase
 {
@@ -14,13 +14,9 @@ public abstract class AppControllerBase(ILogger logger) : ControllerBase
         {
             return await action();
         }
-        catch (Exception ex) when (ex is OrderValidationException or AccountException or LfgException)
+        catch (Exception ex) when (ex is OrderValidationException or AccountException or MatchmakingException)
         {
             return BadRequest(ex.Message);
-        }
-        catch (LfgPaymentRequiredException ex)
-        {
-            return StatusCode(402, ex.Message);
         }
         catch (TicketForbiddenException ex)
         {

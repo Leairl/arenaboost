@@ -86,13 +86,9 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
 builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSeconds(15));
 
-// LFG: characters, postings, the queue and its monthly membership
-builder.Services.AddScoped<LfgCharacterService>();
-builder.Services.AddScoped<LfgPostingService>();
-builder.Services.AddScoped<ProfilePictureService>();
-builder.Services.AddScoped<LfgPaywallService>();
-builder.Services.AddScoped<LfgQueueService>();
-if (!isNswag) builder.Services.AddHostedService<LfgMaintenance>();
+// Matchmaking: the monthly subscription and the requests members send staff
+builder.Services.AddScoped<MembershipService>();
+builder.Services.AddScoped<MatchmakingService>();
 
 var app = builder.Build();
 

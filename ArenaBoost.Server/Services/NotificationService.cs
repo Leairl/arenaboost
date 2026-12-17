@@ -117,50 +117,48 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
                     ButtonUrl = Site,
                 });
 
-    // the queue found a group: each member has to accept it on the group page
-    public async Task LfgMatched(long groupId, string bracket, IEnumerable<long> memberIds, TimeSpan acceptWithin)
+    // a Matchmaking subscriber asked for partners or a VOD review: every admin hears about it
+    public async Task MatchmakingRequested(MatchmakingRequest request)
     {
-        foreach (var (_, (address, name)) in await accounts.Contacts(memberIds))
-            Send(address, $"We found you a {bracket} group", new EmailContent
+        var what = request.Kind == MatchmakingKind.VodReview ? "a VOD review" : $"{BracketLabel(request.Bracket)} partners";
+        foreach (var (address, name) in await accounts.AdminContacts())
+            Send(address, $"Matchmaking: {what} requested (#{request.Id})", new EmailContent
             {
                 Greeting = $"Hi {name},",
-                Heading = $"Your {bracket} group is ready to accept",
-                Paragraphs =
-                [
-                    $"The LFG queue matched you with players whose composition and rating fit yours.",
-                    $"Everyone has {(int)acceptWithin.TotalMinutes} minutes to accept. If someone doesn't, the others go back into the queue.",
-                ],
-                ButtonLabel = "See your group",
-                ButtonUrl = $"{Site}/lfg/groups/{groupId}",
+                Heading = $"A member asked for {what}",
+                Paragraphs = [$"Matchmaking request #{request.Id} is waiting. Set it up and reply to the member from Admin → Matchmaking."],
+                Quote = request.Details,
+                QuoteBy = "The member",
+                ButtonLabel = "Open Admin → Matchmaking",
+                ButtonUrl = $"{Site}/admin?tab=matchmaking",
             });
     }
 
-    // everyone accepted: the members can talk and set up their Discord, and admins can set it up for them
-    public async Task LfgFormed(long groupId, string bracket, IEnumerable<long> memberIds)
+    // staff answered a member's request or changed its status: the member hears it
+    public async Task MatchmakingUpdated(MatchmakingRequest request)
     {
-        foreach (var (_, (address, name)) in await accounts.Contacts(memberIds))
-            Send(address, $"Your {bracket} group is formed", new EmailContent
-            {
-                Greeting = $"Hi {name},",
-                Heading = "Your group is formed",
-                Paragraphs =
-                [
-                    "Everyone accepted. Your group page now shows each player's Discord and BattleTag.",
-                    "Make a Discord group yourselves and share the invite on the page, or wait for an admin to set one up.",
-                ],
-                ButtonLabel = "Open your group",
-                ButtonUrl = $"{Site}/lfg/groups/{groupId}",
-            });
-        foreach (var (address, name) in await accounts.AdminContacts())
-            Send(address, $"New {bracket} LFG group #{groupId}", new EmailContent
-            {
-                Greeting = $"Hi {name},",
-                Heading = $"LFG group #{groupId} is formed",
-                Paragraphs = ["A new group formed in the queue. Set up its Discord group, unless the members do it themselves."],
-                ButtonLabel = "Open Admin → LFG",
-                ButtonUrl = $"{Site}/admin",
-            });
+        if (request.Status == MatchmakingStatus.Open) return;
+        if (!(await accounts.Contacts([request.UserId])).TryGetValue(request.UserId, out var member)) return;
+        var what = request.Kind == MatchmakingKind.VodReview ? "VOD review" : "session request";
+        var heading = request.Status switch
+        {
+            MatchmakingStatus.InProgress => $"We're on your {what}",
+            MatchmakingStatus.Done => request.Kind == MatchmakingKind.VodReview ? "Your VOD review is ready" : "Your session is set up",
+            _ => $"Your {what} was closed",
+        };
+        Send(member.Email, heading, new EmailContent
+        {
+            Greeting = $"Hi {member.Name},",
+            Heading = heading,
+            Paragraphs = [$"Here's the latest on your Matchmaking {what} (#{request.Id})."],
+            Quote = request.StaffReply,
+            QuoteBy = "Our team",
+            ButtonLabel = "Open Matchmaking",
+            ButtonUrl = $"{Site}/matchmaking",
+        });
     }
+
+    private static string BracketLabel(ArenaBracket bracket) => bracket == ArenaBracket.TwoVsTwo ? "2v2" : "3v3";
 
     // the ticket is paid: the payer signs the coaching agreement before the first session
     public async Task SignAgreement(Order order)

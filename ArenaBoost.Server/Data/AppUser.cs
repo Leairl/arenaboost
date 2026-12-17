@@ -17,8 +17,6 @@ public class AppUser : IdentityUser<long>
     // set when the person deleted their account: their details are wiped and they can't sign in,
     // but the row stays because tickets and payments still point at it
     public DateTimeOffset? DeletedAt { get; set; }
-    // when the user last uploaded a profile picture (ProfilePicture); null when they have none
-    public DateTimeOffset? PictureUpdatedAt { get; set; }
 }
 
 public class AppRole : IdentityRole<long>
