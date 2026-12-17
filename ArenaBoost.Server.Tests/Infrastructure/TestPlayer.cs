@@ -17,6 +17,8 @@ public class TestPlayer
 
     private readonly HttpClient http;
     public string Name { get; }
+    private string email = "";
+    private const string Password = "correct horse battery";
     public List<TestCharacter> Characters { get; private set; } = [];
 
     private TestPlayer(HttpClient http, string name)
@@ -31,10 +33,11 @@ public class TestPlayer
         var n = Interlocked.Increment(ref next);
         var http = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
         var player = new TestPlayer(http, $"Player {n}");
+        player.email = $"lfg-player-{n}-{Guid.NewGuid():N}@example.test";
         var register = await http.PostAsJsonAsync("/api/Account/Register", new
         {
-            Email = $"lfg-player-{n}-{Guid.NewGuid():N}@example.test",
-            Password = "correct horse battery",
+            Email = player.email,
+            Password,
             DisplayName = player.Name,
             DiscordId = $"player{n}",
         }, Json);
@@ -72,6 +75,10 @@ public class TestPlayer
     }
 
     public HttpClient Http => http;
+
+    // signs in again, so a role given since (such as admin) is in the cookie
+    public async Task SignInAgain() =>
+        await Ok(await http.PostAsJsonAsync("/api/Account/Login", new { Email = email, Password }, Json));
 
     public async Task<LfgMeDto> Me() => await Read<LfgMeDto>(await http.GetAsync("/api/Lfg/Me"));
 

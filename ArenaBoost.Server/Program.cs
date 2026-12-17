@@ -88,6 +88,7 @@ builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSec
 
 // LFG: characters, postings, the queue and its monthly membership
 builder.Services.AddScoped<LfgCharacterService>();
+builder.Services.AddScoped<MatchmakingService>();
 builder.Services.AddScoped<LfgPostingService>();
 builder.Services.AddScoped<ProfilePictureService>();
 builder.Services.AddScoped<LfgPaywallService>();

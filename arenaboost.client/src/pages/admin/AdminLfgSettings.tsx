@@ -4,7 +4,7 @@ import type { LfgSettingsDto } from "../../clients/ArenaBoost";
 import { errorMessage, lfgClient } from "../../api";
 import { Section } from "../../components/TicketParts";
 
-// what the LFG membership costs, and whether the queue needs one
+// what the Matchmaking membership costs, and whether it is on sale (the queue then needs it)
 export default function AdminLfgSettings() {
   const [settings, setSettings] = useState<LfgSettingsDto | null>(null);
   const [price, setPrice] = useState("");
@@ -38,7 +38,7 @@ export default function AdminLfgSettings() {
   }
 
   return (
-    <Section title="Membership" action={settings && <Text size="1" color="gray">{settings.activeSubscribers} active member{settings.activeSubscribers === 1 ? "" : "s"}</Text>}>
+    <Section title="Matchmaking membership" action={settings && <Text size="1" color="gray">{settings.activeSubscribers} active member{settings.activeSubscribers === 1 ? "" : "s"}</Text>}>
       {!settings && !error && <Text size="2" color="gray">Loading…</Text>}
       {settings && (
         <form onSubmit={save}>
@@ -46,7 +46,7 @@ export default function AdminLfgSettings() {
             <Text as="label" size="2">
               <Flex gap="2" align="center">
                 <Switch checked={on} onCheckedChange={setOn} />
-                Queue needs a membership
+                Sell the membership (the queue needs it)
               </Flex>
             </Text>
             <label className="flex flex-col gap-1">
@@ -59,7 +59,7 @@ export default function AdminLfgSettings() {
             {saved && <Text size="2" color="green">Saved</Text>}
           </Flex>
           <Text as="p" size="1" color="gray" mt="2">
-            A new price applies to new members; current members keep theirs until they cancel. Browsing and posting are always free.
+            Members get the queue, sessions you set up for them, and one VOD review a month. A new price applies to new members; current members keep theirs until they cancel. Browsing and posting are always free. Turning it off stops new memberships and opens the queue to everyone.
           </Text>
         </form>
       )}

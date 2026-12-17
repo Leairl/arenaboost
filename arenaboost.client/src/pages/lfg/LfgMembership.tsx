@@ -3,8 +3,22 @@ import { Badge, Button, Callout, Flex, Text } from "@radix-ui/themes";
 import type { LfgMeDto } from "../../clients/ArenaBoost";
 import { errorMessage, formatPrice, lfgClient } from "../../api";
 import { Section } from "../../components/TicketParts";
+import { MATCHMAKING_PERKS } from "../../lfg";
 
-// the monthly membership the queue needs; browsing and posting stay free
+export function MatchmakingPerks() {
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {MATCHMAKING_PERKS.map((p) => (
+        <li key={p} className="flex gap-2 text-sm text-white/80">
+          <span className="text-emerald-400" aria-hidden="true">✓</span>
+          {p}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// the Matchmaking membership: a monthly Stripe subscription. Browsing the board and posting characters stay free.
 export default function LfgMembership({ me, onChange }: { me: LfgMeDto; onChange: (me: LfgMeDto) => void }) {
   const sub = me.subscription;
   const [busy, setBusy] = useState(false);
@@ -29,17 +43,18 @@ export default function LfgMembership({ me, onChange }: { me: LfgMeDto; onChange
     window.location.assign(checkout.url!);
   });
   const until = sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd).toLocaleDateString() : null;
+  const badge = sub.active ? <Badge color="green">Member</Badge> : sub.exempt ? <Badge color="blue">Admin</Badge> : undefined;
 
   return (
-    <Section title="Membership" action={sub.active ? <Badge color="green">Active</Badge> : sub.exempt ? <Badge color="blue">Admin</Badge> : undefined}>
+    <Section title="Matchmaking membership" action={badge}>
       <Flex direction="column" gap="3">
         {sub.exempt && !sub.active ? (
-          <Text size="2" color="gray">Admins can queue without a membership.</Text>
+          <Text size="2" color="gray">Admins have every Matchmaking feature without a membership.</Text>
         ) : sub.active ? (
           <>
             <Text size="2">
               {sub.cancelAtPeriodEnd
-                ? <>Your membership ends on <strong>{until}</strong>. You can queue until then.</>
+                ? <>Your membership ends on <strong>{until}</strong>. Everything stays on until then.</>
                 : <>Your membership renews on <strong>{until}</strong> at {formatPrice(sub.monthlyPrice)}.</>}
             </Text>
             {sub.cancelAtPeriodEnd ? (
@@ -55,10 +70,11 @@ export default function LfgMembership({ me, onChange }: { me: LfgMeDto; onChange
         ) : (
           <>
             <Text size="2">
-              The queue is for members: <strong>{formatPrice(sub.monthlyPrice)} a month</strong>, cancel any time. Browsing the
-              board and posting your characters stay free.
+              <strong>{formatPrice(sub.monthlyPrice)} a month</strong>, cancel any time. Browsing the board and posting your
+              characters stay free.
             </Text>
-            {sub.status === "past_due" && <Callout.Root color="amber"><Callout.Text>Your last payment didn't go through. Update your card to keep queueing.</Callout.Text></Callout.Root>}
+            <MatchmakingPerks />
+            {sub.status === "past_due" && <Callout.Root color="amber"><Callout.Text>Your last payment didn't go through. Update your card to keep your membership.</Callout.Text></Callout.Root>}
             <Button className="self-start" disabled={busy} onClick={subscribe}>{busy ? "Opening payment…" : "Become a member"}</Button>
           </>
         )}

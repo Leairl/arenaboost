@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { LfgBracket, LfgCatalogDto, LfgCharacterDto, LfgRole } from "./clients/ArenaBoost";
+import type { LfgBracket, LfgCatalogDto, LfgCharacterDto, LfgRole, MatchmakingKind, MatchmakingStatus } from "./clients/ArenaBoost";
 import { lfgClient } from "./api";
 
 export const bracketLabel: Record<LfgBracket, string> = { TwoVsTwo: "2v2", ThreeVsThree: "3v3" };
@@ -90,3 +90,14 @@ export function specsOfKind(catalog: LfgCatalogDto | null, kind: SlotKind) {
     }))
     .filter((c) => c.specs.length > 0);
 }
+
+// Matchmaking (the monthly membership)
+// what the Matchmaking membership includes; shown wherever it's offered
+export const MATCHMAKING_PERKS = [
+  "Queue with our directory of players, matched on composition and rating",
+  "Ask us for partners any time and we set up the session for you",
+  "One VOD review from one of our pros every month",
+];
+export const matchmakingStatusLabel: Record<MatchmakingStatus, string> = { Open: "Waiting", InProgress: "In progress", Done: "Done", Cancelled: "Cancelled" };
+export const matchmakingStatusColor: Record<MatchmakingStatus, "amber" | "blue" | "green" | "gray"> = { Open: "amber", InProgress: "blue", Done: "green", Cancelled: "gray" };
+export const matchmakingKindLabel: Record<MatchmakingKind, string> = { Session: "Partners", VodReview: "VOD review" };

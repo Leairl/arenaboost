@@ -2025,6 +2025,187 @@ export class LfgClient {
         return Promise.resolve<LfgMeDto>(null as any);
     }
 
+    matchmaking(): Promise<MatchmakingDto> {
+        let url_ = this.baseUrl + "/api/Lfg/Matchmaking";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processMatchmaking(_response);
+        });
+    }
+
+    protected processMatchmaking(response: Response): Promise<MatchmakingDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as MatchmakingDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<MatchmakingDto>(null as any);
+    }
+
+    requestMatchmaking(request: CreateMatchmakingRequest): Promise<MatchmakingDto> {
+        let url_ = this.baseUrl + "/api/Lfg/RequestMatchmaking";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRequestMatchmaking(_response);
+        });
+    }
+
+    protected processRequestMatchmaking(response: Response): Promise<MatchmakingDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as MatchmakingDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<MatchmakingDto>(null as any);
+    }
+
+    cancelMatchmaking(request: LfgIdRequest): Promise<MatchmakingDto> {
+        let url_ = this.baseUrl + "/api/Lfg/CancelMatchmaking";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCancelMatchmaking(_response);
+        });
+    }
+
+    protected processCancelMatchmaking(response: Response): Promise<MatchmakingDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as MatchmakingDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<MatchmakingDto>(null as any);
+    }
+
+    adminMatchmaking(includeFinished: boolean | undefined): Promise<AdminMatchmakingRequestDto[]> {
+        let url_ = this.baseUrl + "/api/Lfg/AdminMatchmaking?";
+        if (includeFinished === null)
+            throw new globalThis.Error("The parameter 'includeFinished' cannot be null.");
+        else if (includeFinished !== undefined)
+            url_ += "includeFinished=" + encodeURIComponent("" + includeFinished) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAdminMatchmaking(_response);
+        });
+    }
+
+    protected processAdminMatchmaking(response: Response): Promise<AdminMatchmakingRequestDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminMatchmakingRequestDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminMatchmakingRequestDto[]>(null as any);
+    }
+
+    adminUpdateMatchmaking(request: AdminUpdateMatchmakingRequest): Promise<AdminMatchmakingRequestDto[]> {
+        let url_ = this.baseUrl + "/api/Lfg/AdminUpdateMatchmaking";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAdminUpdateMatchmaking(_response);
+        });
+    }
+
+    protected processAdminUpdateMatchmaking(response: Response): Promise<AdminMatchmakingRequestDto[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminMatchmakingRequestDto[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminMatchmakingRequestDto[]>(null as any);
+    }
+
     adminSettings(): Promise<LfgSettingsDto> {
         let url_ = this.baseUrl + "/api/Lfg/AdminSettings";
         url_ = url_.replace(/[?&]$/, "");
@@ -3516,6 +3697,7 @@ export interface LfgCatalogDto {
     regions?: string[];
     defaultRatingRange?: number;
     ratingRanges?: number[];
+    matchmakingPrice?: number;
 }
 
 export interface LfgClassDto {
@@ -3700,6 +3882,52 @@ export interface LfgDiscordRequest {
 
 export interface CheckoutDto {
     url?: string;
+}
+
+export interface MatchmakingDto {
+    requests?: MatchmakingRequestDto[];
+    member?: boolean;
+    vodReviewsLeft?: number;
+    resetsAt?: string | undefined;
+}
+
+export interface MatchmakingRequestDto {
+    id?: number;
+    kind?: MatchmakingKind;
+    bracket?: LfgBracket;
+    character?: LfgCharacterDto | undefined;
+    details?: string;
+    vodUrl?: string | undefined;
+    status?: MatchmakingStatus;
+    staffReply?: string | undefined;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export type MatchmakingKind = "Session" | "VodReview";
+
+export type MatchmakingStatus = "Open" | "InProgress" | "Done" | "Cancelled";
+
+export interface CreateMatchmakingRequest {
+    kind?: MatchmakingKind;
+    bracket?: LfgBracket;
+    characterId?: number | undefined;
+    details: string;
+    vodUrl?: string | undefined;
+}
+
+export interface AdminMatchmakingRequestDto {
+    request?: MatchmakingRequestDto;
+    userId?: number;
+    memberName?: string;
+    memberDiscord?: string | undefined;
+    handledBy?: string | undefined;
+}
+
+export interface AdminUpdateMatchmakingRequest {
+    id?: number;
+    status?: MatchmakingStatus;
+    staffReply?: string | undefined;
 }
 
 export interface LfgSettingsDto {

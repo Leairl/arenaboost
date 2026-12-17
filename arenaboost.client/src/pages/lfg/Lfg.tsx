@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button, Callout, Flex, Tabs, Text } from "@radix-ui/themes";
 import type { LfgMeDto } from "../../clients/ArenaBoost";
-import { errorMessage, lfgClient } from "../../api";
+import { errorMessage, formatPrice, lfgClient } from "../../api";
 import { useAuth } from "../../auth/context";
 import { P } from "../../permissions";
 import { useLfgCatalog } from "../../lfg";
@@ -10,7 +10,8 @@ import PageHeader from "../../components/PageHeader";
 import LfgBoard from "./LfgBoard";
 import MyLfg from "./MyLfg";
 import LfgQueuePanel, { QueueButton } from "./LfgQueuePanel";
-import LfgMembership from "./LfgMembership";
+import LfgMembership, { MatchmakingPerks } from "./LfgMembership";
+import Matchmaking from "./Matchmaking";
 
 export default function Lfg() {
   const { user, can } = useAuth();
@@ -19,7 +20,8 @@ export default function Lfg() {
   const canUse = !!user?.signedIn && can(P.lfgUse);
   // back from Stripe after starting a membership
   const subscribed = search.get("subscribed") === "1";
-  const [tab, setTab] = useState(subscribed ? "mine" : "board");
+  // back from Stripe, or a Matchmaking email (?tab=mine): open My LFG
+  const [tab, setTab] = useState(subscribed || search.get("tab") === "mine" ? "mine" : "board");
   const [me, setMe] = useState<LfgMeDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,7 +63,21 @@ export default function Lfg() {
           <Tabs.Trigger value="board">Board</Tabs.Trigger>
           <Tabs.Trigger value="mine">My LFG</Tabs.Trigger>
         </Tabs.List>
-        <Tabs.Content value="board" className="pt-4"><LfgBoard catalog={catalog} /></Tabs.Content>
+        <Tabs.Content value="board" className="pt-4">
+          {/* the membership pitch, for anyone who isn't a member (signed-out visitors see it too) */}
+          {!!catalog?.matchmakingPrice && !me?.subscription?.active && !me?.subscription?.exempt && (
+            <div className="panel p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-col gap-2">
+                <Text size="3" weight="bold">
+                  Matchmaking membership · {formatPrice(catalog.matchmakingPrice)} a month
+                </Text>
+                <MatchmakingPerks />
+              </div>
+              <Button onClick={() => setTab("mine")}>Get matched</Button>
+            </div>
+          )}
+          <LfgBoard catalog={catalog} />
+        </Tabs.Content>
         <Tabs.Content value="mine" className="pt-4">
           {!user?.signedIn ? (
             <Flex direction="column" gap="3" align="start">
@@ -79,6 +95,7 @@ export default function Lfg() {
               <MyLfg me={me} catalog={catalog} onChange={setMe}
                 postingActions={(id) => <QueueButton postingId={id} me={me} onChange={setMe} onError={setQueueError} />}>
                 <LfgMembership me={me} onChange={setMe} />
+                <Matchmaking characters={me.characters ?? []} refreshKey={`${me.subscription?.active}`} />
                 {queueError && <Callout.Root color="red"><Callout.Text>{queueError}</Callout.Text></Callout.Root>}
                 <LfgQueuePanel me={me} onChange={setMe} catalog={catalog} />
               </MyLfg>

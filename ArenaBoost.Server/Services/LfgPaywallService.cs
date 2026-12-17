@@ -102,7 +102,7 @@ public class LfgPaywallService(
     {
         if (!StripeEnabled) throw new PaymentUnavailableException();
         var settings = await Settings();
-        if (!settings.PaywallEnabled || settings.MonthlyPrice <= 0) throw new LfgException("The LFG queue is free right now; no membership needed.");
+        if (!settings.PaywallEnabled || settings.MonthlyPrice <= 0) throw new LfgException("Matchmaking memberships aren't on sale right now.");
 
         var row = await db.LfgSubscriptions.FirstOrDefaultAsync(x => x.UserId == user.Id);
         if (IsActive(row)) throw new LfgException("Your membership is already active.");
@@ -134,8 +134,8 @@ public class LfgPaywallService(
                         Recurring = new SessionLineItemPriceDataRecurringOptions { Interval = "month" },
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
-                            Name = "LFG queue membership",
-                            Description = "Queue for verified arena partners on ConquestCoaching. Renews monthly; cancel any time.",
+                            Name = "Matchmaking membership",
+                            Description = "Queue with our player directory, sessions set up for you, and one pro VOD review a month. Renews monthly; cancel any time.",
                         },
                     },
                 },

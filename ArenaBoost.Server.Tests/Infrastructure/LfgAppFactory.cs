@@ -44,11 +44,50 @@ public class LfgAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
         // starting the server runs the migrations, which create the database
         _ = Server;
-        return Task.CompletedTask;
+        // the matching tests are about the queue, not the membership: the queue is open to everyone
+        await SetMembership(enabled: false);
+    }
+
+    // turns the Matchmaking membership (the queue's paywall) on or off, at this monthly price
+    public async Task SetMembership(bool enabled, decimal price = 10m)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.LfgSettings.Where(s => s.Id == 1)
+            .ExecuteUpdateAsync(x => x.SetProperty(s => s.PaywallEnabled, enabled).SetProperty(s => s.MonthlyPrice, price));
+    }
+
+    public async Task<long> UserId(TestPlayer player)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Users.Where(u => u.DisplayName == player.Name).Select(u => u.Id).SingleAsync();
+    }
+
+    // what Stripe's webhook would record: an active membership that renews on this date
+    public async Task GiveMembership(TestPlayer player, DateTimeOffset renewsAt)
+    {
+        var userId = await UserId(player);
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.LfgSubscriptions.FirstOrDefaultAsync(s => s.UserId == userId);
+        if (row is null) db.LfgSubscriptions.Add(row = new LfgSubscription { UserId = userId });
+        row.Status = "active";
+        row.CurrentPeriodEnd = renewsAt;
+        row.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task MakeAdmin(TestPlayer player)
+    {
+        using var scope = Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<AppUser>>();
+        var user = await users.FindByIdAsync((await UserId(player)).ToString());
+        await users.AddToRoleAsync(user!, RoleNames.Admin);
     }
 
     async Task IAsyncLifetime.DisposeAsync()

@@ -16,7 +16,8 @@ public class AccountDeletionService(
     ProfilePictureService pictures,
     LfgQueueService lfgQueue,
     LfgPaywallService lfgPaywall,
-    LfgCharacterService lfgCharacters)
+    LfgCharacterService lfgCharacters,
+    MatchmakingService matchmaking)
 {
     // step 1, signed in: checks it's allowed, then emails the confirmation link
     public async Task Request(ClaimsPrincipal principal)
@@ -41,6 +42,7 @@ public class AccountDeletionService(
         await lfgQueue.LeaveAll(user.Id);
         await lfgPostings.CloseAll(user.Id);
         await lfgCharacters.Forget(user.Id);
+        await matchmaking.Forget(user.Id);
         await pictures.Remove(user.Id);
         user.PictureUpdatedAt = null;
         await accounts.Anonymize(user);

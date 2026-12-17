@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LfgGroupMessage> LfgGroupMessages => Set<LfgGroupMessage>();
     public DbSet<LfgSubscription> LfgSubscriptions => Set<LfgSubscription>();
     public DbSet<LfgSettings> LfgSettings => Set<LfgSettings>();
+    public DbSet<MatchmakingRequest> MatchmakingRequests => Set<MatchmakingRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -394,12 +395,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.ToTable("lfg_settings");
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.MonthlyPrice).HasPrecision(10, 2);
-            // the queue is free for now (paywall off); admins can turn it on and set the price on Admin → LFG
-            e.HasData(new LfgSettings { Id = 1, PaywallEnabled = false, MonthlyPrice = 9.99m, UpdatedAt = new DateTimeOffset(2026, 12, 16, 0, 0, 0, TimeSpan.Zero) });
+            // the Matchmaking membership: $10 a month for the directory, the queue, sessions set up by staff and a VOD
+            // review each month; admins can change the price or turn it off on Admin → LFG
+            e.HasData(new LfgSettings { Id = 1, PaywallEnabled = true, MonthlyPrice = 10m, UpdatedAt = new DateTimeOffset(2026, 12, 17, 0, 0, 0, TimeSpan.Zero) });
+        });
+        b.Entity<MatchmakingRequest>(e =>
+        {
+            e.ToTable("matchmaking_requests");
+            e.Property(x => x.Details).HasMaxLength(1000);
+            e.Property(x => x.VodUrl).HasMaxLength(300);
+            e.Property(x => x.StaffReply).HasMaxLength(4000);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
         });
 
         foreach (var type in new[] { typeof(LfgCharacter), typeof(ProfilePicture), typeof(LfgPosting), typeof(LfgQueueEntry),
-                     typeof(LfgGroup), typeof(LfgGroupMember), typeof(LfgGroupMessage), typeof(LfgSubscription), typeof(LfgSettings) })
+                     typeof(LfgGroup), typeof(LfgGroupMember), typeof(LfgGroupMessage), typeof(LfgSubscription), typeof(LfgSettings),
+                     typeof(MatchmakingRequest) })
         {
             foreach (var p in b.Entity(type).Metadata.GetProperties())
             {

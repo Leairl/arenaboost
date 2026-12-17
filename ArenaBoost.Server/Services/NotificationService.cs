@@ -162,6 +162,49 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
             });
     }
 
+    // a Matchmaking member asked for partners or a VOD review: every admin hears about it
+    public async Task MatchmakingRequested(MatchmakingRequest request)
+    {
+        var what = request.Kind == MatchmakingKind.VodReview ? "a VOD review" : $"{BracketLabel(request.Bracket)} partners";
+        foreach (var (address, name) in await accounts.AdminContacts())
+            Send(address, $"Matchmaking: {what} requested (#{request.Id})", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = $"A member asked for {what}",
+                Paragraphs = [$"Matchmaking request #{request.Id} is waiting. Set it up and reply to the member from Admin → LFG."],
+                Quote = request.Details,
+                QuoteBy = "The member",
+                ButtonLabel = "Open Admin → LFG",
+                ButtonUrl = $"{Site}/admin",
+            });
+    }
+
+    // staff answered a member's request or changed its status: the member hears it
+    public async Task MatchmakingUpdated(MatchmakingRequest request)
+    {
+        if (request.Status == MatchmakingStatus.Open) return;
+        if (!(await accounts.Contacts([request.UserId])).TryGetValue(request.UserId, out var member)) return;
+        var what = request.Kind == MatchmakingKind.VodReview ? "VOD review" : "session request";
+        var heading = request.Status switch
+        {
+            MatchmakingStatus.InProgress => $"We're on your {what}",
+            MatchmakingStatus.Done => request.Kind == MatchmakingKind.VodReview ? "Your VOD review is ready" : "Your session is set up",
+            _ => $"Your {what} was closed",
+        };
+        Send(member.Email, heading, new EmailContent
+        {
+            Greeting = $"Hi {member.Name},",
+            Heading = heading,
+            Paragraphs = [$"Here's the latest on your Matchmaking {what} (#{request.Id})."],
+            Quote = request.StaffReply,
+            QuoteBy = "Our team",
+            ButtonLabel = "Open My LFG",
+            ButtonUrl = $"{Site}/lfg?tab=mine",
+        });
+    }
+
+    private static string BracketLabel(LfgBracket bracket) => bracket == LfgBracket.TwoVsTwo ? "2v2" : "3v3";
+
     // the ticket is paid: the payer signs the coaching agreement before the first session
     public async Task SignAgreement(Order order)
     {

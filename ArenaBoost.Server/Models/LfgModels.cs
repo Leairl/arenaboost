@@ -12,6 +12,8 @@ public class LfgCatalogDto
     // the rating range a queue entry starts with, and the ones a player can pick
     public int DefaultRatingRange { get; set; }
     public List<int> RatingRanges { get; set; } = [];
+    // the Matchmaking membership's monthly price; 0 when it isn't on sale
+    public decimal MatchmakingPrice { get; set; }
 }
 
 public class LfgClassDto
@@ -259,3 +261,60 @@ public class LfgAdminGroupsDto
 public class LfgException(string message) : Exception(message);
 public class LfgPaymentRequiredException() : Exception("The LFG queue is for members. Start a membership to queue.");
 
+
+// Matchmaking: what a member asked staff for, and staff's answer
+public class MatchmakingRequestDto
+{
+    public long Id { get; set; }
+    public MatchmakingKind Kind { get; set; }
+    public LfgBracket Bracket { get; set; }
+    public LfgCharacterDto? Character { get; set; }
+    public string Details { get; set; } = "";
+    public string? VodUrl { get; set; }
+    public MatchmakingStatus Status { get; set; }
+    public string? StaffReply { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+// the member's requests, and how many VOD reviews they have left this billing month
+public class MatchmakingDto
+{
+    public List<MatchmakingRequestDto> Requests { get; set; } = [];
+    public bool Member { get; set; }
+    public int VodReviewsLeft { get; set; }
+    // when the VOD review allowance starts again (the membership's renewal date)
+    public DateTimeOffset? ResetsAt { get; set; }
+}
+
+public class CreateMatchmakingRequest
+{
+    public MatchmakingKind Kind { get; set; }
+    public LfgBracket Bracket { get; set; }
+    public long? CharacterId { get; set; }
+
+    [Required, StringLength(1000, MinimumLength = 5, ErrorMessage = "Tell us a little more (5 to 1000 characters).")]
+    public string Details { get; set; } = "";
+
+    [StringLength(300)]
+    public string? VodUrl { get; set; }
+}
+
+// a request as staff see it, with who asked
+public class AdminMatchmakingRequestDto
+{
+    public MatchmakingRequestDto Request { get; set; } = new();
+    public long UserId { get; set; }
+    public string MemberName { get; set; } = "";
+    public string? MemberDiscord { get; set; }
+    public string? HandledBy { get; set; }
+}
+
+public class AdminUpdateMatchmakingRequest
+{
+    public long Id { get; set; }
+    public MatchmakingStatus Status { get; set; }
+
+    [StringLength(4000)]
+    public string? StaffReply { get; set; }
+}

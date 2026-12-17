@@ -14,6 +14,7 @@ public class LfgController(
     LfgPostingService postings,
     LfgQueueService queue,
     LfgPaywallService paywall,
+    MatchmakingService matchmaking,
     ProfilePictureService pictures,
     AccountService accounts,
     PermissionService permissions,
@@ -21,8 +22,9 @@ public class LfgController(
 {
     // classes, specs, compositions and regions, for the forms and filters
     [HttpGet("Catalog")]
-    public ActionResult<LfgCatalogDto> Catalog() => Ok(new LfgCatalogDto
+    public async Task<ActionResult<LfgCatalogDto>> Catalog() => Ok(new LfgCatalogDto
     {
+        MatchmakingPrice = await paywall.Required() ? (await paywall.Settings()).MonthlyPrice : 0,
         Classes = LfgCatalog.Classes.Select(c => new LfgClassDto
         {
             Name = c.Name,
@@ -194,7 +196,38 @@ public class LfgController(
             return Ok(await Describe(MyId()));
         }, "resume an LFG membership");
 
+    // Matchmaking: members ask staff for partners and a monthly VOD review
+
+    [HttpGet("Matchmaking")]
+    [HasPermission(Permissions.LfgUse)]
+    public Task<ActionResult<MatchmakingDto>> Matchmaking() =>
+        Run<MatchmakingDto>(async () => Ok(await matchmaking.Mine(MyId(), await IsLfgAdmin())), "load your matchmaking requests");
+
+    [HttpPost("RequestMatchmaking")]
+    [HasPermission(Permissions.LfgUse)]
+    public Task<ActionResult<MatchmakingDto>> RequestMatchmaking(CreateMatchmakingRequest request) =>
+        Run<MatchmakingDto>(async () => Ok(await matchmaking.Create(MyId(), await IsLfgAdmin(), request)), "send a matchmaking request");
+
+    [HttpPost("CancelMatchmaking")]
+    [HasPermission(Permissions.LfgUse)]
+    public Task<ActionResult<MatchmakingDto>> CancelMatchmaking(LfgIdRequest request) =>
+        Run<MatchmakingDto>(async () => Ok(await matchmaking.Cancel(MyId(), await IsLfgAdmin(), request.Id)), "cancel a matchmaking request");
+
     // admin
+
+    [HttpGet("AdminMatchmaking")]
+    [HasPermission(Permissions.AdminLfg)]
+    public Task<ActionResult<List<AdminMatchmakingRequestDto>>> AdminMatchmaking(bool includeFinished = false) =>
+        Run<List<AdminMatchmakingRequestDto>>(async () => Ok(await matchmaking.AdminList(includeFinished)), "load matchmaking requests");
+
+    [HttpPost("AdminUpdateMatchmaking")]
+    [HasPermission(Permissions.AdminLfg)]
+    public Task<ActionResult<List<AdminMatchmakingRequestDto>>> AdminUpdateMatchmaking(AdminUpdateMatchmakingRequest request) =>
+        Run<List<AdminMatchmakingRequestDto>>(async () =>
+        {
+            await matchmaking.AdminUpdate(MyId(), request);
+            return Ok(await matchmaking.AdminList(includeFinished: false));
+        }, "update a matchmaking request");
 
     [HttpGet("AdminSettings")]
     [HasPermission(Permissions.AdminLfg)]

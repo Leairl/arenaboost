@@ -5,6 +5,7 @@ import type { LfgGroupDto } from "../../clients/ArenaBoost";
 import { errorMessage, lfgClient } from "../../api";
 import { bracketLabel, regionLabel, timeAgo } from "../../lfg";
 import AdminLfgSettings from "./AdminLfgSettings";
+import AdminMatchmaking from "./AdminMatchmaking";
 
 const statusColor = { Proposed: "blue", Formed: "green", Disbanded: "gray" } as const;
 
@@ -44,6 +45,8 @@ export default function AdminLfg() {
   return (
     <Flex direction="column" gap="3">
       <AdminLfgSettings />
+      <AdminMatchmaking />
+      <Text size="3" weight="bold" mt="3">LFG groups</Text>
       <Text size="2" color="gray">
         Groups the LFG queue matched. Once a group forms, make a Discord group with the members' Discord IDs and mark it set
         up, unless the members already did it themselves.
