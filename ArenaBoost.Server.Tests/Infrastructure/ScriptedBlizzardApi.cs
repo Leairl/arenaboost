@@ -47,6 +47,9 @@ public class TestCharacter
 // stands in for Battle.net in tests: the next account that starts a link gets the roster set with Next
 public class ScriptedBlizzardApi : IBlizzardApi
 {
+    // the current level cap (Midnight)
+    public const int MaxLevel = 90;
+
     private readonly ConcurrentDictionary<long, List<TestCharacter>> accounts = new();
     private readonly ConcurrentDictionary<string, TestCharacter> byName = new();
     private List<TestCharacter>? pending;
@@ -69,13 +72,13 @@ public class ScriptedBlizzardApi : IBlizzardApi
         var userId = long.Parse(code["script-".Length..]);
         var roster = accounts[userId];
         return Task.FromResult(new BlizzardAccount($"script-{userId}", $"Tester{userId}#1234",
-            roster.Select(c => new BlizzardCharacterRef(c.BlizzardId, c.Name, c.RealmSlug, "Test Realm", c.ClassName, 80, "Horde")).ToList()));
+            roster.Select(c => new BlizzardCharacterRef(c.BlizzardId, c.Name, c.RealmSlug, "Test Realm", c.ClassName, MaxLevel, "Horde")).ToList()));
     }
 
     public Task<BlizzardPvp?> ReadPvp(string region, string realmSlug, string name)
     {
         if (!byName.TryGetValue(name, out var c)) return Task.FromResult<BlizzardPvp?>(null);
-        return Task.FromResult<BlizzardPvp?>(new BlizzardPvp(c.ClassName, c.Spec, 80, c.Rating2v2, c.Rating3v3,
+        return Task.FromResult<BlizzardPvp?>(new BlizzardPvp(c.ClassName, c.Spec, MaxLevel, c.Rating2v2, c.Rating3v3,
             c.Shuffle > 0 ? new Dictionary<string, int> { [c.Spec] = c.Shuffle } : [],
             c.Best2v2, c.Best3v3, c.GladiatorCount, c.RankOneTitles.ToList()));
     }

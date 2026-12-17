@@ -20,9 +20,6 @@ public class LfgAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public ScriptedBlizzardApi Blizzard { get; } = new();
 
-    // true: the development fake (Blizzard:Fake) and its LFG test tools, as a developer sees them locally
-    protected virtual bool FakeBattleNet => false;
-
     public LfgAppFactory()
     {
         var builder = new NpgsqlConnectionStringBuilder(BaseConnectionString()) { Database = database };
@@ -38,20 +35,15 @@ public class LfgAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Stripe:SecretKey", "");
         builder.UseSetting("Discord:BotToken", "");
         builder.UseSetting("Admin:Email", "");
-        builder.UseSetting("Blizzard:Fake", FakeBattleNet ? "true" : "false");
         builder.UseSetting("App:PublicUrl", "");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
 
         builder.ConfigureTestServices(services =>
         {
-            if (!FakeBattleNet)
-            {
-                services.RemoveAll<IBlizzardApi>();
-                services.AddSingleton<IBlizzardApi>(Blizzard);
-            }
-            // tests decide when matching runs; the minute timer and the test players' auto-accept stay off
-            foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
-                         && (d.ImplementationType == typeof(LfgMaintenance) || d.ImplementationType == typeof(LfgDevBots))).ToList())
+            services.RemoveAll<IBlizzardApi>();
+            services.AddSingleton<IBlizzardApi>(Blizzard);
+            // tests decide when matching runs; the minute timer stays off
+            foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(LfgMaintenance)).ToList())
                 services.Remove(d);
         });
     }
@@ -115,16 +107,4 @@ public class LfgAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 public class LfgCollection : ICollectionFixture<LfgAppFactory>
 {
     public const string Name = "LFG app";
-}
-
-// the app as it runs locally with Blizzard__Fake=true: every account gets the eight made-up characters
-public class FakeModeAppFactory : LfgAppFactory
-{
-    protected override bool FakeBattleNet => true;
-}
-
-[CollectionDefinition(Name)]
-public class FakeModeCollection : ICollectionFixture<FakeModeAppFactory>
-{
-    public const string Name = "LFG test mode";
 }
