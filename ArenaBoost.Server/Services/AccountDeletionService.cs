@@ -16,7 +16,7 @@ public class AccountDeletionService(
     ProfilePictureService pictures,
     LfgQueueService lfgQueue,
     LfgPaywallService lfgPaywall,
-    BattleNetService battleNet)
+    LfgCharacterService lfgCharacters)
 {
     // step 1, signed in: checks it's allowed, then emails the confirmation link
     public async Task Request(ClaimsPrincipal principal)
@@ -40,7 +40,7 @@ public class AccountDeletionService(
         await lfgPaywall.CancelNow(user.Id);
         await lfgQueue.LeaveAll(user.Id);
         await lfgPostings.CloseAll(user.Id);
-        await battleNet.Forget(user.Id);
+        await lfgCharacters.Forget(user.Id);
         await pictures.Remove(user.Id);
         user.PictureUpdatedAt = null;
         await accounts.Anonymize(user);

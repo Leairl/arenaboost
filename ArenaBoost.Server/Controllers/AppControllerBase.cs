@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace ArenaBoost.Server.Controllers;
 
 // turns the app's exceptions into status codes: rule broken 400, membership needed 402, forbidden 403, missing 404,
-// payments or Blizzard unavailable 503, anything else 500
+// payments unavailable 503, anything else 500
 public abstract class AppControllerBase(ILogger logger) : ControllerBase
 {
     protected async Task<ActionResult<T>> Run<T>(Func<Task<ActionResult<T>>> action, string what)
@@ -21,10 +21,6 @@ public abstract class AppControllerBase(ILogger logger) : ControllerBase
         catch (LfgPaymentRequiredException ex)
         {
             return StatusCode(402, ex.Message);
-        }
-        catch (BlizzardUnavailableException ex)
-        {
-            return StatusCode(503, ex.Message);
         }
         catch (TicketForbiddenException ex)
         {

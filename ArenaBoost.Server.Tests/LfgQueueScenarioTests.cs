@@ -120,10 +120,10 @@ public class LfgQueueScenarioTests(LfgAppFactory app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Unrated_this_season_is_matched_on_solo_shuffle_rating()
+    public async Task Unrated_this_season_is_matched_on_best_rating_ever()
     {
-        // no 3v3 rating this season, but 2400 in Shuffle as Holy
-        var shuffleHealer = Of("Paladin", "Holy", shuffle: 2400, best3v3: 1900);
+        // no 3v3 rating this season, but 2400 at best
+        var shuffleHealer = Of("Paladin", "Holy", rating2v2: 1800, best3v3: 2400);
         var melee = Of("Warrior", "Arms", rating3v3: 2350);
         var caster = Of("Warlock", "Affliction", rating3v3: 2300);
         var a = await TestPlayer.Create(app, shuffleHealer);
@@ -142,7 +142,7 @@ public class LfgQueueScenarioTests(LfgAppFactory app) : IAsyncLifetime
     [Fact]
     public async Task Returning_player_is_matched_on_best_rating_ever()
     {
-        var returning = Of("Druid", "Restoration", best2v2: 2650, gladiator: 1);
+        var returning = Of("Druid", "Restoration", best2v2: 2650);
         var current = Of("Hunter", "Marksmanship", rating2v2: 2500);
         var newcomer = Of("Death Knight", "Unholy", rating2v2: 1500);
         var a = await TestPlayer.Create(app, returning);
@@ -349,8 +349,8 @@ public class LfgQueueScenarioTests(LfgAppFactory app) : IAsyncLifetime
     [Fact]
     public async Task One_player_can_try_each_of_their_characters()
     {
-        // one buyer with a spread of characters, as in the dev test mode
-        var glad = Of("Mage", "Frost", rating2v2: 2480, best2v2: 2750, gladiator: 3, rankOne: "Forged Gladiator");
+        // one buyer with a spread of characters
+        var glad = Of("Mage", "Frost", rating2v2: 2480, best2v2: 2750);
         var duelist = Of("Priest", "Discipline", rating2v2: 2150);
         var combatant = Of("Warrior", "Arms", rating2v2: 1350);
         var fresh = Of("Paladin", "Retribution");

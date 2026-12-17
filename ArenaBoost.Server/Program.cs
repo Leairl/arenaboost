@@ -86,10 +86,8 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
 builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSeconds(15));
 
-// LFG: Battle.net verification, postings, the queue and its monthly membership
-builder.Services.Configure<BlizzardOptions>(builder.Configuration.GetSection("Blizzard"));
-builder.Services.AddHttpClient<IBlizzardApi, BlizzardApi>(c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddScoped<BattleNetService>();
+// LFG: characters, postings, the queue and its monthly membership
+builder.Services.AddScoped<LfgCharacterService>();
 builder.Services.AddScoped<LfgPostingService>();
 builder.Services.AddScoped<ProfilePictureService>();
 builder.Services.AddScoped<LfgPaywallService>();

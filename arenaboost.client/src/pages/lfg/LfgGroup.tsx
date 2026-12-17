@@ -98,7 +98,7 @@ export default function LfgGroup() {
                     {m.spec} {m.className} · {m.realmName}
                     {m.role && <Badge ml="2" size="1" variant="soft" color={roleColor[m.role]}>{roleLabel[m.role]}</Badge>}
                   </Text>
-                  <Text as="div" size="1" color="gray">Rating {m.rating || "unrated"} (from Blizzard)</Text>
+                  <Text as="div" size="1" color="gray">Rating {m.rating || "unrated"}</Text>
                   {(m.discordId || m.battleTag) && (
                     <Flex gap="3" mt="1" wrap="wrap">
                       {m.displayName && <Text size="1">{m.displayName}</Text>}

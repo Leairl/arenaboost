@@ -17,7 +17,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketAgreement> TicketAgreements => Set<TicketAgreement>();
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
     public DbSet<TicketSession> TicketSessions => Set<TicketSession>();
-    public DbSet<BattleNetLink> BattleNetLinks => Set<BattleNetLink>();
     public DbSet<LfgCharacter> LfgCharacters => Set<LfgCharacter>();
     public DbSet<ProfilePicture> ProfilePictures => Set<ProfilePicture>();
     public DbSet<LfgPosting> LfgPostings => Set<LfgPosting>();
@@ -303,16 +302,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     // LFG tables: snake_case columns and enums as text, like the rest of the schema
     private static void ConfigureLfg(ModelBuilder b)
     {
-        b.Entity<BattleNetLink>(e =>
-        {
-            e.ToTable("battle_net_links");
-            e.HasKey(x => x.UserId);
-            e.Property(x => x.BattleNetId).HasMaxLength(64);
-            e.Property(x => x.BattleTag).HasMaxLength(64);
-            e.Property(x => x.Region).HasMaxLength(4);
-            e.HasIndex(x => x.BattleNetId).IsUnique();
-            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-        });
         b.Entity<LfgCharacter>(e =>
         {
             e.ToTable("lfg_characters");
@@ -321,12 +310,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.RealmSlug).HasMaxLength(80);
             e.Property(x => x.RealmName).HasMaxLength(80);
             e.Property(x => x.ClassName).HasMaxLength(40);
-            e.Property(x => x.ActiveSpec).HasMaxLength(40);
-            e.Property(x => x.Faction).HasMaxLength(20);
-            e.Property(x => x.ShuffleRatings).HasMaxLength(400);
-            e.Property(x => x.RankOneTitles).HasMaxLength(1000);
-            e.HasIndex(x => new { x.Region, x.BlizzardId }).IsUnique();
-            e.HasIndex(x => x.UserId);
+            e.Property(x => x.BattleTag).HasMaxLength(64);
+            // a player adds a character once; removing and adding it again brings the same row back
+            e.HasIndex(x => new { x.UserId, x.Region, x.RealmSlug, x.Name }).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<ProfilePicture>(e =>
@@ -412,7 +398,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasData(new LfgSettings { Id = 1, PaywallEnabled = false, MonthlyPrice = 9.99m, UpdatedAt = new DateTimeOffset(2026, 12, 16, 0, 0, 0, TimeSpan.Zero) });
         });
 
-        foreach (var type in new[] { typeof(BattleNetLink), typeof(LfgCharacter), typeof(ProfilePicture), typeof(LfgPosting), typeof(LfgQueueEntry),
+        foreach (var type in new[] { typeof(LfgCharacter), typeof(ProfilePicture), typeof(LfgPosting), typeof(LfgQueueEntry),
                      typeof(LfgGroup), typeof(LfgGroupMember), typeof(LfgGroupMessage), typeof(LfgSubscription), typeof(LfgSettings) })
         {
             foreach (var p in b.Entity(type).Metadata.GetProperties())

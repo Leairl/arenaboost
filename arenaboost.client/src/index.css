@@ -182,10 +182,6 @@ body {
   border: 1px solid color-mix(in srgb, var(--class-color) 45%, transparent);
   background: rgb(255 255 255 / 0.04);
 }
-.lfg-verified {
-  display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 999px;
-  font-size: 10px; font-weight: 700; color: #0a0b10; background: #3ecf8e; cursor: default;
-}
 .lfg-bracket {
   font-family: var(--heading-font-family); font-weight: 700; font-size: 15px; letter-spacing: 0.04em;
   padding: 1px 8px; border-radius: 6px;

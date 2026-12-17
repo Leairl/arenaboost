@@ -17,12 +17,9 @@ export default function Lfg() {
   const catalog = useLfgCatalog();
   const [search, setSearch] = useSearchParams();
   const canUse = !!user?.signedIn && can(P.lfgUse);
-  // back from Battle.net: ?linked=<characters> or ?error=<message>
-  const linked = search.get("linked");
   // back from Stripe after starting a membership
   const subscribed = search.get("subscribed") === "1";
-  const linkError = search.get("error");
-  const [tab, setTab] = useState(linked || linkError || subscribed ? "mine" : "board");
+  const [tab, setTab] = useState(subscribed ? "mine" : "board");
   const [me, setMe] = useState<LfgMeDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,13 +45,8 @@ export default function Lfg() {
   return (
     <Flex direction="column" gap="4">
       <PageHeader eyebrow="LFG" title="Find arena partners"
-        subtitle="Every posting is a real character, checked with Blizzard through Battle.net: class, spec, ratings and titles can't be made up." />
+        subtitle="Post your character with its rating and the compositions you play, then queue to be grouped with players who want the same." />
 
-      {linked && (
-        <Callout.Root color="green">
-          <Callout.Text>Battle.net linked: we found {linked} character{linked === "1" ? "" : "s"} on your account. <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
-        </Callout.Root>
-      )}
       {subscribed && me?.subscription?.active && (
         <Callout.Root color="green">
           <Callout.Text>Welcome aboard: your LFG membership is active. Queue a posting to start. <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
@@ -62,11 +54,6 @@ export default function Lfg() {
       )}
       {subscribed && me && !me.subscription?.active && (
         <Callout.Root color="amber"><Callout.Text>We're confirming your payment with Stripe. This can take a minute; refresh the page if it doesn't update.</Callout.Text></Callout.Root>
-      )}
-      {linkError && (
-        <Callout.Root color="red">
-          <Callout.Text>{linkError} <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
-        </Callout.Root>
       )}
 
       <Tabs.Root value={tab} onValueChange={setTab}>
@@ -78,7 +65,7 @@ export default function Lfg() {
         <Tabs.Content value="mine" className="pt-4">
           {!user?.signedIn ? (
             <Flex direction="column" gap="3" align="start">
-              <Text color="gray">Sign in to link Battle.net and post your characters.</Text>
+              <Text color="gray">Sign in to add and post your characters.</Text>
               <Button asChild><Link to="/signin">Sign in</Link></Button>
             </Flex>
           ) : !canUse ? (

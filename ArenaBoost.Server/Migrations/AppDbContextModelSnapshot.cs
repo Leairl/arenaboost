@@ -209,42 +209,6 @@ namespace ArenaBoost.Server.Migrations
                     b.ToTable("users", (string)null);
                 });
 
-            modelBuilder.Entity("ArenaBoost.Server.Data.BattleNetLink", b =>
-                {
-                    b.Property<long>("UserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("user_id");
-
-                    b.Property<string>("BattleNetId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("battle_net_id");
-
-                    b.Property<string>("BattleTag")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("battle_tag");
-
-                    b.Property<DateTimeOffset>("LinkedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("linked_at");
-
-                    b.Property<string>("Region")
-                        .IsRequired()
-                        .HasMaxLength(4)
-                        .HasColumnType("character varying(4)")
-                        .HasColumnName("region");
-
-                    b.HasKey("UserId");
-
-                    b.HasIndex("BattleNetId")
-                        .IsUnique();
-
-                    b.ToTable("battle_net_links", (string)null);
-                });
-
             modelBuilder.Entity("ArenaBoost.Server.Data.BoostService", b =>
                 {
                     b.Property<long>("Id")
@@ -433,10 +397,14 @@ namespace ArenaBoost.Server.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<string>("ActiveSpec")
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)")
-                        .HasColumnName("active_spec");
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("BattleTag")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("battle_tag");
 
                     b.Property<int>("Best2v2")
                         .HasColumnType("integer")
@@ -446,52 +414,21 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("best3v3");
 
-                    b.Property<long>("BlizzardId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("blizzard_id");
-
                     b.Property<string>("ClassName")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("class_name");
 
-                    b.Property<string>("Faction")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("faction");
-
-                    b.Property<int>("GladiatorCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("gladiator_count");
-
-                    b.Property<int>("Level")
-                        .HasColumnType("integer")
-                        .HasColumnName("level");
-
-                    b.Property<DateTimeOffset>("LinkedAt")
+                    b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("linked_at");
+                        .HasColumnName("created_at");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("name");
-
-                    b.Property<bool>("OnAccount")
-                        .HasColumnType("boolean")
-                        .HasColumnName("on_account");
-
-                    b.Property<DateTimeOffset?>("PvpCheckedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("pvp_checked_at");
-
-                    b.Property<string>("RankOneTitles")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("rank_one_titles");
 
                     b.Property<int>("Rating2v2")
                         .HasColumnType("integer")
@@ -500,6 +437,10 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<int>("Rating3v3")
                         .HasColumnType("integer")
                         .HasColumnName("rating3v3");
+
+                    b.Property<DateTimeOffset>("RatingsUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ratings_updated_at");
 
                     b.Property<string>("RealmName")
                         .IsRequired()
@@ -519,21 +460,13 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(4)")
                         .HasColumnName("region");
 
-                    b.Property<string>("ShuffleRatings")
-                        .IsRequired()
-                        .HasMaxLength(400)
-                        .HasColumnType("character varying(400)")
-                        .HasColumnName("shuffle_ratings");
-
                     b.Property<long>("UserId")
                         .HasColumnType("bigint")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("Region", "BlizzardId")
+                    b.HasIndex("UserId", "Region", "RealmSlug", "Name")
                         .IsUnique();
 
                     b.ToTable("lfg_characters", (string)null);
@@ -1850,15 +1783,6 @@ namespace ArenaBoost.Server.Migrations
                         .WithMany()
                         .HasForeignKey("ReferredById")
                         .OnDelete(DeleteBehavior.SetNull);
-                });
-
-            modelBuilder.Entity("ArenaBoost.Server.Data.BattleNetLink", b =>
-                {
-                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("ArenaBoost.Server.Data.LfgCharacter", b =>

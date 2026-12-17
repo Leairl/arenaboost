@@ -13,7 +13,7 @@ namespace ArenaBoost.Server.Services;
 public partial class LfgQueueService(
     AppDbContext db,
     LfgPostingService postings,
-    BattleNetService battleNet,
+    LfgCharacterService characterStore,
     AccountService accounts,
     NotificationService notify,
     LfgPaywallService paywall,
@@ -51,9 +51,8 @@ public partial class LfgQueueService(
         if (busy.Any(b => b.Status == LfgQueueStatus.Queued || b.GroupStatus is LfgGroupStatus.Proposed or LfgGroupStatus.Formed))
             throw new LfgException($"You're already queued or grouped for {LfgPostingService.Label(posting.Bracket)}. Leave that first.");
 
-        // the rating matched on is read from Blizzard now (or within the last few hours), never taken from the player
-        var character = await battleNet.RefreshPvp(posting.CharacterId);
-        if (!character.OnAccount) throw new LfgException("That character isn't on your linked Battle.net account any more.");
+        // matched on the ratings the player entered for the character
+        var character = await characterStore.Own(userId, posting.CharacterId);
 
         var entry = new LfgQueueEntry
         {
@@ -63,7 +62,7 @@ public partial class LfgQueueService(
             Region = character.Region,
             Role = posting.Role,
             SpecKey = LfgCatalog.SpecKey(character.ClassName, posting.Spec),
-            Rating = BattleNetService.MatchRating(character, posting.Bracket, posting.Spec),
+            Rating = LfgCharacterService.MatchRating(character, posting.Bracket),
             Comps = posting.Comps,
             RatingRange = range,
             Status = LfgQueueStatus.Queued,
@@ -215,7 +214,7 @@ public partial class LfgQueueService(
             await db.SaveChangesAsync();
 
             var postingRows = (await postings.ByIds(members.Select(m => m.PostingId))).ToDictionary(p => p.Id);
-            var characters = (await battleNet.ByIds(postingRows.Values.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
+            var characters = (await characterStore.ByIds(postingRows.Values.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
             foreach (var m in members)
             {
                 var posting = postingRows[m.PostingId];
@@ -379,7 +378,12 @@ public partial class LfgQueueService(
     {
         var userIds = members.Select(m => m.UserId).Distinct().ToList();
         var names = await accounts.Names(userIds.Select(id => (long?)id));
-        var tags = await battleNet.BattleTags(userIds);
+        // the BattleTag each member entered on the character they queued with
+        var entryIds = members.Select(m => m.EntryId).ToList();
+        var tags = await db.LfgQueueEntries.AsNoTracking().Where(e => entryIds.Contains(e.Id))
+            .Join(db.LfgPostings, e => e.PostingId, p => p.Id, (e, p) => new { e.Id, p.CharacterId })
+            .Join(db.LfgCharacters, x => x.CharacterId, c => c.Id, (x, c) => new { x.Id, c.BattleTag })
+            .ToDictionaryAsync(x => x.Id, x => x.BattleTag);
         return groups.Select(g =>
         {
             var mine = members.Where(m => m.GroupId == g.Id).ToList();
@@ -404,7 +408,7 @@ public partial class LfgQueueService(
                     IsMe = m.UserId == viewerId,
                     DisplayName = showContacts ? names.GetValueOrDefault(m.UserId).Name : null,
                     DiscordId = showContacts ? names.GetValueOrDefault(m.UserId).DiscordId : null,
-                    BattleTag = showContacts ? tags.GetValueOrDefault(m.UserId) : null,
+                    BattleTag = showContacts ? tags.GetValueOrDefault(m.EntryId) : null,
                 }).ToList(),
                 DiscordInviteUrl = showContacts ? g.DiscordInviteUrl : null,
                 DiscordReadyAt = g.DiscordReadyAt,

@@ -7,18 +7,17 @@ namespace ArenaBoost.Server.Tests;
 // compositions, and which queued players make a group
 public class MatchingRulesTests
 {
-    private static LfgCharacter Character(int r2 = 0, int r3 = 0, string shuffle = "", int best2 = 0, int best3 = 0) => new()
+    private static LfgCharacter Character(int r2 = 0, int r3 = 0, int best2 = 0, int best3 = 0) => new()
     {
-        Rating2v2 = r2, Rating3v3 = r3, ShuffleRatings = shuffle, Best2v2 = best2, Best3v3 = best3,
+        Rating2v2 = r2, Rating3v3 = r3, Best2v2 = best2, Best3v3 = best3,
     };
 
     // experience profile → the rating the queue uses
     public static TheoryData<string, LfgCharacter, LfgBracket, string, int> Profiles => new()
     {
-        { "rated this season uses the bracket rating", Character(r2: 2100, r3: 2300, shuffle: "Frost=2600", best2: 2700), LfgBracket.TwoVsTwo, "Frost", 2100 },
+        { "rated this season uses the bracket rating", Character(r2: 2100, r3: 2300, best2: 2700), LfgBracket.TwoVsTwo, "Frost", 2100 },
         { "3v3 uses the 3v3 rating", Character(r2: 2100, r3: 2300), LfgBracket.ThreeVsThree, "Frost", 2300 },
-        { "unrated in the bracket falls back to the spec's Shuffle", Character(r3: 0, shuffle: "Frost=2400;Fire=1900"), LfgBracket.ThreeVsThree, "Frost", 2400 },
-        { "Shuffle of another spec doesn't count", Character(shuffle: "Fire=1900", best3: 2250), LfgBracket.ThreeVsThree, "Frost", 2250 },
+        { "unrated in the bracket falls back to best ever", Character(r2: 2000, best3: 2250), LfgBracket.ThreeVsThree, "Frost", 2250 },
         { "returning player falls back to best ever", Character(best2: 2650, best3: 2900), LfgBracket.TwoVsTwo, "Arms", 2650 },
         { "fresh character is unrated", Character(), LfgBracket.TwoVsTwo, "Arms", 0 },
         { "Gladiator-level current rating", Character(r2: 2950, r3: 3100), LfgBracket.ThreeVsThree, "Holy", 3100 },
@@ -28,7 +27,7 @@ public class MatchingRulesTests
     [MemberData(nameof(Profiles))]
     public void Match_rating_follows_experience(string why, LfgCharacter c, LfgBracket bracket, string spec, int expected)
     {
-        Assert.True(expected == BattleNetService.MatchRating(c, bracket, spec), why);
+        Assert.True(expected == LfgCharacterService.MatchRating(c, bracket), why);
     }
 
     [Theory]

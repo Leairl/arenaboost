@@ -12,13 +12,11 @@ using Npgsql;
 namespace ArenaBoost.Server.Tests.Infrastructure;
 
 // the real app over HTTP, on a database of its own (created on the local Postgres, dropped afterwards), with
-// Battle.net scripted, emails only logged, Stripe and Discord off, and no background jobs
+// emails only logged, Stripe and Discord off, and no background jobs
 public class LfgAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly string connectionString;
     private readonly string database = $"arenaboost_test_{Guid.NewGuid():N}";
-
-    public ScriptedBlizzardApi Blizzard { get; } = new();
 
     public LfgAppFactory()
     {
@@ -40,8 +38,6 @@ public class LfgAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IBlizzardApi>();
-            services.AddSingleton<IBlizzardApi>(Blizzard);
             // tests decide when matching runs; the minute timer stays off
             foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(LfgMaintenance)).ToList())
                 services.Remove(d);

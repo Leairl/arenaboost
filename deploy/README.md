@@ -76,8 +76,6 @@ App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in Git
    Discord__BotToken='...'
    Discord__GuildId='...'
    Earnings__SiteCutPercent=0
-   Blizzard__ClientId='...'
-   Blizzard__ClientSecret='...'
    ```
    - `App__PublicUrl` is the site's address: Stripe sends customers back to it, and every link in emails points at it.
    - `Email__*`: Resend (above), or any SMTP provider. The From address must be on a domain verified in Resend. Without `Email__Host`, emails (confirmations, password resets, notifications) are only written to the log. See README → Email.
@@ -85,7 +83,6 @@ App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in Git
    - `Admin__Email`: your email. The account with it becomes an admin once that email is **confirmed** (the link in the sign-up email), so nobody else can claim it. Email sending (`Email__*`) has to work for that; until it does, use "Forgot password" and take the link from the API log (`journalctl -u <service>`), which confirms the email too.
    - **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://conquestcoaching.io/api/Payment/Webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` (bank payments), `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` (chargebacks), `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted` (LFG memberships: renewals, cancellations, failed payments). Copy its signing secret into `Stripe__WebhookSecret`.
    - **Stripe settings for chargeback protection** (README → Chargeback protection): turn on **ACH Direct Debit** in Settings → Payment methods (big tickets are paid by bank); set a clear **statement descriptor** in Settings → Public details (for example `CONQUESTCOACHING`) so customers recognise the charge on their statement instead of disputing it; optionally add a Radar rule to block payments where 3D Secure fails.
-   - `Blizzard__*`: the LFG Battle.net login. Create a client at https://develop.battle.net/access/clients with the redirect URL `https://conquestcoaching.io/api/Lfg/BattleNetCallback`. Without it, LFG pages load but nobody can link a Battle.net account.
 
 4. **Nginx** reverse proxy (`/etc/nginx/sites-available/arenaboost`, then symlink into `sites-enabled` and `sudo nginx -t && sudo systemctl reload nginx`):
    ```nginx
