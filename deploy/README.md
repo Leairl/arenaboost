@@ -4,32 +4,27 @@ Deploys run from GitHub Actions (**Actions → Deploy → Run workflow**). The w
 
 Request flow: browser → Cloudflare → Nginx :443 → Kestrel `127.0.0.1:5000` → Postgres (Docker, `127.0.0.1:5432`).
 
-## Where it runs: conquestcoaching.io on Amazon Lightsail
+## Where it runs: conquestcoaching.io on Amazon EC2
 
-The workflow and scripts here are built for one Ubuntu server on **Amazon Lightsail** (an EC2 instance works the same way;
-Lightsail is simpler and has a fixed monthly price). Nothing is deployed yet: no server exists and no deploy secrets
-are set in GitHub. To go live, in this order:
+One Ubuntu server on **Amazon EC2** in **us-east-2 (Ohio)**: a `t3.micro` (1 GB RAM, x86) with a 20 GiB gp3 disk,
+Elastic IP **3.149.18.169**, about $13/month. The account encrypts new EBS volumes by default, Lifecycle Manager
+takes a daily snapshot of every volume (kept 7 days), and an AWS Budget alerts at $30/month.
 
-1. **Buy the domain** `conquestcoaching.io` at [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/)
-   (Cloudflare dashboard → Domain Registration → Register Domains). It sells at cost with no markup on renewal
-   (about $50/year for .io), and the domain's DNS is then already on Cloudflare, which step 5 below needs.
-   [Porkbun](https://porkbun.com) is a little cheaper for the first year; if you buy there, add the domain to a free
-   Cloudflare account and switch its nameservers to Cloudflare's.
-2. **Create the server**: Lightsail → Create instance → Linux/Unix → OS only → newest **Ubuntu LTS**, plan
-   **2 GB RAM** (about $12/month with a public IPv4; the API, Postgres and a 2 GB swap fit). Attach a **static IP**
-   (free while attached) and, under Networking, open **HTTPS 443** and keep **SSH 22**.
-3. **Point the domain at it**: in Cloudflare DNS add `A conquestcoaching.io → <static IP>` and
-   `CNAME www → conquestcoaching.io`, both **Proxied** (orange cloud).
-4. Do the **one-time server setup** below, then add the **secrets** to the GitHub `production` environment, then run
-   **Actions → Deploy**.
-5. **Leave Resend's test mode** (needs the domain from step 1):
-   - Resend → **Domains** → Add `mail.conquestcoaching.io`.
-   - Copy every record it shows (DKIM `TXT`, SPF `MX` and `TXT` on `send.mail…`) into Cloudflare DNS exactly as given,
-     all **DNS only** (grey cloud).
-   - Wait for **Verified**, then add `_dmarc.mail.conquestcoaching.io TXT "v=DMARC1; p=none;"`.
-   - Add the GitHub secret `RESEND_API_KEY` and run **Deploy**; the sender is already
-     `support@mail.conquestcoaching.io` (variable `EMAIL_FROM` to change it).
-   - Until then Resend only delivers to the address on your Resend account, from `onboarding@resend.dev`.
+To set it up again from nothing, in this order:
+
+1. **Domain**: `conquestcoaching.io` is registered at Cloudflare Registrar, so its DNS is on Cloudflare.
+2. **Server**: EC2 → Launch instance → newest **Ubuntu LTS**, **64-bit (x86)** (the build is `linux-x64`), `t3.micro`,
+   20 GiB gp3. Security group: **SSH 22** and **HTTPS 443** from anywhere (the server's own firewall then limits 443
+   to Cloudflare). Allocate an **Elastic IP** and associate it with the instance.
+   To grow, stop the instance, change its type to `t3.small` (2 GB) and start it; add
+   `POSTGRES_SHARED_BUFFERS=256MB` to the `EXTRA_SETTINGS` variable and deploy.
+3. **Cloudflare**:
+   - DNS: `A conquestcoaching.io → <Elastic IP>` and `CNAME www → conquestcoaching.io`, both **Proxied** (orange cloud).
+   - SSL/TLS → Overview: **Full (strict)**.
+   - SSL/TLS → Origin Server → **Create Certificate** (defaults). The setup script asks for it.
+4. **Set up the server** (below), check the **secrets** (next section), then run **Actions → Deploy**.
+5. **Email**: Resend → Domains → `mail.conquestcoaching.io`, its records in Cloudflare as **DNS only** (grey cloud),
+   then `_dmarc.mail TXT "v=DMARC1; p=none;"`. The `RESEND_API_KEY` secret turns sending on.
 
 ## Secrets: GitHub, environment "production"
 
@@ -46,9 +41,9 @@ nothing reaches production without a click, and limit **Deployment branches** to
 
 | Secret | Value | Needed |
 |---|---|---|
-| `DEPLOY_HOST` | The server's static IP | yes |
-| `DEPLOY_USER` | `ubuntu` on Lightsail | yes |
-| `DEPLOY_KEY` | Private key of an SSH key made only for deploys; its public half goes in the server's `~/.ssh/authorized_keys` | yes |
+| `DEPLOY_HOST` | The server's Elastic IP | yes |
+| `DEPLOY_USER` | `ubuntu` | yes |
+| `DEPLOY_KEY` | Private key of an SSH key made only for deploys; its public half is `deploy/deploy_key.pub` | yes |
 | `PROD_KNOWN_HOSTS` | Output of `ssh-keyscan -H <host>`. Check its fingerprint against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server before saving it | yes |
 | `POSTGRES_PASSWORD` | `openssl rand -hex 32` (letters, digits, `-`, `_`, at least 24) | yes |
 | `ADMIN_EMAIL` | Your email: that account becomes admin once the email is confirmed | first deploy |
@@ -79,58 +74,33 @@ Notes on the values:
 - **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://conquestcoaching.io/api/Payment/Webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` (bank payments), `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` (chargebacks), `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted` (Matchmaking subscriptions: renewals, cancellations, failed payments). Its signing secret is `STRIPE_WEBHOOK_SECRET`.
 - **Stripe settings for chargeback protection** (README → Chargeback protection): turn on **ACH Direct Debit** in Settings → Payment methods (big tickets are paid by bank); set a clear **statement descriptor** in Settings → Public details (for example `CONQUESTCOACHING`) so customers recognise the charge on their statement instead of disputing it; optionally add a Radar rule to block payments where 3D Secure fails.
 
-## One-time server setup (newest Ubuntu LTS)
+## One-time server setup
 
-1. **Swap** (small instances):
-   ```bash
-   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-   ```
+Open a terminal on the server (EC2 → the instance → **Connect → EC2 Instance Connect**) and run:
 
-2. **Docker** with the compose plugin:
-   ```bash
-   curl -fsSL https://get.docker.com | sudo sh
-   ```
+```bash
+curl -fsSL https://raw.githubusercontent.com/Leairl/arenaboost/main/deploy/setup-server.sh -o setup.sh
+sudo bash setup.sh
+```
 
-3. **App secrets**: nothing to do here. The first deploy writes `/etc/arenaboost/arenaboost.env` from the GitHub
-   secrets above.
+[`setup-server.sh`](setup-server.sh) is safe to run again. It:
+- installs Nginx, Docker and automatic security updates, and adds 2 GB of swap;
+- authorizes the deploy key ([`deploy_key.pub`](deploy_key.pub), the public half of the `DEPLOY_KEY` secret) for
+  `ubuntu`, and turns off SSH passwords and root login;
+- asks you to paste the Cloudflare Origin certificate and its private key, and checks they match;
+- configures Nginx for `conquestcoaching.io` with visitors' real IPs from Cloudflare (the app records them), and
+  refuses requests for any other host name;
+- firewalls the server: SSH from anywhere (keys only), HTTPS only from
+  [Cloudflare's IP ranges](https://www.cloudflare.com/ips/). Run it again if Cloudflare adds ranges;
+- adds a daily Postgres dump at 04:00 to `/var/backups/arenaboost`, kept 14 days.
+  - Restore: `docker exec -i arenaboost_postgres pg_restore -U arenaboost -d arenaboost --clean --if-exists < file.dump`
+  - **Warning:** `docker compose down -v` or `docker volume prune` deletes the data.
 
-4. **Nginx** reverse proxy (`/etc/nginx/sites-available/arenaboost`, then symlink into `sites-enabled` and `sudo nginx -t && sudo systemctl reload nginx`):
-   ```nginx
-   server {
-       listen 443 ssl;
-       http2 on;
-       server_name conquestcoaching.io www.conquestcoaching.io;
-       ssl_certificate     /etc/ssl/arenaboost/origin.pem;
-       ssl_certificate_key /etc/ssl/arenaboost/origin.key;
-       location / {
-           proxy_pass http://127.0.0.1:5000;
-           proxy_http_version 1.1;
-           proxy_set_header Host $host;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-           proxy_set_header X-Forwarded-Proto $scheme;
-           proxy_set_header Connection "";
-       }
-   }
-   ```
+It ends by printing the server's SSH fingerprint. `PROD_KNOWN_HOSTS` must match it: compare with
+`ssh-keyscan -t ed25519 <host> | ssh-keygen -lf -`.
 
-5. **Cloudflare**
-   - Add a proxied DNS record for the domain and set SSL mode to **Full (strict)**.
-   - The simplest origin certificate is a Cloudflare Origin CA cert (long-lived, no renewal cron). Save it as `/etc/ssl/arenaboost/origin.pem` and `origin.key` (mode 600). The alternative is an ACME certificate (Google Trust Services or Let's Encrypt) renewed by cron.
-
-6. **Firewall**: allow 443 (ideally only from [Cloudflare's IP ranges](https://www.cloudflare.com/ips/)) and SSH for deploys, with key-only auth.
-
-7. **Deploy user** needs passwordless sudo. The `ubuntu` user on Lightsail/EC2 images already has it.
-
-8. **Daily Postgres backups**, kept for 14 days:
-   ```bash
-   sudo mkdir -p /var/backups/arenaboost
-   echo "0 4 * * * root docker exec arenaboost_postgres pg_dump -U arenaboost -d arenaboost -Fc > /var/backups/arenaboost/pg-\$(date +\%F).dump && find /var/backups/arenaboost -name 'pg-*.dump' -mtime +14 -delete" \
-     | sudo tee /etc/cron.d/arenaboost-backup
-   ```
-   - Also turn on Lightsail automatic snapshots, because the dumps sit on the same disk as the database.
-   - Restore: `docker exec -i arenaboost_postgres pg_restore -U arenaboost -d arenaboost --clean --if-exists < file.dump`
-   - **Warning:** `docker compose down -v` or `docker volume prune` deletes the data.
+**A new deploy key:** `ssh-keygen -t ed25519 -N '' -f key`, put `key` in the `DEPLOY_KEY` secret, commit `key.pub` as
+`deploy/deploy_key.pub`, run the setup script again, and delete `key`.
 
 ## After the first deploy
 
