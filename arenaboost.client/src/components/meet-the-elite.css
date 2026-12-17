@@ -2,8 +2,8 @@
    (Inter Variable and Barlow Condensed from @fontsource, see index.css), so no Google Fonts request. */
 @import "@fontsource/barlow-condensed/800.css";
 
-.mte { background: #070A12; color: #E6ECF5; font-family: "Inter Variable", Inter, system-ui, sans-serif; padding: 88px 24px 96px; }
-.mte-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+.mte { background: #070A12; color: #E6ECF5; font-family: "Inter Variable", Inter, system-ui, sans-serif; padding: 88px 16px 96px; }
+.mte-wrap { max-width: var(--container-4); margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
 
 .mte-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; }
 .mte-intro { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }

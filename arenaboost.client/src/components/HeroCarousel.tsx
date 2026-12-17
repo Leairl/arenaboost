@@ -61,7 +61,7 @@ export default function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
 
       {count > 1 && (
         <div className="absolute bottom-6 left-0 right-0 z-10">
-          <div className="mx-auto max-w-[1136px] px-4 flex items-center gap-3">
+          <div className="mx-auto max-w-[1280px] px-4 flex items-center gap-3">
             <button type="button" className="hero-arrow" aria-label="Previous slide" onClick={() => go(index - 1)}>‹</button>
             <div className="flex gap-2">
               {slides.map((s, i) => (

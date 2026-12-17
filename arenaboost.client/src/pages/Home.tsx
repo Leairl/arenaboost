@@ -3,9 +3,8 @@ import { Link } from "react-router";
 import { Button, Callout, Container, Flex, Grid, Text } from "@radix-ui/themes";
 import type { BoostService, ReviewSummaryDto } from "../clients/ArenaBoost";
 import { catalogClient, errorMessage, reviewClient } from "../api";
-import Stars from "../components/Stars";
-import ServiceCard from "../components/ServiceCard";
-import MatchmakingCard from "../components/MatchmakingCard";
+import ServicePlans from "../components/ServicePlans";
+import ReviewShowcase from "../components/ReviewShowcase";
 import { useMatchmakingPrice } from "../matchmaking";
 import HeroCarousel from "../components/HeroCarousel";
 import MeetTheElite from "../components/MeetTheElite";
@@ -47,8 +46,6 @@ export default function Home() {
     reviewClient.public().then(setReviews).catch(() => setReviews(null));
   }, []);
 
-  const hourly = services?.filter((s) => s.kind === "Hourly") ?? [];
-  const guaranteed = services?.filter((s) => s.kind === "GuaranteedRating") ?? [];
   const pilots = services?.filter((s) => s.kind === "Pilot") ?? [];
   const matchmakingPrice = useMatchmakingPrice();
 
@@ -135,17 +132,7 @@ export default function Home() {
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
           {!services && !error && <Text color="gray">Loading services…</Text>}
           {services?.length === 0 && <Text color="gray">No services are available right now.</Text>}
-          {guaranteed.length > 0 && <ServiceGroup title="Guaranteed rating" services={guaranteed} />}
-          {hourly.length > 0 && <ServiceGroup title="Hourly" services={hourly} />}
-          {pilots.length > 0 && <ServiceGroup title="Title pilots" services={pilots} />}
-          {!!matchmakingPrice && (
-            <div className="mb-10">
-              <Text as="div" size="2" weight="bold" mb="4" className="uppercase tracking-wider text-white/70">Subscriptions</Text>
-              <Grid columns={{ initial: "1", sm: "2", lg: "3" }} gap="5">
-                <MatchmakingCard price={matchmakingPrice} />
-              </Grid>
-            </div>
-          )}
+          {!!services?.length && <ServicePlans services={services} matchmakingPrice={matchmakingPrice} />}
         </Container>
       </section>
 
@@ -155,27 +142,9 @@ export default function Home() {
         <section id="reviews" className="section border-t border-white/10 scroll-mt-16">
           <Container size="4" px="4">
             <SectionTitle eyebrow="Reviews" title="What our customers say">
-              Every review comes from a customer with a completed ticket.
+              Real reviews from customers we've coached. Nothing is filtered by rating.
             </SectionTitle>
-            <Flex align="center" gap="3" mb="6">
-              <span className="display text-5xl text-white">{reviews.average?.toFixed(1)}</span>
-              <div>
-                <Stars value={reviews.average ?? 0} />
-                <Text as="div" size="2" color="gray">from {reviews.count} review{reviews.count === 1 ? "" : "s"}</Text>
-              </div>
-            </Flex>
-            <Grid columns={{ initial: "1", sm: "2", lg: "3" }} gap="5">
-              {reviews.reviews?.map((r, i) => (
-                <figure key={i} className="panel p-6 flex flex-col gap-3">
-                  <Stars value={r.rating ?? 0} />
-                  <blockquote className="text-sm text-white/80 whitespace-pre-wrap flex-1">“{r.body}”</blockquote>
-                  <figcaption>
-                    <Text as="div" size="2" weight="bold">{r.authorName}</Text>
-                    <Text as="div" size="1" color="gray">{r.serviceName}{r.coachName && ` · coached by ${r.coachName}`}</Text>
-                  </figcaption>
-                </figure>
-              ))}
-            </Grid>
+            <ReviewShowcase summary={reviews} />
           </Container>
         </section>
       )}
@@ -261,13 +230,3 @@ function SectionTitle({ eyebrow, title, center, children }: { eyebrow: string; t
   );
 }
 
-function ServiceGroup({ title, services }: { title: string; services: BoostService[] }) {
-  return (
-    <div className="mb-10">
-      <Text as="div" size="2" weight="bold" mb="4" className="uppercase tracking-wider text-white/70">{title}</Text>
-      <Grid columns={{ initial: "1", sm: "2", lg: "3" }} gap="5">
-        {services.map((s) => <ServiceCard key={s.id} service={s} />)}
-      </Grid>
-    </div>
-  );
-}
