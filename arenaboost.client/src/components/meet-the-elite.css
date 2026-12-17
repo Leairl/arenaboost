@@ -64,12 +64,6 @@
 .mte-icon-trophy { flex-shrink: 0; margin-top: 1px; }
 
 .mte-bio { margin: 0; font-size: 15px; line-height: 1.65; color: #A7B3C6; }
-.mte-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.mte-tag { font-size: 12px; color: #C9D3E3; background: #151D2B; border-radius: 999px; padding: 6px 12px; }
-
-.mte-vods { margin-top: auto; min-height: 46px; display: flex; align-items: center; justify-content: center; padding: 0 18px;
-  border: 1px solid #2A3548; color: #D7DEEA; text-decoration: none; font-weight: 500; font-size: 15px; border-radius: 10px; }
-.mte-vods:hover { background: rgba(255,255,255,.06); }
 
 .mte-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; border-top: 1px solid #1C2638; padding-top: 32px; }
 .mte-value { display: flex; gap: 14px; align-items: center; }
