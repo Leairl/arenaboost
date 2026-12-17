@@ -15,6 +15,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # secrets and variables come from Settings → Environments → production (see deploy/README.md)
+    environment: production
     steps:
       - uses: actions/checkout@v7
 
@@ -39,6 +41,24 @@ jobs:
           cp deploy/arenaboost.service docker-compose.yml out/deploy/
           tar -czf release.tgz -C out .
 
+      - name: Build the server's settings from secrets
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          DISCORD_CATEGORY_ID: ${{ vars.DISCORD_CATEGORY_ID }}
+          DISCORD_STAFF_ROLE_ID: ${{ vars.DISCORD_STAFF_ROLE_ID }}
+          EXTRA_SETTINGS: ${{ vars.EXTRA_SETTINGS }}
+        run: |
+          umask 077
+          bash deploy/write-env.sh > "$RUNNER_TEMP/app.env"
+
       - name: Setup SSH
         env:
           SSH_KEY: ${{ secrets.DEPLOY_KEY }}
@@ -57,8 +77,10 @@ jobs:
           bundle="/tmp/arenaboost-${GITHUB_SHA}.tgz"
           scp "${ssh_opts[@]}" release.tgz "$USER@$HOST:$bundle"
           scp "${ssh_opts[@]}" deploy/remote-deploy.sh "$USER@$HOST:/tmp/arenaboost-deploy.sh"
-          ssh "${ssh_opts[@]}" "$USER@$HOST" "sudo bash /tmp/arenaboost-deploy.sh '$GITHUB_SHA' '$bundle'"
+          # the settings go over stdin, so they never sit in a file on the server outside /etc/arenaboost
+          ssh "${ssh_opts[@]}" "$USER@$HOST" "sudo bash /tmp/arenaboost-deploy.sh '$GITHUB_SHA' '$bundle'" \
+            < "$RUNNER_TEMP/app.env"
 
-      - name: Remove SSH key
+      - name: Remove SSH key and settings
         if: always()
-        run: rm -f ~/.ssh/id_deploy
+        run: rm -f ~/.ssh/id_deploy "$RUNNER_TEMP/app.env"

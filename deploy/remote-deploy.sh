@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Unpacks a release next to the previous ones, switches the "current" symlink, restarts the service,
-# and switches back if the new release doesn't pass /healthz.
+# Installs the settings sent on stdin, unpacks a release next to the previous ones, switches the "current" symlink,
+# restarts the service, and switches back (settings too) if the new release doesn't pass /healthz.
 set -euo pipefail
 
 name=arenaboost
@@ -12,7 +12,16 @@ env_file=/etc/$name/$name.env
 health_url=http://127.0.0.1:5000/healthz
 keep=5
 
-[ -f "$env_file" ] || { echo "missing $env_file - see deploy/README.md" >&2; exit 1; }
+# the settings file arrives on stdin (built by write-env.sh from GitHub secrets); read it before anything else does
+mkdir -p -m 700 "/etc/$name"
+new_env="$(mktemp "/etc/$name/.env.XXXXXX")"
+trap 'rm -f "$new_env"' EXIT
+cat > "$new_env"
+grep -q '^ConnectionStrings__Postgres=' "$new_env" || { echo "no settings arrived on stdin - see deploy/README.md" >&2; exit 1; }
+chmod 600 "$new_env"
+# kept so a rollback also gets the settings it ran with
+[ -f "$env_file" ] && cp -p "$env_file" "$env_file.previous"
+mv -f "$new_env" "$env_file"
 
 target="$releases/$release"
 rm -rf "$target"; mkdir -p "$target"
@@ -54,6 +63,7 @@ else
     journalctl -u "$name" -n 100 --no-pager >&2 || true
     if [ -n "$previous" ] && [ -d "$previous" ] && [ "$previous" != "$target" ]; then
         echo "rolling back to $previous" >&2
+        [ -f "$env_file.previous" ] && cp -p "$env_file.previous" "$env_file"
         switch_to "$previous"
         healthy && echo "rollback is up" >&2 || echo "rollback did not come up either" >&2
     fi
