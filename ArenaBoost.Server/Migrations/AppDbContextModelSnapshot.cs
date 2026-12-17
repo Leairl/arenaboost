@@ -170,11 +170,6 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("referred_by_id");
 
-                    b.Property<string>("RequestedRole")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("requested_role");
-
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text")
                         .HasColumnName("security_stamp");
@@ -950,6 +945,170 @@ namespace ArenaBoost.Server.Migrations
                     b.ToTable("review_invites", (string)null);
                 });
 
+            modelBuilder.Entity("ArenaBoost.Server.Data.RoleApplication", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Characters")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("characters");
+
+                    b.Property<DateTimeOffset?>("ContractSignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("contract_signed_at");
+
+                    b.Property<string>("ContractSignedName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("contract_signed_name");
+
+                    b.Property<string>("ContractVersion")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("contract_version");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<long?>("DecidedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<DateTimeOffset?>("DiscordOnboardedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("discord_onboarded_at");
+
+                    b.Property<long?>("DiscordOnboardedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discord_onboarded_by_id");
+
+                    b.Property<string>("Experience")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("experience");
+
+                    b.Property<string>("IdentityNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("identity_note");
+
+                    b.Property<DateTimeOffset?>("IdentityVerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("identity_verified_at");
+
+                    b.Property<long?>("IdentityVerifiedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("identity_verified_by_id");
+
+                    b.Property<DateTimeOffset?>("OnboardedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("onboarded_at");
+
+                    b.Property<int?>("PeakRating")
+                        .HasColumnType("integer")
+                        .HasColumnName("peak_rating");
+
+                    b.Property<int>("Rank1Titles")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank1_titles");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("role");
+
+                    b.Property<DateTimeOffset>("RulesAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rules_accepted_at");
+
+                    b.Property<string>("RulesVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("rules_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("DiscordOnboardedById");
+
+                    b.HasIndex("IdentityVerifiedById");
+
+                    b.HasIndex("Status", "SubmittedAt");
+
+                    b.HasIndex("UserId", "SubmittedAt");
+
+                    b.ToTable("role_applications", (string)null);
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.SkillTest", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("passed");
+
+                    b.Property<DateTimeOffset>("TestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tested_at");
+
+                    b.Property<long?>("TestedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tested_by_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestedById");
+
+                    b.HasIndex("UserId", "TestedAt");
+
+                    b.ToTable("skill_tests", (string)null);
+                });
+
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketAgreement", b =>
                 {
                     b.Property<long>("OrderId")
@@ -1539,6 +1698,44 @@ namespace ArenaBoost.Server.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.RoleApplication", b =>
+                {
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("DiscordOnboardedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("IdentityVerifiedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.SkillTest", b =>
+                {
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TestedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketAgreement", b =>

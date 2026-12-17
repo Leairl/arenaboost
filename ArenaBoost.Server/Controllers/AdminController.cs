@@ -15,6 +15,7 @@ public class AdminController(
     AccountService accounts,
     PermissionService permissions,
     ReviewService reviews,
+    RoleApplicationService applications,
     PaymentService payments,
     NotificationService notify,
     TicketMessageService messages,
@@ -171,27 +172,41 @@ public class AdminController(
     [HttpPost("SetUserRole")]
     [HasPermission(Permissions.AdminUsers)]
     public Task<ActionResult<UserDto>> SetUserRole(SetUserRoleRequest request) =>
-        Run<UserDto>(async () =>
-        {
-            var before = (await accounts.List()).FirstOrDefault(u => u.Id == request.UserId);
-            var after = await accounts.SetRole(MyId(), request.UserId, request.Role);
-            // granting the role someone asked for at sign-up answers their request
-            if (before?.RequestedRole == request.Role)
-                notify.RoleRequestDecided(before.Email, before.DisplayName, request.Role, approved: true);
-            return Ok(after);
-        }, "set a user's role");
+        Run<UserDto>(async () => Ok(await accounts.SetRole(MyId(), request.UserId, request.Role)), "set a user's role");
 
-    [HttpPost("DeclineRoleRequest")]
+    // coach and advertiser applications
+
+    [HttpGet("GetApplications")]
     [HasPermission(Permissions.AdminUsers)]
-    public Task<ActionResult<UserDto>> DeclineRoleRequest(long userId) =>
-        Run<UserDto>(async () =>
+    public Task<ActionResult<List<ApplicationAdminDto>>> GetApplications() =>
+        Run<List<ApplicationAdminDto>>(async () => Ok(await applications.List()), "load applications");
+
+    [HttpPost("DecideApplication")]
+    [HasPermission(Permissions.AdminUsers)]
+    public Task<ActionResult<bool>> DecideApplication(DecideApplicationRequest request) =>
+        Run<bool>(async () =>
         {
-            var before = (await accounts.List()).FirstOrDefault(u => u.Id == userId);
-            var after = await accounts.DeclineRoleRequest(userId);
-            if (before?.RequestedRole is { } asked)
-                notify.RoleRequestDecided(before.Email, before.DisplayName, asked, approved: false);
-            return Ok(after);
-        }, "decline a role request");
+            await applications.Decide(MyId(), request);
+            return Ok(true);
+        }, "decide an application");
+
+    [HttpPost("CompleteOnboardingStep")]
+    [HasPermission(Permissions.AdminUsers)]
+    public Task<ActionResult<bool>> CompleteOnboardingStep(CompleteOnboardingStepRequest request) =>
+        Run<bool>(async () =>
+        {
+            await applications.CompleteStep(MyId(), request);
+            return Ok(true);
+        }, "complete an onboarding step");
+
+    [HttpPost("RecordSkillTest")]
+    [HasPermission(Permissions.AdminUsers)]
+    public Task<ActionResult<bool>> RecordSkillTest(RecordSkillTestRequest request) =>
+        Run<bool>(async () =>
+        {
+            await applications.RecordTest(MyId(), request);
+            return Ok(true);
+        }, "record a skill test");
 
     // roles
 

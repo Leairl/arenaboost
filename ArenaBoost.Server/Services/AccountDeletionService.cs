@@ -13,7 +13,8 @@ public class AccountDeletionService(
     TicketMessageService messages,
     ReviewService reviews,
     MembershipService membership,
-    MatchmakingService matchmaking)
+    MatchmakingService matchmaking,
+    RoleApplicationService applications)
 {
     // step 1, signed in: checks it's allowed, then emails the confirmation link
     public async Task Request(ClaimsPrincipal principal)
@@ -36,6 +37,7 @@ public class AccountDeletionService(
         await reviews.AnonymizeAuthor(await orders.BoughtBy(user.Id));
         await membership.CancelNow(user.Id);
         await matchmaking.Forget(user.Id);
+        await applications.Forget(user.Id);
         await accounts.Anonymize(user);
     }
 

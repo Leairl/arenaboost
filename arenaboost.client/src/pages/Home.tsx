@@ -171,12 +171,6 @@ export default function Home() {
             <div className="max-w-2xl">
               <div className="eyebrow mb-2" style={{ color: "var(--amber-11)" }}>Transparency</div>
               <h2 className="display text-3xl md:text-4xl text-white">Know the risks before you buy</h2>
-              <Text as="p" size="2" color="gray" mt="3">
-                Real-money trading (RMT) is against Blizzard's terms and can get an account banned, whoever you buy
-                from. Account sharing is optional and adds to the risk; when you choose it, our coaches connect through VPN
-                services to keep your account as safe as possible. No client has been recorded as banned from using our
-                services. That's our record, not a promise, so we want you to decide with the full picture.
-              </Text>
             </div>
             <Button asChild size="3" variant="soft" color="amber" className="shrink-0">
               <Link to="/policy#risks">Read our risk policy</Link>
@@ -211,7 +205,7 @@ export default function Home() {
             </div>
             <Flex gap="3">
               <Button asChild size="4"><Link to="/order">Get coached</Link></Button>
-              <Button asChild size="4" variant="soft" color="gray"><Link to="/signup">Become a coach</Link></Button>
+              <Button asChild size="4" variant="soft" color="gray"><Link to="/apply/coach">Become a coach</Link></Button>
             </Flex>
           </Flex>
         </Container>
