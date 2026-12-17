@@ -13,20 +13,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
     public DbSet<TicketMessageRead> TicketMessageReads => Set<TicketMessageRead>();
     public DbSet<TicketRequest> TicketRequests => Set<TicketRequest>();
+    public DbSet<MatchmakingRequest> MatchmakingRequests => Set<MatchmakingRequest>();
+    public DbSet<MatchmakingSubscription> MatchmakingSubscriptions => Set<MatchmakingSubscription>();
+    public DbSet<MatchmakingSettings> MatchmakingSettings => Set<MatchmakingSettings>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<TicketAgreement> TicketAgreements => Set<TicketAgreement>();
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
     public DbSet<TicketSession> TicketSessions => Set<TicketSession>();
-    public DbSet<LfgCharacter> LfgCharacters => Set<LfgCharacter>();
-    public DbSet<ProfilePicture> ProfilePictures => Set<ProfilePicture>();
-    public DbSet<LfgPosting> LfgPostings => Set<LfgPosting>();
-    public DbSet<LfgQueueEntry> LfgQueueEntries => Set<LfgQueueEntry>();
-    public DbSet<LfgGroup> LfgGroups => Set<LfgGroup>();
-    public DbSet<LfgGroupMember> LfgGroupMembers => Set<LfgGroupMember>();
-    public DbSet<LfgGroupMessage> LfgGroupMessages => Set<LfgGroupMessage>();
-    public DbSet<LfgSubscription> LfgSubscriptions => Set<LfgSubscription>();
-    public DbSet<LfgSettings> LfgSettings => Set<LfgSettings>();
-    public DbSet<MatchmakingRequest> MatchmakingRequests => Set<MatchmakingRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -239,7 +232,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         ConfigureReviews(b);
-        ConfigureLfg(b);
+        ConfigureMatchmaking(b);
         ConfigureEvidence(b);
     }
 
@@ -300,88 +293,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         });
     }
 
-    // LFG tables: snake_case columns and enums as text, like the rest of the schema
-    private static void ConfigureLfg(ModelBuilder b)
+    // Matchmaking tables: snake_case columns and enums as text, like the rest of the schema
+    private static void ConfigureMatchmaking(ModelBuilder b)
     {
-        b.Entity<LfgCharacter>(e =>
+        b.Entity<MatchmakingRequest>(e =>
         {
-            e.ToTable("lfg_characters");
-            e.Property(x => x.Region).HasMaxLength(4);
-            e.Property(x => x.Name).HasMaxLength(40);
-            e.Property(x => x.RealmSlug).HasMaxLength(80);
-            e.Property(x => x.RealmName).HasMaxLength(80);
-            e.Property(x => x.ClassName).HasMaxLength(40);
-            e.Property(x => x.BattleTag).HasMaxLength(64);
-            // a player adds a character once; removing and adding it again brings the same row back
-            e.HasIndex(x => new { x.UserId, x.Region, x.RealmSlug, x.Name }).IsUnique();
-            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-        });
-        b.Entity<ProfilePicture>(e =>
-        {
-            e.ToTable("profile_pictures");
-            e.HasKey(x => x.UserId);
-            e.Property(x => x.UserId).ValueGeneratedNever();
-            e.Property(x => x.ContentType).HasMaxLength(20);
-            e.HasOne<AppUser>().WithOne().HasForeignKey<ProfilePicture>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-        });
-        b.Entity<LfgPosting>(e =>
-        {
-            e.ToTable("lfg_postings");
-            e.Property(x => x.Spec).HasMaxLength(40);
-            e.Property(x => x.Comps).HasMaxLength(4000);
-            e.Property(x => x.Note).HasMaxLength(500);
+            e.ToTable("matchmaking_requests");
+            e.Property(x => x.Character).HasMaxLength(120);
+            e.Property(x => x.Details).HasMaxLength(1000);
+            e.Property(x => x.VodUrl).HasMaxLength(300);
+            e.Property(x => x.StaffReply).HasMaxLength(4000);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.Status, x.CreatedAt });
-            e.HasIndex(x => x.UserId);
-            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<LfgCharacter>().WithMany().HasForeignKey(x => x.CharacterId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
         });
-        b.Entity<LfgQueueEntry>(e =>
+        b.Entity<MatchmakingSubscription>(e =>
         {
-            e.ToTable("lfg_queue_entries");
-            e.Property(x => x.Region).HasMaxLength(4);
-            e.Property(x => x.SpecKey).HasMaxLength(80);
-            e.Property(x => x.Comps).HasMaxLength(4000);
-            e.HasIndex(x => new { x.Status, x.Bracket, x.Region, x.QueuedAt });
-            e.HasIndex(x => x.UserId);
-            e.HasOne<LfgPosting>().WithMany().HasForeignKey(x => x.PostingId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<LfgGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.SetNull);
-        });
-        b.Entity<LfgGroup>(e =>
-        {
-            e.ToTable("lfg_groups");
-            e.Property(x => x.Region).HasMaxLength(4);
-            e.Property(x => x.Comp).HasMaxLength(40);
-            e.Property(x => x.DiscordInviteUrl).HasMaxLength(200);
-            e.Property(x => x.DiscordReadyBy).HasMaxLength(80);
-            e.HasIndex(x => new { x.Status, x.CreatedAt });
-        });
-        b.Entity<LfgGroupMember>(e =>
-        {
-            e.ToTable("lfg_group_members");
-            e.Property(x => x.CharacterName).HasMaxLength(40);
-            e.Property(x => x.RealmName).HasMaxLength(80);
-            e.Property(x => x.ClassName).HasMaxLength(40);
-            e.Property(x => x.Spec).HasMaxLength(40);
-            e.HasIndex(x => x.GroupId);
-            e.HasIndex(x => x.UserId);
-            e.HasOne<LfgGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<LfgQueueEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-        });
-        b.Entity<LfgGroupMessage>(e =>
-        {
-            e.ToTable("lfg_group_messages");
-            e.Property(x => x.AuthorName).HasMaxLength(80);
-            e.Property(x => x.AuthorRole).HasMaxLength(20);
-            e.Property(x => x.Body).HasMaxLength(2000);
-            e.HasIndex(x => new { x.GroupId, x.CreatedAt });
-            e.HasOne<LfgGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.SetNull);
-        });
-        b.Entity<LfgSubscription>(e =>
-        {
-            e.ToTable("lfg_subscriptions");
+            e.ToTable("matchmaking_subscriptions");
             e.HasKey(x => x.UserId);
             e.Property(x => x.StripeCustomerId).HasMaxLength(64);
             e.Property(x => x.StripeSubscriptionId).HasMaxLength(64);
@@ -390,29 +318,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.StripeSubscriptionId).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
-        b.Entity<LfgSettings>(e =>
+        b.Entity<MatchmakingSettings>(e =>
         {
-            e.ToTable("lfg_settings");
+            e.ToTable("matchmaking_settings");
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.MonthlyPrice).HasPrecision(10, 2);
-            // the Matchmaking membership: $10 a month for the directory, the queue, sessions set up by staff and a VOD
-            // review each month; admins can change the price or turn it off on Admin → LFG
-            e.HasData(new LfgSettings { Id = 1, PaywallEnabled = true, MonthlyPrice = 10m, UpdatedAt = new DateTimeOffset(2026, 12, 17, 0, 0, 0, TimeSpan.Zero) });
-        });
-        b.Entity<MatchmakingRequest>(e =>
-        {
-            e.ToTable("matchmaking_requests");
-            e.Property(x => x.Details).HasMaxLength(1000);
-            e.Property(x => x.VodUrl).HasMaxLength(300);
-            e.Property(x => x.StaffReply).HasMaxLength(4000);
-            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-            e.HasIndex(x => new { x.Status, x.CreatedAt });
-            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            // $10 a month, on sale; admins can change the price or take it off sale on Admin → Matchmaking
+            e.HasData(new MatchmakingSettings { Id = 1, OnSale = true, MonthlyPrice = 10m, UpdatedAt = new DateTimeOffset(2026, 12, 17, 0, 0, 0, TimeSpan.Zero) });
         });
 
-        foreach (var type in new[] { typeof(LfgCharacter), typeof(ProfilePicture), typeof(LfgPosting), typeof(LfgQueueEntry),
-                     typeof(LfgGroup), typeof(LfgGroupMember), typeof(LfgGroupMessage), typeof(LfgSubscription), typeof(LfgSettings),
-                     typeof(MatchmakingRequest) })
+        foreach (var type in new[] { typeof(MatchmakingRequest), typeof(MatchmakingSubscription), typeof(MatchmakingSettings) })
         {
             foreach (var p in b.Entity(type).Metadata.GetProperties())
             {

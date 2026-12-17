@@ -6,7 +6,7 @@ import { catalogClient, errorMessage, reviewClient } from "../api";
 import Stars from "../components/Stars";
 import ServiceCard from "../components/ServiceCard";
 import MatchmakingCard from "../components/MatchmakingCard";
-import { useLfgCatalog } from "../lfg";
+import { useMatchmakingPrice } from "../matchmaking";
 import HeroCarousel from "../components/HeroCarousel";
 import MeetTheElite from "../components/MeetTheElite";
 import "../components/hero-arena.css";
@@ -50,7 +50,7 @@ export default function Home() {
   const hourly = services?.filter((s) => s.kind === "Hourly") ?? [];
   const guaranteed = services?.filter((s) => s.kind === "GuaranteedRating") ?? [];
   const pilots = services?.filter((s) => s.kind === "Pilot") ?? [];
-  const lfgCatalog = useLfgCatalog();
+  const matchmakingPrice = useMatchmakingPrice();
 
   return (
     <>
@@ -71,7 +71,6 @@ export default function Home() {
                     <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
                   </Flex>
                   <div className="mt-8 flex flex-wrap gap-2">
-                    <span className="arena-chip"><strong>15×</strong> combined Rank 1</span>
                     <span className="arena-chip">Coached by AWC competitors</span>
                     <span className="arena-chip"><strong>100+</strong> clients coached</span>
                   </div>
@@ -131,6 +130,7 @@ export default function Home() {
             Pay for time with a coach, pay per point for a guaranteed rating
             {pilots.length > 0 ? ", or have a top coach pilot your account to Gladiator or Rank 1" : ""}. Every ticket is
             covered by our <Link to="/policy" className="underline">service policy</Link>.
+            {matchmakingPrice ? " Looking for partners instead? Matchmaking is a monthly subscription." : ""}
           </SectionTitle>
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
           {!services && !error && <Text color="gray">Loading services…</Text>}
@@ -138,11 +138,11 @@ export default function Home() {
           {guaranteed.length > 0 && <ServiceGroup title="Guaranteed rating" services={guaranteed} />}
           {hourly.length > 0 && <ServiceGroup title="Hourly" services={hourly} />}
           {pilots.length > 0 && <ServiceGroup title="Title pilots" services={pilots} />}
-          {!!lfgCatalog?.matchmakingPrice && (
+          {!!matchmakingPrice && (
             <div className="mb-10">
-              <Text as="div" size="2" weight="bold" mb="4" className="uppercase tracking-wider text-white/70">Find partners</Text>
+              <Text as="div" size="2" weight="bold" mb="4" className="uppercase tracking-wider text-white/70">Subscriptions</Text>
               <Grid columns={{ initial: "1", sm: "2", lg: "3" }} gap="5">
-                <MatchmakingCard price={lfgCatalog.matchmakingPrice} />
+                <MatchmakingCard price={matchmakingPrice} />
               </Grid>
             </div>
           )}

@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArenaBoost.Server.Services;
 
-// the only class that reads and writes matchmaking_requests. Matchmaking members (the monthly LFG membership) ask
-// staff to find them partners from the player directory and set up a session, and get one VOD review from a pro each
-// billing month. Staff answer each request by hand on Admin → LFG.
+// the only class that reads and writes matchmaking_requests. Subscribers ask staff to find them partners from the
+// player directory and set up a session, and get one VOD review from a pro each billing month. Staff answer each
+// request by hand on Admin → Matchmaking.
 public class MatchmakingService(
     AppDbContext db,
-    LfgCharacterService characterStore,
+    MembershipService membership,
     AccountService accounts,
     NotificationService notify,
     ILogger<MatchmakingService> logger)
@@ -19,8 +19,8 @@ public class MatchmakingService(
 
     public async Task<MatchmakingDto> Mine(long userId, bool exempt)
     {
-        var sub = await db.LfgSubscriptions.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId);
-        var member = exempt || LfgPaywallService.IsActive(sub);
+        var sub = await membership.Of(userId);
+        var member = exempt || MembershipService.IsActive(sub);
         var rows = await db.MatchmakingRequests.AsNoTracking()
             .Where(r => r.UserId == userId)
             .OrderByDescending(r => r.CreatedAt).Take(30).ToListAsync();
@@ -30,36 +30,39 @@ public class MatchmakingService(
         else if (member) left = Math.Max(0, VodReviewsPerMonth - await VodReviewsUsed(userId, sub));
         return new MatchmakingDto
         {
-            Requests = await Describe(rows),
+            MonthlyPrice = (await membership.Offer()).MonthlyPrice,
             Member = member,
+            Exempt = exempt,
+            Status = sub?.Status,
+            CurrentPeriodEnd = sub?.CurrentPeriodEnd,
+            CancelAtPeriodEnd = sub?.CancelAtPeriodEnd ?? false,
+            Requests = rows.Select(Describe).ToList(),
             VodReviewsLeft = left,
-            ResetsAt = sub?.CurrentPeriodEnd,
         };
     }
 
     public async Task<MatchmakingDto> Create(long userId, bool exempt, CreateMatchmakingRequest request)
     {
-        var sub = await db.LfgSubscriptions.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId);
-        if (!exempt && !LfgPaywallService.IsActive(sub))
-            throw new LfgException("Matchmaking is for members. Start a membership under My LFG first.");
+        var sub = await membership.Of(userId);
+        if (!exempt && !MembershipService.IsActive(sub))
+            throw new MatchmakingException("Matchmaking is for subscribers. Subscribe first, then send your request.");
 
-        long? characterId = null;
-        if (request.CharacterId is { } id) characterId = (await characterStore.Own(userId, id)).Id;
+        var character = request.Character.Trim();
         var details = request.Details.Trim();
 
         string? vod = null;
         if (request.Kind == MatchmakingKind.VodReview)
         {
             if (!Uri.TryCreate(request.VodUrl?.Trim(), UriKind.Absolute, out var url) || (url.Scheme != "https" && url.Scheme != "http"))
-                throw new LfgException("Add a link to your VOD, like a YouTube, Twitch or Google Drive link.");
+                throw new MatchmakingException("Add a link to your VOD, like a YouTube, Twitch or Google Drive link.");
             vod = url.ToString();
             if (!exempt && await VodReviewsUsed(userId, sub) >= VodReviewsPerMonth)
-                throw new LfgException("You've used this month's VOD review. You get another when your membership renews.");
+                throw new MatchmakingException("You've used this month's VOD review. You get another when your subscription renews.");
         }
         else if (await db.MatchmakingRequests.CountAsync(r => r.UserId == userId && r.Kind == MatchmakingKind.Session
                      && (r.Status == MatchmakingStatus.Open || r.Status == MatchmakingStatus.InProgress)) >= MaxOpenSessions)
         {
-            throw new LfgException($"You have {MaxOpenSessions} session requests waiting. We'll get to them; cancel one to add another.");
+            throw new MatchmakingException($"You have {MaxOpenSessions} session requests waiting. We'll get to them; cancel one to add another.");
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -68,7 +71,7 @@ public class MatchmakingService(
             UserId = userId,
             Kind = request.Kind,
             Bracket = request.Bracket,
-            CharacterId = characterId,
+            Character = character,
             Details = details,
             VodUrl = vod,
             Status = MatchmakingStatus.Open,
@@ -85,9 +88,9 @@ public class MatchmakingService(
     public async Task<MatchmakingDto> Cancel(long userId, bool exempt, long requestId)
     {
         var row = await db.MatchmakingRequests.FirstOrDefaultAsync(r => r.Id == requestId && r.UserId == userId)
-            ?? throw new LfgException("That request isn't yours.");
+            ?? throw new MatchmakingException("That request isn't yours.");
         if (row.Status != MatchmakingStatus.Open)
-            throw new LfgException("Staff are already working on it. Message us on Discord to change it.");
+            throw new MatchmakingException("Staff are already working on it. Message us on Discord to change it.");
         row.Status = MatchmakingStatus.Cancelled;
         row.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
@@ -105,7 +108,7 @@ public class MatchmakingService(
             rows = waiting.Concat(await db.MatchmakingRequests.AsNoTracking()
                 .Where(r => r.Status == MatchmakingStatus.Done || r.Status == MatchmakingStatus.Cancelled)
                 .OrderByDescending(r => r.UpdatedAt).Take(50).ToListAsync()).ToList();
-        var dtos = await Describe(rows);
+        var dtos = rows.Select(Describe).ToList();
         var people = await accounts.Names(rows.Select(r => (long?)r.UserId).Concat(rows.Select(r => r.HandledById)));
         return rows.Select((r, i) => new AdminMatchmakingRequestDto
         {
@@ -120,10 +123,10 @@ public class MatchmakingService(
     public async Task AdminUpdate(long adminId, AdminUpdateMatchmakingRequest request)
     {
         var row = await db.MatchmakingRequests.FirstOrDefaultAsync(r => r.Id == request.Id)
-            ?? throw new LfgException("That request doesn't exist.");
+            ?? throw new MatchmakingException("That request doesn't exist.");
         var reply = string.IsNullOrWhiteSpace(request.StaffReply) ? null : request.StaffReply.Trim();
         if (request.Status == MatchmakingStatus.Done && reply is null)
-            throw new LfgException("Write the member a reply before marking it done: the session's time and players, or the review.");
+            throw new MatchmakingException("Write the member a reply before marking it done: the session's time and players, or the review.");
 
         var changed = row.Status != request.Status || row.StaffReply != reply;
         if (!changed) return;
@@ -143,32 +146,27 @@ public class MatchmakingService(
             .SetProperty(r => r.Status, r => r.Status == MatchmakingStatus.Done ? MatchmakingStatus.Done : MatchmakingStatus.Cancelled)
             .SetProperty(r => r.Details, "")
             .SetProperty(r => r.VodUrl, (string?)null)
-            .SetProperty(r => r.CharacterId, (long?)null));
+            .SetProperty(r => r.Character, ""));
 
     // VOD reviews asked for in the current billing month (the month before the renewal date); a cancelled one doesn't count
-    private Task<int> VodReviewsUsed(long userId, LfgSubscription? sub)
+    private Task<int> VodReviewsUsed(long userId, MatchmakingSubscription? sub)
     {
         var since = (sub?.CurrentPeriodEnd ?? DateTimeOffset.UtcNow).AddMonths(-1);
         return db.MatchmakingRequests.CountAsync(r => r.UserId == userId && r.Kind == MatchmakingKind.VodReview
             && r.Status != MatchmakingStatus.Cancelled && r.CreatedAt >= since);
     }
 
-    private async Task<List<MatchmakingRequestDto>> Describe(List<MatchmakingRequest> rows)
+    private static MatchmakingRequestDto Describe(MatchmakingRequest r) => new()
     {
-        var characters = (await characterStore.ByIds(rows.Where(r => r.CharacterId != null).Select(r => r.CharacterId!.Value)))
-            .ToDictionary(c => c.Id);
-        return rows.Select(r => new MatchmakingRequestDto
-        {
-            Id = r.Id,
-            Kind = r.Kind,
-            Bracket = r.Bracket,
-            Character = r.CharacterId is { } c && characters.TryGetValue(c, out var ch) ? LfgCharacterService.ToDto(ch) : null,
-            Details = r.Details,
-            VodUrl = r.VodUrl,
-            Status = r.Status,
-            StaffReply = r.StaffReply,
-            CreatedAt = r.CreatedAt,
-            UpdatedAt = r.UpdatedAt,
-        }).ToList();
-    }
+        Id = r.Id,
+        Kind = r.Kind,
+        Bracket = r.Bracket,
+        Character = r.Character,
+        Details = r.Details,
+        VodUrl = r.VodUrl,
+        Status = r.Status,
+        StaffReply = r.StaffReply,
+        CreatedAt = r.CreatedAt,
+        UpdatedAt = r.UpdatedAt,
+    };
 }

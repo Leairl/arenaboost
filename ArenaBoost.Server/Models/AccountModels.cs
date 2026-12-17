@@ -65,8 +65,6 @@ public class CurrentUserDto
     // display name of the advertiser who referred this user, if any
     public string? ReferredBy { get; set; }
     public List<string> Permissions { get; set; } = [];
-    // the profile picture; null when there's none
-    public string? PictureUrl { get; set; }
 }
 
 // a sign-up or sign-in that was refused, returned as 400 with a sentence for the user

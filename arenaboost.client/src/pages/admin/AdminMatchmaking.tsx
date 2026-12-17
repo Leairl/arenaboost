@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Callout, Checkbox, Code, Flex, Select, Text, TextArea } from "@radix-ui/themes";
 import type { AdminMatchmakingRequestDto, MatchmakingStatus } from "../../clients/ArenaBoost";
-import { errorMessage, lfgClient } from "../../api";
-import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel, regionLabel, timeAgo } from "../../lfg";
+import { errorMessage, matchmakingClient } from "../../api";
+import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel, timeAgo } from "../../matchmaking";
 
 const statuses: MatchmakingStatus[] = ["Open", "InProgress", "Done", "Cancelled"];
 
-// Matchmaking members' requests: find them partners from the directory and set up the session, or have a pro review
+// Matchmaking subscribers' requests: find them partners from the directory and set up the session, or have a pro review
 // their VOD, then reply. Waiting requests come first, oldest first.
 export default function AdminMatchmaking() {
   const [items, setItems] = useState<AdminMatchmakingRequestDto[] | null>(null);
@@ -14,7 +14,7 @@ export default function AdminMatchmaking() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    lfgClient.adminMatchmaking(showFinished).then(setItems).catch((e) => setError(errorMessage(e)));
+    matchmakingClient.adminRequests(showFinished).then(setItems).catch((e) => setError(errorMessage(e)));
   }, [showFinished]);
   useEffect(load, [load]);
 
@@ -32,9 +32,9 @@ export default function AdminMatchmaking() {
         </Text>
       </Flex>
       <Text size="2" color="gray">
-        For partners, pick players from the directory (the LFG board), set up the session on Discord, and reply with the time
-        and who's playing. For a VOD review, have a pro watch it and paste their review as the reply. The member sees your
-        reply under My LFG and gets it by email.
+        For partners, pick players from the directory at the member's skill level, set up the session on Discord, and reply
+        with the time and who's playing. For a VOD review, have a pro watch it and paste their review as the reply. The
+        member sees your reply on their Matchmaking page and gets it by email.
       </Text>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       {!items && !error && <Text color="gray">Loading requests…</Text>}
@@ -56,7 +56,7 @@ function RequestEditor({ item, onSaved }: { item: AdminMatchmakingRequestDto; on
     setError(null);
     setBusy(true);
     try {
-      onSaved(await lfgClient.adminUpdateMatchmaking({ id: r.id, status, staffReply: reply || undefined }));
+      onSaved(await matchmakingClient.adminUpdateRequest({ id: r.id, status, staffReply: reply || undefined }));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -76,7 +76,7 @@ function RequestEditor({ item, onSaved }: { item: AdminMatchmakingRequestDto; on
           <Text size="2">
             {item.memberName}
             {item.memberDiscord && <> · Discord <Code>{item.memberDiscord}</Code></>}
-            {r.character && <Text color="gray"> · {r.character.name} ({r.character.className}, {r.character.realmName} {regionLabel(r.character.region)}) 2v2 {r.character.rating2v2 || "–"}/{r.character.best2v2 || "–"}, 3v3 {r.character.rating3v3 || "–"}/{r.character.best3v3 || "–"}</Text>}
+            {r.character && <Text color="gray"> · {r.character}</Text>}
           </Text>
         </Flex>
         {item.handledBy && <Text size="1" color="gray">Last handled by {item.handledBy}</Text>}

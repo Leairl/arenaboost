@@ -22,8 +22,8 @@ public static class Permissions
     public const string AdminUsers = "admin.users";
     public const string AdminRoles = "admin.roles";
     public const string AdminReviews = "admin.reviews";
-    public const string LfgUse = "lfg.use";
-    public const string AdminLfg = "admin.lfg";
+    public const string MatchmakingUse = "matchmaking.use";
+    public const string AdminMatchmaking = "admin.matchmaking";
 
     public static readonly IReadOnlyList<PermissionInfo> All =
     [
@@ -41,8 +41,8 @@ public static class Permissions
         new(AdminUsers, "Admin", "Change users' roles and decide role requests"),
         new(AdminRoles, "Admin", "Change which permissions each role has"),
         new(AdminReviews, "Admin", "Hide or show customer reviews"),
-        new(LfgUse, "LFG", "Add characters, post them and queue for arena partners"),
-        new(AdminLfg, "Admin", "See LFG groups, set up their Discord, and set the LFG membership price"),
+        new(MatchmakingUse, "Matchmaking", "Subscribe to Matchmaking and ask staff for partners or a VOD review"),
+        new(AdminMatchmaking, "Admin", "Answer Matchmaking requests and set the subscription's price"),
     ];
 
     public static bool Exists(string name) => All.Any(p => p.Name == name);
@@ -58,8 +58,8 @@ public static class Permissions
     // permissions added after launch, seeded with their own fixed ids (from 100) so the ids above never shift
     public static readonly IReadOnlyList<(long Id, string Role, string Permission)> AddedLater =
     [
-        (100, RoleNames.Buyer, LfgUse),
-        (101, RoleNames.Coach, LfgUse),
-        (102, RoleNames.Advertiser, LfgUse),
+        (100, RoleNames.Buyer, MatchmakingUse),
+        (101, RoleNames.Coach, MatchmakingUse),
+        (102, RoleNames.Advertiser, MatchmakingUse),
     ];
 }

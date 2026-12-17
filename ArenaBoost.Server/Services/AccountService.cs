@@ -293,13 +293,6 @@ public class AccountService(
             .ToDictionaryAsync(u => u.Id, u => (u.Email!, u.DisplayName));
     }
 
-    // which of these users are admins
-    public async Task<HashSet<long>> AdminsAmong(IEnumerable<long> ids)
-    {
-        var set = ids.ToHashSet();
-        return (await users.GetUsersInRoleAsync(RoleNames.Admin)).Select(u => u.Id).Where(set.Contains).ToHashSet();
-    }
-
     // every admin's email, for things an admin has to act on
     public async Task<List<(string Email, string Name)>> AdminContacts() =>
         (await users.GetUsersInRoleAsync(RoleNames.Admin))
@@ -393,7 +386,6 @@ public class AccountService(
             EmailConfirmed = user.EmailConfirmed,
             ReferredBy = user.ReferredById is { } r ? (await users.FindByIdAsync(r.ToString()))?.DisplayName : null,
             Permissions = await permissions.For(roles),
-            PictureUrl = ProfilePictureService.Url(user.Id, user.PictureUpdatedAt),
         };
     }
 

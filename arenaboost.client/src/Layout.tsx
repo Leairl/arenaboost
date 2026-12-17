@@ -15,7 +15,6 @@ interface NavItem {
 
 const links: NavItem[] = [
   { to: "/", label: "Services", end: true },
-  { to: "/lfg", label: "LFG" },
   { to: "/tickets", label: "My tickets", anyOf: [P.ticketsViewOwn] },
   { to: "/advertiser", label: "Advertiser", anyOf: [P.ticketsViewReferred] },
   { to: "/coach", label: "Coach", anyOf: [P.ticketsViewOpen, P.ticketsViewAssigned] },
@@ -74,6 +73,7 @@ export default function Layout() {
                       <Flex gap="2" align="center">{user.email} <Badge size="1">{user.role}</Badge></Flex>
                     </DropdownMenu.Label>
                     <DropdownMenu.Item onSelect={() => navigate("/profile")}>Profile</DropdownMenu.Item>
+                    {can(P.matchmakingUse) && <DropdownMenu.Item onSelect={() => navigate("/matchmaking")}>Matchmaking</DropdownMenu.Item>}
                     <DropdownMenu.Separator />
                     <DropdownMenu.Item onSelect={async () => { await signOut(); navigate("/"); }}>Sign out</DropdownMenu.Item>
                   </DropdownMenu.Content>
@@ -117,7 +117,7 @@ export default function Layout() {
 
 function Footer() {
   const columns = [
-    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/track", label: "Track a ticket" }] },
+    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/matchmaking", label: "Matchmaking" }, { to: "/track", label: "Track a ticket" }] },
     { title: "Account", links: [{ to: "/signin", label: "Sign in" }, { to: "/signup", label: "Create an account" }, { to: "/profile", label: "Profile" }] },
     { title: "Work with us", links: [{ to: "/signup", label: "Become a coach" }, { to: "/signup", label: "Become an advertiser" }] },
     { title: "Legal", links: [{ to: "/policy", label: "Service policy" }, { to: "/terms", label: "Terms of use" }, { to: "/privacy", label: "Privacy policy" }] },

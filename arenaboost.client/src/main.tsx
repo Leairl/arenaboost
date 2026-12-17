@@ -7,8 +7,7 @@ import "./index.css";
 import Layout from "./Layout";
 import Home from "./pages/Home";
 import PlaceOrder from "./pages/PlaceOrder";
-import Lfg from "./pages/lfg/Lfg";
-import LfgGroup from "./pages/lfg/LfgGroup";
+import Matchmaking from "./pages/matchmaking/Matchmaking";
 import TrackOrder from "./pages/TrackOrder";
 import MyTickets from "./pages/MyTickets";
 import Advertiser from "./pages/Advertiser";
@@ -49,8 +48,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="admin/tickets/:code/evidence" element={
                 <RequirePermission anyOf={[P.adminTickets]}><TicketEvidence /></RequirePermission>} />
               <Route path="profile" element={<RequirePermission><Profile /></RequirePermission>} />
-              <Route path="lfg" element={<Lfg />} />
-              <Route path="lfg/groups/:id" element={<RequirePermission anyOf={[P.lfgUse]}><LfgGroup /></RequirePermission>} />
+              <Route path="matchmaking" element={<Matchmaking />} />
               <Route path="track" element={<TrackOrder />} />
               <Route path="track/:code" element={<TrackOrder />} />
               <Route path="policy" element={<Policy />} />

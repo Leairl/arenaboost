@@ -12,7 +12,7 @@ public class StripeOptions
     // whsec_... from the Stripe dashboard or `stripe listen`
     public string WebhookSecret { get; set; } = "";
     public string Currency { get; set; } = "usd";
-    // 3D Secure on card payments (tickets and LFG memberships): "any" asks the bank to authenticate whenever the card
+    // 3D Secure on card payments (tickets and Matchmaking subscriptions): "any" asks the bank to authenticate whenever the card
     // supports it, which moves "I didn't authorize this" chargebacks to the bank; "automatic" leaves it to Stripe Radar
     public string RequestThreeDSecure { get; set; } = "any";
     // tickets costing this much or more (in Currency) are paid by bank instead of card; 0 offers card for everything
@@ -27,7 +27,7 @@ public class PaymentService(
     Microsoft.Extensions.Options.IOptions<StripeOptions> options,
     OrderService orders,
     CatalogService catalog,
-    LfgPaywallService lfgPaywall,
+    MembershipService membership,
     TicketEvidenceService evidence,
     NotificationService notify,
     ILogger<PaymentService> logger)
@@ -163,8 +163,8 @@ public class PaymentService(
         {
             case EventTypes.CheckoutSessionCompleted:
             case EventTypes.CheckoutSessionAsyncPaymentSucceeded:
-                // subscription sessions are LFG memberships; payment sessions are tickets
-                if (evt.Data.Object is Session { Mode: "subscription" } membership) await lfgPaywall.ApplySession(membership);
+                // subscription sessions are Matchmaking subscriptions; payment sessions are tickets
+                if (evt.Data.Object is Session { Mode: "subscription" } subscriptionSession) await membership.ApplySession(subscriptionSession);
                 else if (evt.Data.Object is Session session) await ApplySession(session);
                 break;
             case EventTypes.CheckoutSessionAsyncPaymentFailed:
@@ -178,7 +178,7 @@ public class PaymentService(
             case EventTypes.CustomerSubscriptionCreated:
             case EventTypes.CustomerSubscriptionUpdated:
             case EventTypes.CustomerSubscriptionDeleted:
-                if (evt.Data.Object is Subscription subscription) await lfgPaywall.ApplySubscription(subscription);
+                if (evt.Data.Object is Subscription subscription) await membership.ApplySubscription(subscription);
                 break;
             default:
                 logger.LogDebug("Ignoring Stripe event {Type}", evt.Type);

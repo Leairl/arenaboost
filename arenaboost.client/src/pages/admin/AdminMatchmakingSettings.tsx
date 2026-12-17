@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Callout, Flex, Switch, Text, TextField } from "@radix-ui/themes";
-import type { LfgSettingsDto } from "../../clients/ArenaBoost";
-import { errorMessage, lfgClient } from "../../api";
+import type { MatchmakingSettingsDto } from "../../clients/ArenaBoost";
+import { errorMessage, matchmakingClient } from "../../api";
 import { Section } from "../../components/TicketParts";
 
-// what the Matchmaking membership costs, and whether it is on sale (the queue then needs it)
-export default function AdminLfgSettings() {
-  const [settings, setSettings] = useState<LfgSettingsDto | null>(null);
+// what the Matchmaking subscription costs, and whether it is on sale
+export default function AdminMatchmakingSettings() {
+  const [settings, setSettings] = useState<MatchmakingSettingsDto | null>(null);
   const [price, setPrice] = useState("");
   const [on, setOn] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -14,10 +14,10 @@ export default function AdminLfgSettings() {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    lfgClient.adminSettings().then((s) => {
+    matchmakingClient.adminSettings().then((s) => {
       setSettings(s);
       setPrice(String(s.monthlyPrice ?? 0));
-      setOn(!!s.paywallEnabled);
+      setOn(!!s.onSale);
     }).catch((e) => setError(errorMessage(e)));
   }, []);
 
@@ -27,7 +27,7 @@ export default function AdminLfgSettings() {
     setSaved(false);
     setSaving(true);
     try {
-      const s = await lfgClient.adminUpdateSettings({ paywallEnabled: on, monthlyPrice: Number(price) });
+      const s = await matchmakingClient.adminUpdateSettings({ onSale: on, monthlyPrice: Number(price) });
       setSettings(s);
       setSaved(true);
     } catch (err) {
@@ -38,7 +38,7 @@ export default function AdminLfgSettings() {
   }
 
   return (
-    <Section title="Matchmaking membership" action={settings && <Text size="1" color="gray">{settings.activeSubscribers} active member{settings.activeSubscribers === 1 ? "" : "s"}</Text>}>
+    <Section title="Matchmaking subscription" action={settings && <Text size="1" color="gray">{settings.activeSubscribers} active subscriber{settings.activeSubscribers === 1 ? "" : "s"}</Text>}>
       {!settings && !error && <Text size="2" color="gray">Loading…</Text>}
       {settings && (
         <form onSubmit={save}>
@@ -46,7 +46,7 @@ export default function AdminLfgSettings() {
             <Text as="label" size="2">
               <Flex gap="2" align="center">
                 <Switch checked={on} onCheckedChange={setOn} />
-                Sell the membership (the queue needs it)
+                On sale in the services list
               </Flex>
             </Text>
             <label className="flex flex-col gap-1">
@@ -59,7 +59,7 @@ export default function AdminLfgSettings() {
             {saved && <Text size="2" color="green">Saved</Text>}
           </Flex>
           <Text as="p" size="1" color="gray" mt="2">
-            Members get the queue, sessions you set up for them, and one VOD review a month. A new price applies to new members; current members keep theirs until they cancel. Browsing and posting are always free. Turning it off stops new memberships and opens the queue to everyone.
+            Subscribers get partners you find for them, sessions you set up, and one VOD review a month. A new price applies to new subscribers; current subscribers keep theirs until they cancel. Taking it off sale hides it from the services list and stops new subscriptions; current subscribers keep theirs.
           </Text>
         </form>
       )}
