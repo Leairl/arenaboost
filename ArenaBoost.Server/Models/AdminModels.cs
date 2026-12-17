@@ -111,7 +111,6 @@ public class UserDto
     public string DisplayName { get; set; } = "";
     public string? DiscordId { get; set; }
     public string Role { get; set; } = "";
-    public string? RequestedRole { get; set; }
     public string? ReferredBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

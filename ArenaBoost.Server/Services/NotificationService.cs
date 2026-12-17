@@ -92,30 +92,90 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
         });
     }
 
-    // an admin decided a Coach/Advertiser request from sign-up
-    public void RoleRequestDecided(string userEmail, string name, string requestedRole, bool approved) =>
-        Send(userEmail, approved ? $"You're now {A(requestedRole)}" : $"About your {requestedRole} request",
-            approved
-                ? new EmailContent
-                {
-                    Greeting = $"Hi {name},",
-                    Heading = $"You're now {A(requestedRole)}",
-                    Paragraphs = [$"An admin approved your request: your account is now {A(requestedRole)}."],
-                    ButtonLabel = "Sign in to get started",
-                    ButtonUrl = $"{Site}/signin",
-                }
-                : new EmailContent
-                {
-                    Greeting = $"Hi {name},",
-                    Heading = $"About your {requestedRole} request",
-                    Paragraphs =
-                    [
-                        $"An admin reviewed your request to be {A(requestedRole)} and didn't approve it this time.",
-                        "Your account stays a buyer. Questions? Reply on any ticket or contact us.",
-                    ],
-                    ButtonLabel = "Go to ConquestCoaching",
-                    ButtonUrl = Site,
-                });
+    // someone applied to coach or advertise: every admin hears about it
+    public async Task ApplicationSubmitted(RoleApplication application)
+    {
+        var who = (await accounts.Contacts([application.UserId])).GetValueOrDefault(application.UserId).Name ?? "Someone";
+        var role = application.Role.ToLowerInvariant();
+        foreach (var (address, name) in await accounts.AdminContacts())
+            Send(address, $"New {role} application from {who}", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = $"{who} applied to be {A(role)}",
+                Paragraphs =
+                [
+                    application.Role == RoleNames.Coach
+                        ? $"They claim {application.Rank1Titles} Rank 1 titles{(application.PeakRating is { } r ? $" and a peak rating of {r}" : "")}. Check their characters before you decide."
+                        : "Review their application and decide. We tell applicants to expect an answer within 1 to 3 business days.",
+                ],
+                Quote = application.Experience,
+                QuoteBy = "Their experience",
+                ButtonLabel = "Review it in Admin",
+                ButtonUrl = $"{Site}/admin?tab=applications",
+            });
+    }
+
+    // staff accepted or declined an application
+    public async Task ApplicationDecided(RoleApplication application)
+    {
+        if (!(await accounts.Contacts([application.UserId])).TryGetValue(application.UserId, out var applicant)) return;
+        var role = application.Role.ToLowerInvariant();
+        var accepted = application.Status == RoleApplicationStatus.Accepted;
+        Send(applicant.Email, accepted ? $"You're accepted as {A(role)}: next steps" : $"About your {role} application", accepted
+            ? new EmailContent
+            {
+                Greeting = $"Hi {applicant.Name},",
+                Heading = "Your application is accepted",
+                Paragraphs =
+                [
+                    $"Welcome aboard. Three steps finish your onboarding as {A(role)}:",
+                    "1. Discord: our staff will reach out on Discord with the study guide (internal systems, communication standards and order-handling rules).",
+                    "2. Contract: read and sign the Freelance Services contract on the site.",
+                    "3. Identity: verify your identity with a government-issued ID and a selfie. Staff will send you the link.",
+                    "Your role is switched on as soon as all three are done.",
+                ],
+                Quote = application.DecisionNote,
+                QuoteBy = "A note from staff",
+                ButtonLabel = "Sign the contract",
+                ButtonUrl = $"{Site}/apply/{role}",
+            }
+            : new EmailContent
+            {
+                Greeting = $"Hi {applicant.Name},",
+                Heading = $"About your {role} application",
+                Paragraphs =
+                [
+                    $"Thanks for applying. We reviewed your application to be {A(role)} and didn't accept it this time.",
+                    "Your account stays as it is, and you're welcome to apply again later.",
+                ],
+                Quote = application.DecisionNote,
+                QuoteBy = "A note from staff",
+                ButtonLabel = "Go to ConquestCoaching",
+                ButtonUrl = Site,
+            });
+    }
+
+    // every onboarding step is done and the role is on
+    public async Task ApplicationOnboarded(RoleApplication application)
+    {
+        if (!(await accounts.Contacts([application.UserId])).TryGetValue(application.UserId, out var person)) return;
+        var role = application.Role.ToLowerInvariant();
+        var coach = application.Role == RoleNames.Coach;
+        Send(person.Email, $"You're now {A(role)}", new EmailContent
+        {
+            Greeting = $"Hi {person.Name},",
+            Heading = $"You're now {A(role)}",
+            Paragraphs =
+            [
+                "Onboarding is done and your account is switched on.",
+                coach
+                    ? "Open tickets are waiting on your coach page. Remember: customers pay through the site only, and we run skill tests from time to time."
+                    : "Your referral link is on your advertiser page. Remember: customers pay through the site only.",
+            ],
+            ButtonLabel = coach ? "See open tickets" : "Get your referral link",
+            ButtonUrl = coach ? $"{Site}/coach" : $"{Site}/advertiser",
+        });
+    }
 
     // a Matchmaking subscriber asked for partners or a VOD review: every admin hears about it
     public async Task MatchmakingRequested(MatchmakingRequest request)

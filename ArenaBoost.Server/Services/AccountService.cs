@@ -22,10 +22,6 @@ public class AccountService(
 {
     public async Task<CurrentUserDto> Register(RegisterRequest request)
     {
-        var requested = string.IsNullOrWhiteSpace(request.RequestedRole) ? null : request.RequestedRole.Trim();
-        if (requested is not null && !RoleNames.Requestable.Contains(requested))
-            throw new AccountException("You can only ask to be a Coach or an Advertiser.");
-
         long? referredBy = string.IsNullOrWhiteSpace(request.ReferralCode)
             ? null
             : await AdvertiserByCode(request.ReferralCode);
@@ -36,7 +32,6 @@ public class AccountService(
             Email = request.Email.Trim(),
             DisplayName = request.DisplayName.Trim(),
             DiscordId = Clean(request.DiscordId),
-            RequestedRole = requested,
             ReferredById = referredBy,
             CreatedAt = DateTimeOffset.UtcNow,
         };
@@ -44,7 +39,7 @@ public class AccountService(
         if (!result.Succeeded)
             throw new AccountException(string.Join(" ", result.Errors.Select(e => e.Description)));
 
-        // everyone starts as a Buyer; Coach and Advertiser need an admin to approve them
+        // everyone starts as a Buyer; coaches and advertisers apply afterwards (RoleApplicationService)
         Check(await users.AddToRoleAsync(user, RoleNames.Buyer));
         await SendConfirmation(user);
         await signIn.SignInAsync(user, isPersistent: false);
@@ -222,7 +217,6 @@ public class AccountService(
         user.DisplayName = DeletedName;
         user.DiscordId = null;
         user.PhoneNumber = null;
-        user.RequestedRole = null;
         user.ReferralCode = null;
         user.PasswordHash = null;
         user.LockoutEnabled = true;
@@ -338,7 +332,6 @@ public class AccountService(
                 DisplayName = u.DisplayName,
                 DiscordId = u.DiscordId,
                 Role = (await users.GetRolesAsync(u)).FirstOrDefault() ?? "",
-                RequestedRole = u.RequestedRole,
                 ReferredBy = u.ReferredById is { } r ? names.GetValueOrDefault(r) : null,
                 CreatedAt = u.CreatedAt,
             });
@@ -346,7 +339,7 @@ public class AccountService(
         return result;
     }
 
-    // gives a user exactly one role and clears any pending role request; their sessions pick it up within a minute
+    // gives a user exactly one role; their sessions pick it up within a minute
     public async Task<UserDto> SetRole(long actingUserId, long userId, string role)
     {
         if (!RoleNames.All.Contains(role)) throw new AccountException("There's no such role.");
@@ -354,22 +347,44 @@ public class AccountService(
         var user = await users.FindByIdAsync(userId.ToString()) ?? throw new AccountException("There's no such user.");
 
         await SetSingleRole(user, role);
-        if (user.RequestedRole is not null)
-        {
-            user.RequestedRole = null;
-            Check(await users.UpdateAsync(user));
-        }
         if (role == RoleNames.Advertiser) await EnsureReferralCode(user);
         logger.LogInformation("User {ActingUserId} set user {UserId}'s role to {Role}", actingUserId, userId, role);
         return (await List()).First(u => u.Id == userId);
     }
 
-    public async Task<UserDto> DeclineRoleRequest(long userId)
+    // the role an application earned; an admin is never demoted this way
+    public async Task GrantRole(long userId, string role)
     {
         var user = await users.FindByIdAsync(userId.ToString()) ?? throw new AccountException("There's no such user.");
-        user.RequestedRole = null;
+        if (await users.IsInRoleAsync(user, RoleNames.Admin)) return;
+        await SetSingleRole(user, role);
+        if (role == RoleNames.Advertiser) await EnsureReferralCode(user);
+        logger.LogInformation("User {UserId} finished onboarding and is now {Role}", userId, role);
+    }
+
+    // a user's one role (Admin wins if they somehow have several)
+    public async Task<string> RoleOf(long userId) =>
+        (await RolesOf([userId])).GetValueOrDefault(userId, "");
+
+    public async Task<Dictionary<long, string>> RolesOf(IEnumerable<long> userIds)
+    {
+        var set = userIds.Distinct().ToList();
+        var result = new Dictionary<long, string>();
+        foreach (var id in set)
+        {
+            if (await users.FindByIdAsync(id.ToString()) is not { } user) continue;
+            var roles = await users.GetRolesAsync(user);
+            result[id] = roles.Contains(RoleNames.Admin) ? RoleNames.Admin : roles.FirstOrDefault() ?? "";
+        }
+        return result;
+    }
+
+    public async Task SetDiscordId(long userId, string discordId)
+    {
+        var user = await users.FindByIdAsync(userId.ToString()) ?? throw new AccountException("There's no such user.");
+        if (user.DiscordId == discordId) return;
+        user.DiscordId = discordId;
         Check(await users.UpdateAsync(user));
-        return (await List()).First(u => u.Id == userId);
     }
 
     private async Task<CurrentUserDto> Describe(AppUser user, IList<string>? roles = null)
@@ -382,7 +397,6 @@ public class AccountService(
             DisplayName = user.DisplayName,
             DiscordId = user.DiscordId,
             Role = roles.Contains(RoleNames.Admin) ? RoleNames.Admin : roles.FirstOrDefault() ?? "",
-            RequestedRole = user.RequestedRole,
             EmailConfirmed = user.EmailConfirmed,
             ReferredBy = user.ReferredById is { } r ? (await users.FindByIdAsync(r.ToString()))?.DisplayName : null,
             Permissions = await permissions.For(roles),

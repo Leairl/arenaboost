@@ -6,6 +6,7 @@ import AdminOrders from "./AdminOrders";
 import AdminRoles from "./AdminRoles";
 import AdminServices from "./AdminServices";
 import AdminUsers from "./AdminUsers";
+import AdminApplications from "./AdminApplications";
 import AdminReviews from "./AdminReviews";
 import AdminMatchmakingTab from "./AdminMatchmakingTab";
 import PageHeader from "../../components/PageHeader";
@@ -16,6 +17,7 @@ export default function Admin() {
   const tabs = [
     { value: "tickets", label: "Tickets", show: can(P.adminTickets), el: <AdminOrders /> },
     { value: "services", label: "Services", show: can(P.adminServices), el: <AdminServices /> },
+    { value: "applications", label: "Applications", show: can(P.adminUsers), el: <AdminApplications /> },
     { value: "users", label: "Users", show: can(P.adminUsers), el: <AdminUsers /> },
     { value: "reviews", label: "Reviews", show: can(P.adminReviews), el: <AdminReviews /> },
     { value: "matchmaking", label: "Matchmaking", show: can(P.adminMatchmaking), el: <AdminMatchmakingTab /> },
@@ -24,7 +26,7 @@ export default function Admin() {
 
   return (
     <Flex direction="column" gap="4">
-      <PageHeader eyebrow="Admin" title="Control panel" subtitle="Tickets, services, users, reviews, Matchmaking and what each role may do." />
+      <PageHeader eyebrow="Admin" title="Control panel" subtitle="Tickets, services, applications, users, reviews, Matchmaking and what each role may do." />
       {/* emails link straight to a tab, such as ?tab=matchmaking */}
       <Tabs.Root defaultValue={tabs.find((t) => t.value === search.get("tab"))?.value ?? tabs[0]?.value}>
         <Tabs.List>

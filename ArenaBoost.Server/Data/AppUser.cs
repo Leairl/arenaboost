@@ -8,8 +8,6 @@ public class AppUser : IdentityUser<long>
     public string DisplayName { get; set; } = "";
     // coaches need it so admins can add them to the customer's Discord group
     public string? DiscordId { get; set; }
-    // Coach or Advertiser when the user asked for that role at sign-up and an admin hasn't decided yet
-    public string? RequestedRole { get; set; }
     // advertisers share /signup?ref=<code>; buyers who sign up through it are credited to them
     public string? ReferralCode { get; set; }
     public long? ReferredById { get; set; }

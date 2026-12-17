@@ -1,10 +1,5 @@
 import { Link } from "react-router";
 
-// the gold lion (public/logo-lion.png, transparent background); the sign-in page shows it. The tab icon is the same file.
-export function LogoMark({ size = 30 }: { size?: number }) {
-  return <img src="/logo-lion.png" width={size} height={size} alt="" aria-hidden="true" className="shrink-0" />;
-}
-
 // the wordmark, in the header and footer
 export default function Logo() {
   return (

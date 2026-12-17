@@ -18,6 +18,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MatchmakingSettings> MatchmakingSettings => Set<MatchmakingSettings>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<ReviewInvite> ReviewInvites => Set<ReviewInvite>();
+    public DbSet<RoleApplication> RoleApplications => Set<RoleApplication>();
+    public DbSet<SkillTest> SkillTests => Set<SkillTest>();
     public DbSet<TicketAgreement> TicketAgreements => Set<TicketAgreement>();
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
     public DbSet<TicketSession> TicketSessions => Set<TicketSession>();
@@ -32,7 +34,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.ToTable("users");
             e.Property(x => x.DisplayName).HasMaxLength(80);
             e.Property(x => x.DiscordId).HasMaxLength(64);
-            e.Property(x => x.RequestedRole).HasMaxLength(32);
             e.Property(x => x.ReferralCode).HasMaxLength(16);
             e.HasIndex(x => x.ReferralCode).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReferredById).OnDelete(DeleteBehavior.SetNull);
@@ -234,6 +235,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         ConfigureReviews(b);
         ConfigureMatchmaking(b);
+        ConfigureApplications(b);
         ConfigureEvidence(b);
     }
 
@@ -329,6 +331,50 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         });
 
         foreach (var type in new[] { typeof(MatchmakingRequest), typeof(MatchmakingSubscription), typeof(MatchmakingSettings) })
+        {
+            foreach (var p in b.Entity(type).Metadata.GetProperties())
+            {
+                p.SetColumnName(SnakeCase(p.Name));
+                if (p.ClrType.IsEnum)
+                {
+                    p.SetProviderClrType(typeof(string));
+                    p.SetMaxLength(20);
+                }
+            }
+        }
+    }
+
+    // coach and advertiser applications and coaches' skill tests: snake_case columns, enums as text
+    private static void ConfigureApplications(ModelBuilder b)
+    {
+        b.Entity<RoleApplication>(e =>
+        {
+            e.ToTable("role_applications");
+            e.Property(x => x.Role).HasMaxLength(32);
+            e.Property(x => x.Characters).HasMaxLength(1000);
+            e.Property(x => x.Experience).HasMaxLength(2000);
+            e.Property(x => x.RulesVersion).HasMaxLength(32);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.ContractVersion).HasMaxLength(32);
+            e.Property(x => x.ContractSignedName).HasMaxLength(120);
+            e.Property(x => x.IdentityNote).HasMaxLength(200);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.DecidedById).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.DiscordOnboardedById).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.IdentityVerifiedById).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.UserId, x.SubmittedAt });
+            e.HasIndex(x => new { x.Status, x.SubmittedAt });
+        });
+        b.Entity<SkillTest>(e =>
+        {
+            e.ToTable("skill_tests");
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.TestedById).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.UserId, x.TestedAt });
+        });
+
+        foreach (var type in new[] { typeof(RoleApplication), typeof(SkillTest) })
         {
             foreach (var p in b.Entity(type).Metadata.GetProperties())
             {

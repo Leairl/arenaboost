@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import type { ApplicationDto } from "../clients/ArenaBoost";
 import { AlertDialog, Badge, Button, Callout, Card, Flex, Text, TextField } from "@radix-ui/themes";
-import { accountClient, errorMessage } from "../api";
+import { accountClient, applicationClient, errorMessage } from "../api";
 import { useAuth } from "../auth/context";
 import PageHeader from "../components/PageHeader";
 import { P } from "../permissions";
@@ -39,11 +41,7 @@ export default function Profile() {
               <Badge>{user?.role}</Badge>
             </Flex>
             {user?.signedIn && !user.emailConfirmed && <ConfirmEmailNotice />}
-            {user?.requestedRole && (
-              <Callout.Root color="amber">
-                <Callout.Text>You asked to be a {user.requestedRole}. An admin will review it.</Callout.Text>
-              </Callout.Root>
-            )}
+            {user?.signedIn && user.role !== "Admin" && <ApplicationNotice />}
             <label className="flex flex-col gap-1">
               <Text size="2" weight="medium">Display name</Text>
               <TextField.Root maxLength={80} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
@@ -63,6 +61,26 @@ export default function Profile() {
       {can(P.ticketsCreate) && user?.role === "Buyer" && <Referral />}
       {user?.signedIn && <DeleteAccount email={user.email ?? ""} />}
     </>
+  );
+}
+
+// where a coach or advertiser application is, while it's open
+function ApplicationNotice() {
+  const [application, setApplication] = useState<ApplicationDto | null>(null);
+  useEffect(() => {
+    applicationClient.mine().then((a) => setApplication(a ?? null)).catch(() => setApplication(null));
+  }, []);
+  if (!application || (application.status !== "Submitted" && application.status !== "Accepted")) return null;
+  const word = application.role === "Coach" ? "coach" : "advertiser";
+  return (
+    <Callout.Root color={application.status === "Accepted" ? "green" : "amber"}>
+      <Callout.Text>
+        {application.status === "Submitted"
+          ? `Your ${word} application is being reviewed. We'll email you, usually within 1 to 3 business days. `
+          : `Your ${word} application is accepted. Finish onboarding to switch your role on. `}
+        <Link className="underline" to={`/apply/${word}`}>See where it's at</Link>
+      </Callout.Text>
+    </Callout.Root>
   );
 }
 

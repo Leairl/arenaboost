@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Callout, Flex, Select, Table, Text } from "@radix-ui/themes";
+import { Callout, Flex, Select, Table, Text } from "@radix-ui/themes";
 import type { UserDto } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage } from "../../api";
 import { useAuth } from "../../auth/context";
@@ -32,13 +32,13 @@ export default function AdminUsers() {
     run(() => adminClient.setUserRole({ userId: u.id, role }));
   }
 
-  // pending role requests first
-  const sorted = users && [...users].sort((a, b) => Number(!!b.requestedRole) - Number(!!a.requestedRole));
+  const sorted = users;
 
   return (
     <Flex direction="column" gap="3">
       <Text size="2" color="gray">
         Everyone has one role. What a role can do is set on the Roles tab. Role changes reach the user within a minute.
+        People who want to coach or advertise apply first; decide those on the Applications tab.
       </Text>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       {!users && !error && <Text color="gray">Loading users…</Text>}
@@ -51,7 +51,6 @@ export default function AdminUsers() {
               <Table.ColumnHeaderCell>Discord</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Joined</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Asked for</Table.ColumnHeaderCell>
             </Table.Row>
           </Table.Header>
           <Table.Body>
@@ -72,19 +71,6 @@ export default function AdminUsers() {
                       {roles.map((r) => <Select.Item key={r} value={r}>{r}</Select.Item>)}
                     </Select.Content>
                   </Select.Root>
-                </Table.Cell>
-                <Table.Cell>
-                  {u.requestedRole ? (
-                    <Flex gap="2" align="center">
-                      <Badge color="amber">{u.requestedRole}</Badge>
-                      <Button size="1" onClick={() => run(() => adminClient.setUserRole({ userId: u.id, role: u.requestedRole! }))}>
-                        Approve
-                      </Button>
-                      <Button size="1" variant="soft" color="gray" onClick={() => run(() => adminClient.declineRoleRequest(u.id))}>
-                        Decline
-                      </Button>
-                    </Flex>
-                  ) : <Text color="gray">—</Text>}
                 </Table.Cell>
               </Table.Row>
             ))}

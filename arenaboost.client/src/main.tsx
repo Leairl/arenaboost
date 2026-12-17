@@ -8,6 +8,7 @@ import Layout from "./Layout";
 import Home from "./pages/Home";
 import PlaceOrder from "./pages/PlaceOrder";
 import Matchmaking from "./pages/matchmaking/Matchmaking";
+import Apply from "./pages/Apply";
 import ReviewInvite from "./pages/ReviewInvite";
 import TrackOrder from "./pages/TrackOrder";
 import MyTickets from "./pages/MyTickets";
@@ -51,6 +52,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="profile" element={<RequirePermission><Profile /></RequirePermission>} />
               <Route path="matchmaking" element={<Matchmaking />} />
               <Route path="review/:token" element={<ReviewInvite />} />
+              <Route path="apply/:role" element={<Apply />} />
               <Route path="track" element={<TrackOrder />} />
               <Route path="track/:code" element={<TrackOrder />} />
               <Route path="policy" element={<Policy />} />

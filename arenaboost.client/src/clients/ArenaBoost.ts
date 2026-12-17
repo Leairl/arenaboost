@@ -1200,33 +1200,29 @@ export class AdminClient {
         return Promise.resolve<UserDto>(null as any);
     }
 
-    declineRoleRequest(userId: number | undefined): Promise<UserDto> {
-        let url_ = this.baseUrl + "/api/Admin/DeclineRoleRequest?";
-        if (userId === null)
-            throw new globalThis.Error("The parameter 'userId' cannot be null.");
-        else if (userId !== undefined)
-            url_ += "userId=" + encodeURIComponent("" + userId) + "&";
+    getApplications(): Promise<ApplicationAdminDto[]> {
+        let url_ = this.baseUrl + "/api/Admin/GetApplications";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
-            method: "POST",
+            method: "GET",
             headers: {
                 "Accept": "application/json"
             }
         };
 
         return this.http.fetch(url_, options_).then((_response: Response) => {
-            return this.processDeclineRoleRequest(_response);
+            return this.processGetApplications(_response);
         });
     }
 
-    protected processDeclineRoleRequest(response: Response): Promise<UserDto> {
+    protected processGetApplications(response: Response): Promise<ApplicationAdminDto[]> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
             return response.text().then((_responseText) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as UserDto;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ApplicationAdminDto[];
             return result200;
             });
         } else if (status !== 200 && status !== 204) {
@@ -1234,7 +1230,118 @@ export class AdminClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
             });
         }
-        return Promise.resolve<UserDto>(null as any);
+        return Promise.resolve<ApplicationAdminDto[]>(null as any);
+    }
+
+    decideApplication(request: DecideApplicationRequest): Promise<boolean> {
+        let url_ = this.baseUrl + "/api/Admin/DecideApplication";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDecideApplication(_response);
+        });
+    }
+
+    protected processDecideApplication(response: Response): Promise<boolean> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as boolean;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<boolean>(null as any);
+    }
+
+    completeOnboardingStep(request: CompleteOnboardingStepRequest): Promise<boolean> {
+        let url_ = this.baseUrl + "/api/Admin/CompleteOnboardingStep";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCompleteOnboardingStep(_response);
+        });
+    }
+
+    protected processCompleteOnboardingStep(response: Response): Promise<boolean> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as boolean;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<boolean>(null as any);
+    }
+
+    recordSkillTest(request: RecordSkillTestRequest): Promise<boolean> {
+        let url_ = this.baseUrl + "/api/Admin/RecordSkillTest";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRecordSkillTest(_response);
+        });
+    }
+
+    protected processRecordSkillTest(response: Response): Promise<boolean> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as boolean;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<boolean>(null as any);
     }
 
     getRoles(): Promise<RolesDto> {
@@ -1305,6 +1412,157 @@ export class AdminClient {
             });
         }
         return Promise.resolve<RolesDto>(null as any);
+    }
+}
+
+export class ApplicationClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    terms(): Promise<ApplicationTermsDto> {
+        let url_ = this.baseUrl + "/api/Application/Terms";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processTerms(_response);
+        });
+    }
+
+    protected processTerms(response: Response): Promise<ApplicationTermsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ApplicationTermsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ApplicationTermsDto>(null as any);
+    }
+
+    mine(): Promise<ApplicationDto> {
+        let url_ = this.baseUrl + "/api/Application/Mine";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processMine(_response);
+        });
+    }
+
+    protected processMine(response: Response): Promise<ApplicationDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ApplicationDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ApplicationDto>(null as any);
+    }
+
+    submit(request: SubmitApplicationRequest): Promise<ApplicationDto> {
+        let url_ = this.baseUrl + "/api/Application/Submit";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSubmit(_response);
+        });
+    }
+
+    protected processSubmit(response: Response): Promise<ApplicationDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ApplicationDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ApplicationDto>(null as any);
+    }
+
+    signContract(request: SignContractRequest): Promise<ApplicationDto> {
+        let url_ = this.baseUrl + "/api/Application/SignContract";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSignContract(_response);
+        });
+    }
+
+    protected processSignContract(response: Response): Promise<ApplicationDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ApplicationDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ApplicationDto>(null as any);
     }
 }
 
@@ -2845,7 +3103,6 @@ export interface CurrentUserDto {
     displayName?: string;
     discordId?: string | undefined;
     role?: string;
-    requestedRole?: string | undefined;
     emailConfirmed?: boolean;
     referredBy?: string | undefined;
     permissions?: string[];
@@ -2856,7 +3113,6 @@ export interface RegisterRequest {
     password: string;
     displayName: string;
     discordId?: string | undefined;
-    requestedRole?: string | undefined;
     referralCode?: string | undefined;
 }
 
@@ -3151,7 +3407,6 @@ export interface UserDto {
     displayName?: string;
     discordId?: string | undefined;
     role?: string;
-    requestedRole?: string | undefined;
     referredBy?: string | undefined;
     createdAt?: string;
 }
@@ -3159,6 +3414,66 @@ export interface UserDto {
 export interface SetUserRoleRequest {
     userId?: number;
     role: string;
+}
+
+export interface ApplicationAdminDto {
+    application?: ApplicationDto;
+    userId?: number;
+    displayName?: string;
+    email?: string;
+    discordId?: string | undefined;
+    currentRole?: string;
+    decidedBy?: string | undefined;
+    identityNote?: string | undefined;
+    tests?: SkillTestDto[];
+}
+
+export interface ApplicationDto {
+    id?: number;
+    role?: string;
+    status?: RoleApplicationStatus;
+    rank1Titles?: number;
+    peakRating?: number | undefined;
+    characters?: string | undefined;
+    experience?: string | undefined;
+    submittedAt?: string;
+    decidedAt?: string | undefined;
+    decisionNote?: string | undefined;
+    discordOnboardedAt?: string | undefined;
+    contractSignedAt?: string | undefined;
+    contractSignedName?: string | undefined;
+    identityVerifiedAt?: string | undefined;
+    onboardedAt?: string | undefined;
+}
+
+export type RoleApplicationStatus = "Submitted" | "Accepted" | "Declined" | "Onboarded";
+
+export interface SkillTestDto {
+    id?: number;
+    testedAt?: string;
+    passed?: boolean;
+    note?: string;
+    testedBy?: string | undefined;
+}
+
+export interface DecideApplicationRequest {
+    id?: number;
+    accept?: boolean;
+    note?: string | undefined;
+}
+
+export interface CompleteOnboardingStepRequest {
+    id?: number;
+    step?: OnboardingStep;
+    note?: string | undefined;
+}
+
+export type OnboardingStep = "Discord" | "Identity";
+
+export interface RecordSkillTestRequest {
+    userId?: number;
+    passed?: boolean;
+    note: string;
 }
 
 export interface RolesDto {
@@ -3181,6 +3496,36 @@ export interface RoleDto {
 export interface SetRolePermissionsRequest {
     role: string;
     permissions?: string[];
+}
+
+export interface ApplicationTermsDto {
+    minimumRank1Titles?: number;
+    rulesVersion?: string;
+    rules?: ComplianceRuleDto[];
+    contractVersion?: string;
+    contract?: string[];
+}
+
+export interface ComplianceRuleDto {
+    text?: string;
+    coachesOnly?: boolean;
+}
+
+export interface SubmitApplicationRequest {
+    role: string;
+    rank1Titles?: number;
+    peakRating?: number | undefined;
+    characters?: string | undefined;
+    experience?: string | undefined;
+    discordId: string;
+    acceptRules?: boolean;
+    rulesVersion: string;
+}
+
+export interface SignContractRequest {
+    fullName: string;
+    agree?: boolean;
+    contractVersion: string;
 }
 
 export interface MatchmakingOfferDto {

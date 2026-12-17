@@ -89,6 +89,7 @@ builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSec
 // Matchmaking: the monthly subscription and the requests members send staff
 builder.Services.AddScoped<MembershipService>();
 builder.Services.AddScoped<MatchmakingService>();
+builder.Services.AddScoped<RoleApplicationService>();
 
 var app = builder.Build();
 

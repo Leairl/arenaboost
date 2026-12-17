@@ -1,18 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { Button, Callout, Flex, RadioCards, Text, TextField } from "@radix-ui/themes";
+import { Button, Callout, Flex, Text, TextField } from "@radix-ui/themes";
 import { accountClient, errorMessage } from "../api";
 import { useAuth } from "../auth/context";
 import AuthShell from "../components/AuthShell";
 import { safeNext } from "../auth/next";
-
-type Purpose = "Buyer" | "Coach" | "Advertiser";
-
-const purposes: { value: Purpose; title: string; detail: string }[] = [
-  { value: "Buyer", title: "Get coached", detail: "Open tickets and pay for coaching" },
-  { value: "Coach", title: "Coach", detail: "Take paid tickets; an admin approves you" },
-  { value: "Advertiser", title: "Advertise", detail: "Bring customers and earn a cut; an admin approves you" },
-];
 
 export default function SignUp() {
   const { user, setUser } = useAuth();
@@ -23,7 +15,6 @@ export default function SignUp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [purpose, setPurpose] = useState<Purpose>("Buyer");
   const [discordId, setDiscordId] = useState("");
   // an advertiser's link (/signup?ref=CODE) fills this in; buyers can also type a code they were given
   const [referralCode, setReferralCode] = useState(params.get("ref") ?? "");
@@ -46,10 +37,9 @@ export default function SignUp() {
         password,
         displayName,
         discordId: discordId || undefined,
-        requestedRole: purpose === "Buyer" ? undefined : purpose,
-        referralCode: purpose === "Buyer" ? referralCode.trim() || undefined : undefined,
+        referralCode: referralCode.trim() || undefined,
       }));
-      navigate(purpose === "Buyer" ? next : "/profile", { replace: true });
+      navigate(next, { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setSubmitting(false);
@@ -57,23 +47,10 @@ export default function SignUp() {
   }
 
   return (
-    <AuthShell title="Create your account" subtitle="It takes a minute. Coaches and advertisers are approved by an admin.">
+    <AuthShell title="Create your account" subtitle="It takes a minute.">
       <form onSubmit={submit}>
         <Flex direction="column" gap="4">
 
-          <div className="flex flex-col gap-1">
-            <Text size="2" weight="medium">I'm here to</Text>
-            <RadioCards.Root value={purpose} onValueChange={(v) => setPurpose(v as Purpose)} columns="1" size="1">
-              {purposes.map((p) => (
-                <RadioCards.Item key={p.value} value={p.value}>
-                  <Flex direction="column" width="100%">
-                    <Text weight="bold">{p.title}</Text>
-                    <Text size="1" color="gray">{p.detail}</Text>
-                  </Flex>
-                </RadioCards.Item>
-              ))}
-            </RadioCards.Root>
-          </div>
 
           <label className="flex flex-col gap-1">
             <Text size="2" weight="medium">Display name</Text>
@@ -88,19 +65,17 @@ export default function SignUp() {
           </label>
 
           <label className="flex flex-col gap-1">
-            <Text size="2" weight="medium">Discord ID{purpose === "Coach" ? "" : " (optional)"}</Text>
+            <Text size="2" weight="medium">Discord ID (optional)</Text>
             <TextField.Root maxLength={64} placeholder="name or name#1234" value={discordId}
-              onChange={(e) => setDiscordId(e.target.value)} required={purpose === "Coach"} />
+              onChange={(e) => setDiscordId(e.target.value)} />
           </label>
 
-          {purpose === "Buyer" && (
-            <label className="flex flex-col gap-1">
-              <Text size="2" weight="medium">Referral code (optional)</Text>
-              <TextField.Root maxLength={16} placeholder="From the advertiser who sent you" value={referralCode}
-                onChange={(e) => setReferralCode(e.target.value)} />
-              {params.get("ref") && <Text size="1" color="gray">Filled in from your invite link.</Text>}
-            </label>
-          )}
+          <label className="flex flex-col gap-1">
+            <Text size="2" weight="medium">Referral code (optional)</Text>
+            <TextField.Root maxLength={16} placeholder="From the advertiser who sent you" value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value)} />
+            {params.get("ref") && <Text size="1" color="gray">Filled in from your invite link.</Text>}
+          </label>
 
           <label className="flex flex-col gap-1">
             <Text size="2" weight="medium">Password</Text>

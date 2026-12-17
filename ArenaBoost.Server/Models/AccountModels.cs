@@ -16,10 +16,6 @@ public class RegisterRequest
     [StringLength(64)]
     public string? DiscordId { get; set; }
 
-    // Booster or Advertiser to ask an admin for that role; everyone starts as a Buyer
-    [StringLength(32)]
-    public string? RequestedRole { get; set; }
-
     // an advertiser's code from /signup?ref=<code>
     [StringLength(16)]
     public string? ReferralCode { get; set; }
@@ -59,8 +55,6 @@ public class CurrentUserDto
     public string DisplayName { get; set; } = "";
     public string? DiscordId { get; set; }
     public string Role { get; set; } = "";
-    // a role asked for at sign-up that an admin hasn't decided yet
-    public string? RequestedRole { get; set; }
     public bool EmailConfirmed { get; set; }
     // display name of the advertiser who referred this user, if any
     public string? ReferredBy { get; set; }
