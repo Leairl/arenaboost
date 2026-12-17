@@ -4,7 +4,7 @@ public enum ServiceKind
 {
     // the buyer pays for hours of play; the rating range is a recommendation, not a promise
     Hourly,
-    // the buyer pays per rating point to reach a target rating
+    // the buyer pays to reach a target rating, priced by rating brackets: higher brackets cost more per point
     GuaranteedRating,
     // a coach plays on the buyer's account (account sharing) until they earn a title such as Gladiator or Rank 1;
     // one fixed price
@@ -22,8 +22,8 @@ public class BoostService
     // Hourly: recommended rating range; GuaranteedRating: the ratings the service covers; Pilot: not used
     public int MinRating { get; set; }
     public int MaxRating { get; set; }
-    // used by GuaranteedRating services
-    public decimal PricePerPoint { get; set; }
+    // used by GuaranteedRating services: price bands in order, from MinRating to MaxRating with no gaps
+    public List<RatingBracket> RatingBrackets { get; set; } = [];
     // used by Hourly services
     public decimal PricePerHour { get; set; }
     // used by Pilot services: the whole price

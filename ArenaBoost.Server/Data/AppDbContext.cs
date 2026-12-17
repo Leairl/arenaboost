@@ -1,7 +1,9 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace ArenaBoost.Server.Data;
 
@@ -96,7 +98,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Kind).HasColumnName("kind").HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.MinRating).HasColumnName("min_rating");
             e.Property(x => x.MaxRating).HasColumnName("max_rating");
-            e.Property(x => x.PricePerPoint).HasColumnName("price_per_point").HasPrecision(10, 4);
+            // a small list read with the service, so it lives in the row as JSON
+            e.Property(x => x.RatingBrackets).HasColumnName("rating_brackets").HasColumnType("jsonb")
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<List<RatingBracket>>(v, (JsonSerializerOptions?)null) ?? new List<RatingBracket>(),
+                    new ValueComparer<List<RatingBracket>>(
+                        (a, b) => JsonSerializer.Serialize(a, (JsonSerializerOptions?)null) == JsonSerializer.Serialize(b, (JsonSerializerOptions?)null),
+                        v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null).GetHashCode(),
+                        v => JsonSerializer.Deserialize<List<RatingBracket>>(JsonSerializer.Serialize(v, (JsonSerializerOptions?)null), (JsonSerializerOptions?)null)!));
             e.Property(x => x.PricePerHour).HasColumnName("price_per_hour").HasPrecision(10, 2);
             e.Property(x => x.FixedPrice).HasColumnName("fixed_price").HasPrecision(10, 2);
             e.Property(x => x.IsActive).HasColumnName("is_active");
@@ -106,9 +116,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // sample catalog; replace with your real services. No Blitz for now.
             var seeded = new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero);
             e.HasData(
-                new BoostService { Id = 1, Game = "World of Warcraft", Name = "2v2 Guaranteed rating", Description = "We get you to the target rating in the 2v2 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.10m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.12m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating coaching in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, PricePerPoint = 0.15m, IsActive = false, CreatedAt = seeded },
+                new BoostService { Id = 1, Game = "World of Warcraft", Name = "2v2 Guaranteed rating", Description = "We get you to the target rating in the 2v2 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2300, RatingBrackets = [new() { From = 0, To = 1400, PricePerPoint = 0.016m }, new() { From = 1400, To = 1600, PricePerPoint = 0.09m }, new() { From = 1600, To = 1800, PricePerPoint = 0.12m }, new() { From = 1800, To = 2000, PricePerPoint = 0.19m }, new() { From = 2000, To = 2100, PricePerPoint = 0.28m }, new() { From = 2100, To = 2200, PricePerPoint = 0.38m }, new() { From = 2200, To = 2300, PricePerPoint = 0.52m }], IsActive = true, CreatedAt = seeded },
+                new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2300, RatingBrackets = [new() { From = 0, To = 1400, PricePerPoint = 0.02m }, new() { From = 1400, To = 1600, PricePerPoint = 0.10m }, new() { From = 1600, To = 1800, PricePerPoint = 0.19m }, new() { From = 1800, To = 2000, PricePerPoint = 0.33m }, new() { From = 2000, To = 2100, PricePerPoint = 0.37m }, new() { From = 2100, To = 2200, PricePerPoint = 0.55m }, new() { From = 2200, To = 2300, PricePerPoint = 0.75m }], IsActive = true, CreatedAt = seeded },
+                new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating coaching in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, RatingBrackets = [new() { From = 0, To = 2100, PricePerPoint = 0.15m }], IsActive = false, CreatedAt = seeded },
                 new BoostService { Id = 4, Game = "World of Warcraft", Name = "2v2 Hourly", Description = "Play 2v2 with a coach, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2400, PricePerHour = 20m, IsActive = true, CreatedAt = seeded },
                 new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Play 3v3 with coaches, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded },
                 // pilots start hidden with no price: set the price in Admin → Services, then put them on sale

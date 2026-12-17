@@ -55,7 +55,7 @@ At sign-up, people can ask to be a Coach or an Advertiser. They stay Buyers unti
 
 **Admin area** (`/admin`), each tab needing its permission:
 - **Tickets:** every ticket. **Manage** shows contact details, coach requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
-- **Services:** hourly (price per hour, recommended rating range) or guaranteed rating (price per point, rating range). Add, edit, or take off sale.
+- **Services:** hourly (price per hour, recommended rating range) or guaranteed rating (price brackets: each point costs its bracket's rate, and the brackets set the rating range). Add, edit, or take off sale.
 - **Users:** change roles and approve role requests.
 - **Roles:** the role × permission grid.
 

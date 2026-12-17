@@ -466,8 +466,12 @@ public class OrderService(
                 throw new OrderValidationException("Target rating must be higher than current rating.");
             if (request.CurrentRating < service.MinRating || t > service.MaxRating)
                 throw new OrderValidationException($"{service.Name} covers ratings {service.MinRating} to {service.MaxRating}.");
+            // a climb starts and ends on the price brackets' edges, so it's always priced in whole brackets
+            if (!RatingPricing.IsEdge(service.RatingBrackets, request.CurrentRating) || !RatingPricing.IsEdge(service.RatingBrackets, t))
+                throw new OrderValidationException(
+                    $"Choose a current and target rating from {string.Join(", ", service.RatingBrackets.Select(b => b.From).Append(service.MaxRating))}.");
             target = t;
-            price = (t - request.CurrentRating) * service.PricePerPoint;
+            price = RatingPricing.Price(service.RatingBrackets, request.CurrentRating, t);
         }
         price = Math.Round(price, 2);
 

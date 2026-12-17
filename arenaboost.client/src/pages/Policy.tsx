@@ -4,8 +4,8 @@ import { Callout, Flex, Text } from "@radix-ui/themes";
 import PageHeader from "../components/PageHeader";
 
 // keep in step with ServicePolicy.Version on the server; change both whenever this text changes
-export const POLICY_VERSION = "2026-12-07";
-const updated = "December 7, 2026";
+export const POLICY_VERSION = "2026-12-17";
+const updated = "December 17, 2026";
 
 const contents = [
   { id: "customer-first", title: "Customer first" },
@@ -28,7 +28,7 @@ export default function Policy() {
   return (
     <div className="max-w-3xl">
       <PageHeader eyebrow="Service policy" title="Our promise to you"
-        subtitle={<>How ConquestCoaching works, what you can expect from us, and what we agree to when you pay. Last updated {updated}.</>} />
+        subtitle={<>How ConquestCoaching works, what you can expect from us, and what we agree to when you pay.<span className="block mt-2 text-sm">Last updated {updated}.</span></>} />
 
       <Callout.Root color="amber" variant="surface" mb="5">
         <Callout.Text>
@@ -71,6 +71,11 @@ export default function Policy() {
             <li>the price you paid, which won't change.</li>
           </ul>
           <p>
+            Guaranteed rating is priced by the rating you gain. The ladder is split into brackets (such as 1400–1600
+            and 1600–1800), each with its own price, and higher brackets cost more. Your climb starts and ends on a
+            bracket's edge, and its price is the total of the brackets in between. You see it before you pay.
+          </p>
+          <p>
             We're bound to deliver what the ticket says. You're bound by the points under{" "}
             <a href="#your-part">What we ask of you</a>. Before you pay, you confirm that you've read and accepted this
             policy, and we record the date and the version you accepted on your ticket.
@@ -80,7 +85,7 @@ export default function Policy() {
         <Section id="quality" n={3} title="Quality of service">
           <p>
             We offer the highest quality coaching we can. Every coach is approved by our admins before they can take a
-            ticket, and our lead coaches, Dopamine and Awaken, have played at an elite level for years. We keep refining how we work so that
+            ticket, and our lead coaches have played at an elite level for years. We keep refining how we work so that
             you get started sooner and reach your goal faster, without cutting corners.
           </p>
         </Section>
@@ -111,8 +116,9 @@ export default function Policy() {
             <li><strong>Before your coaching starts:</strong> cancel for a full refund.</li>
             <li><strong>Hourly tickets:</strong> hours you haven't played yet are refunded.</li>
             <li>
-              <strong>Guaranteed rating:</strong> if we can't reach your target, we refund the rating points we didn't
-              reach, at the per-point price on your ticket.
+              <strong>Guaranteed rating:</strong> if we can't reach your target, we refund the brackets we didn't
+              complete, at the prices when you ordered. A bracket we've started but not finished is refunded for the
+              share of it we didn't reach.
             </li>
           </ul>
           <p>
@@ -127,9 +133,11 @@ export default function Policy() {
             <li>Turn up for the sessions you arrange with your coach, or let them know in good time if you can't.</li>
             <li>Treat your coach with the same respect we expect them to show you.</li>
             <li>
-              If you choose account sharing, give your login only to your coach in your private Discord group, and change
-              your password once your service is finished. Never give it to anyone else, even if they say they're from
-              ConquestCoaching.
+              If you choose account sharing, you'll need to buy a new World of Warcraft game account on your Battle.net
+              account for the service. We require this to keep the service secure. Our coaches only connect through a
+              verified VPN service that only our coaches use, to protect your account and lower the risk of a ban. Give
+              your login only to your coach in your private Discord group, and change your password once your service is
+              finished. Never give it to anyone else, even if they say they're from ConquestCoaching.
             </li>
           </ul>
         </Section>

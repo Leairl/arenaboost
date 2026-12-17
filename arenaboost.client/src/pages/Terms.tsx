@@ -6,7 +6,7 @@ export default function Terms() {
   const b = business;
   return (
     <LegalPage eyebrow="Legal" title="Terms of use"
-      intro={<>The rules for using ConquestCoaching, run by {b.legalName}. By creating an account or paying for a ticket you agree to them.</>}>
+      intro={<>The rules for using ConquestCoaching. By creating an account or paying for a ticket you agree to them.</>}>
       <LegalSection title="1. Who can use the site">
         <p>
           You must be at least 18, or the age of majority where you live, to create an account or pay for coaching. You
@@ -45,7 +45,6 @@ export default function Terms() {
         <ul>
           <li>Be respectful to coaches, customers and staff, in tickets, messages and Discord.</li>
           <li>Don't harass anyone, post anything illegal, or try to get round payment.</li>
-          <li>Don't try to break, overload or get unauthorised access to the site.</li>
           <li>Coaches and advertisers also follow the rules we give them when we approve their role.</li>
         </ul>
         <p>We may suspend or close accounts that break these rules. Paid, unfinished tickets are then handled under the service policy.</p>
