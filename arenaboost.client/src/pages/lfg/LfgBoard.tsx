@@ -11,7 +11,7 @@ import Paginator from "../../components/Paginator";
 const PAGE_SIZE = 25;
 const ANY = "any";
 
-// every active, verified posting; anyone can browse it
+// every active posting; anyone can browse it
 export default function LfgBoard({ catalog }: { catalog: LfgCatalogDto | null }) {
   const [bracket, setBracket] = useState<LfgBracket | typeof ANY>(ANY);
   const [role, setRole] = useState<LfgRole | typeof ANY>(ANY);

@@ -41,7 +41,7 @@ public static class Permissions
         new(AdminUsers, "Admin", "Change users' roles and decide role requests"),
         new(AdminRoles, "Admin", "Change which permissions each role has"),
         new(AdminReviews, "Admin", "Hide or show customer reviews"),
-        new(LfgUse, "LFG", "Link Battle.net, post characters and queue for arena partners"),
+        new(LfgUse, "LFG", "Add characters, post them and queue for arena partners"),
         new(AdminLfg, "Admin", "See LFG groups, set up their Discord, and set the LFG membership price"),
     ];
 

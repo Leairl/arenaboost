@@ -19,7 +19,7 @@ export function LfgListHeader() {
   );
 }
 
-// one posting on the LFG board: the verified character, the rating it's matched on, who it queues with
+// one posting on the LFG board: the character and the ratings its player entered, the rating it's matched on, who it queues with
 export default function LfgPostingRow({ posting, catalog, actions }: {
   posting: LfgPostingDto;
   catalog: LfgCatalogDto | null;
@@ -30,7 +30,6 @@ export default function LfgPostingRow({ posting, catalog, actions }: {
   const color = classColor(catalog, c.className);
   const best = two ? c.best2v2 : c.best3v3;
   const source = ratingSource(posting);
-  const titles = c.rankOneTitles ?? [];
 
   return (
     <article
@@ -46,15 +45,6 @@ export default function LfgPostingRow({ posting, catalog, actions }: {
               className="font-semibold truncate hover:underline" style={{ color }} title="Open the armory page">
               {c.name}
             </a>
-            <Tooltip content={`Checked with Blizzard through Battle.net ${timeAgo(c.pvpCheckedAt)}`}>
-              <span className="lfg-verified" aria-label="Verified with Battle.net">✓</span>
-            </Tooltip>
-            {!!c.gladiatorCount && <Badge size="1" color="amber" variant="soft">Gladiator{c.gladiatorCount > 1 ? ` ×${c.gladiatorCount}` : ""}</Badge>}
-            {titles.length > 0 && (
-              <Tooltip content={titles.join(", ")}>
-                <Badge size="1" color="orange" variant="solid">R1{titles.length > 1 ? ` ×${titles.length}` : ""}</Badge>
-              </Tooltip>
-            )}
           </Flex>
           <Flex align="center" gap="2" mt="1" className="text-[13px] text-white/60 min-w-0">
             <span className="truncate">{posting.spec} {c.className}</span>
@@ -80,7 +70,7 @@ export default function LfgPostingRow({ posting, catalog, actions }: {
       <div className="hidden @3xl:block text-right">
         <div className="text-xl font-bold tabular-nums leading-tight">{posting.matchRating || <span className="text-white/40 text-base font-medium">Unrated</span>}</div>
         <div className="text-xs text-white/45 whitespace-nowrap">{source}</div>
-        {!!best && <div className="text-xs text-white/35 whitespace-nowrap">best {best}</div>}
+        {!!best && <div className="text-xs text-white/35 whitespace-nowrap">XP {best}</div>}
       </div>
 
       {/* queues with */}
@@ -100,9 +90,7 @@ function ratingSource(p: LfgPostingDto): string {
   const c = p.character!;
   const current = p.bracket === "TwoVsTwo" ? c.rating2v2 : c.rating3v3;
   if (!p.matchRating) return "no rating yet";
-  if (current) return "this season";
-  if (c.shuffleRatings?.[p.spec ?? ""]) return "Solo Shuffle";
-  return "best ever";
+  return current ? "CR" : "XP (best ever)";
 }
 
 // the compositions: the first two, then how many more; all of them on hover

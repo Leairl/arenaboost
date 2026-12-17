@@ -1,8 +1,8 @@
 using ArenaBoost.Server.Services;
 namespace ArenaBoost.Server.Data;
 
-// LFG: players find arena partners. Everything a posting says about a character comes from Blizzard's API for a
-// character on the player's own linked Battle.net account, so it can't be made up.
+// LFG: players find arena partners. Players add their own characters and enter their ratings: current rating
+// this season (CR) and the highest they ever reached (experience, XP). Nothing is checked with Blizzard.
 
 public enum LfgBracket
 {
@@ -18,49 +18,30 @@ public enum LfgRole
     Tank,
 }
 
-// a site account's link to one Battle.net account; proves which characters the player owns
-public class BattleNetLink
-{
-    public long UserId { get; set; }
-    // the Battle.net account id ("sub"); one Battle.net account can be linked to only one site account
-    public string BattleNetId { get; set; } = "";
-    public string BattleTag { get; set; } = "";
-    // us, eu, kr or tw
-    public string Region { get; set; } = "us";
-    public DateTimeOffset LinkedAt { get; set; }
-}
-
-// a character on a linked Battle.net account, with its PvP record as Blizzard reports it
+// a character the player added, with the ratings they entered
 public class LfgCharacter
 {
     public long Id { get; set; }
     public long UserId { get; set; }
+    // us, eu, kr or tw
     public string Region { get; set; } = "us";
-    // Blizzard's character id
-    public long BlizzardId { get; set; }
     public string Name { get; set; } = "";
+    // the realm as the player typed it, and its armory form ("Mal'Ganis" → "malganis")
     public string RealmSlug { get; set; } = "";
     public string RealmName { get; set; } = "";
     public string ClassName { get; set; } = "";
-    public string? ActiveSpec { get; set; }
-    public int Level { get; set; }
-    public string? Faction { get; set; }
-    // current-season ratings; 0 when unrated
+    // optional, so group members can add each other in game
+    public string? BattleTag { get; set; }
+    // current rating this season (CR); 0 when unrated
     public int Rating2v2 { get; set; }
     public int Rating3v3 { get; set; }
-    // Solo Shuffle rating per spec this season, as "Frost=2350;Fire=2100"
-    public string ShuffleRatings { get; set; } = "";
-    // the highest rating ever reached, from the rating achievements ("Three's Company: 2400" and so on)
+    // the highest rating the character ever reached (experience, XP); never below the current rating
     public int Best2v2 { get; set; }
     public int Best3v3 { get; set; }
-    // how many seasons the character earned Gladiator, and its Rank 1 titles (season-named Gladiator/Legend titles)
-    public int GladiatorCount { get; set; }
-    public string RankOneTitles { get; set; } = "";
-    // when the PvP record was last read from Blizzard; null until the first read
-    public DateTimeOffset? PvpCheckedAt { get; set; }
-    // false once the character is no longer on the linked Battle.net account
-    public bool OnAccount { get; set; } = true;
-    public DateTimeOffset LinkedAt { get; set; }
+    public DateTimeOffset RatingsUpdatedAt { get; set; }
+    // false once the player removed it; the row stays for the groups it was in
+    public bool Active { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public enum LfgPostingStatus
@@ -106,7 +87,7 @@ public class LfgQueueEntry
     public LfgRole Role { get; set; }
     // the queued character's spec ("Class:Spec"), which the other players' partner lists must include
     public string SpecKey { get; set; } = "";
-    // the rating matched on, taken from Blizzard when queued
+    // the rating matched on, from the ratings the player entered for the character
     public int Rating { get; set; }
     // the posting's compositions when queued
     public string Comps { get; set; } = "";

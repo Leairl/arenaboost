@@ -4,18 +4,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArenaBoost.Server.Services;
 
-// the only class that reads and writes lfg_postings. A posting's character, class and ratings come from the
-// player's verified Battle.net characters; only the spec, bracket, compositions and note are the player's choice,
-// and the spec has to be one their class has.
-public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ProfilePictureService pictures, ILogger<LfgPostingService> logger)
+// the only class that reads and writes lfg_postings. A posting is one of the player's characters (with the ratings
+// they entered) in a spec of its class, a bracket, the compositions they'd play and a note.
+public class LfgPostingService(AppDbContext db, LfgCharacterService characterStore, ProfilePictureService pictures, ILogger<LfgPostingService> logger)
 {
     public const int MaxActivePerUser = 10;
 
     public async Task<LfgPostingDto> Create(long userId, CreateLfgPostingRequest request)
     {
-        var character = await battleNet.Own(userId, request.CharacterId);
-        // the class is checked against Blizzard right now, so the posting can't claim a stale or wrong class
-        character = await battleNet.RefreshPvp(character.Id);
+        var character = await characterStore.Own(userId, request.CharacterId);
 
         var spec = LfgCatalog.Spec(character.ClassName, request.Spec.Trim())
             ?? throw new LfgException($"{character.Name} is a {character.ClassName}; pick one of that class's specs.");
@@ -79,9 +76,6 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, Prof
     }
 
     // the characters of every active posting, for the background ratings refresh
-    public Task<List<long>> ActiveCharacterIds() => db.LfgPostings.AsNoTracking()
-        .Where(p => p.Status == LfgPostingStatus.Active).Select(p => p.CharacterId).Distinct().ToListAsync();
-
     public async Task<List<LfgPostingDto>> Mine(long userId)
     {
         var list = await db.LfgPostings.AsNoTracking()
@@ -101,10 +95,10 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, Prof
 
         // region, class and the match rating live on the character, so those filters run in memory over the
         // (capped) list of active postings
-        var characters = (await battleNet.ByIds(postings.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
+        var characters = (await characterStore.ByIds(postings.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
         var filtered = postings
-            .Where(p => characters.TryGetValue(p.CharacterId, out var c) && c.OnAccount)
-            .Select(p => (p, c: characters[p.CharacterId], rating: BattleNetService.MatchRating(characters[p.CharacterId], p.Bracket, p.Spec)))
+            .Where(p => characters.TryGetValue(p.CharacterId, out var c) && c.Active)
+            .Select(p => (p, c: characters[p.CharacterId], rating: LfgCharacterService.MatchRating(characters[p.CharacterId], p.Bracket)))
             .Where(x => string.IsNullOrWhiteSpace(region) || x.c.Region == region)
             .Where(x => string.IsNullOrWhiteSpace(className) || x.c.ClassName == className)
             .Where(x => (minRating is null || x.rating >= minRating) && (maxRating is null || x.rating <= maxRating))
@@ -120,7 +114,7 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, Prof
 
     private async Task<List<LfgPostingDto>> Describe(List<LfgPosting> list, long? viewerId)
     {
-        var characters = (await battleNet.ByIds(list.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
+        var characters = (await characterStore.ByIds(list.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
         var pictureTimes = await pictures.UpdatedAt(list.Select(p => p.UserId));
         return list.Where(p => characters.ContainsKey(p.CharacterId))
             .Select(p => ToDto(p, characters[p.CharacterId], viewerId, pictureTimes.GetValueOrDefault(p.UserId))).ToList();
@@ -135,9 +129,9 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, Prof
         Comps = LfgCatalog.ParseComps(p.Comps),
         Note = p.Note,
         Status = p.Status,
-        Character = BattleNetService.ToDto(c),
+        Character = LfgCharacterService.ToDto(c),
         PictureUrl = ProfilePictureService.Url(p.UserId, pictureAt),
-        MatchRating = BattleNetService.MatchRating(c, p.Bracket, p.Spec),
+        MatchRating = LfgCharacterService.MatchRating(c, p.Bracket),
         Mine = viewerId == p.UserId,
         CreatedAt = p.CreatedAt,
     };

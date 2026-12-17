@@ -1449,8 +1449,8 @@ export class LfgClient {
         return Promise.resolve<LfgMeDto>(null as any);
     }
 
-    refreshCharacter(request: LfgIdRequest): Promise<LfgCharacterDto> {
-        let url_ = this.baseUrl + "/api/Lfg/RefreshCharacter";
+    saveCharacter(request: SaveLfgCharacterRequest): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/SaveCharacter";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(request);
@@ -1465,17 +1465,17 @@ export class LfgClient {
         };
 
         return this.http.fetch(url_, options_).then((_response: Response) => {
-            return this.processRefreshCharacter(_response);
+            return this.processSaveCharacter(_response);
         });
     }
 
-    protected processRefreshCharacter(response: Response): Promise<LfgCharacterDto> {
+    protected processSaveCharacter(response: Response): Promise<LfgMeDto> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
             return response.text().then((_responseText) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgCharacterDto;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
             return result200;
             });
         } else if (status !== 200 && status !== 204) {
@@ -1483,7 +1483,44 @@ export class LfgClient {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
             });
         }
-        return Promise.resolve<LfgCharacterDto>(null as any);
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    removeCharacter(request: LfgIdRequest): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/RemoveCharacter";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRemoveCharacter(_response);
+        });
+    }
+
+    protected processRemoveCharacter(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
     }
 
     createPosting(request: CreateLfgPostingRequest): Promise<LfgPostingDto> {
@@ -3536,28 +3573,18 @@ export interface LfgCharacterDto {
     realmName?: string;
     region?: string;
     className?: string;
-    activeSpec?: string | undefined;
-    level?: number;
-    faction?: string | undefined;
+    battleTag?: string | undefined;
     rating2v2?: number;
     rating3v3?: number;
-    shuffleRatings?: { [key: string]: number; };
     best2v2?: number;
     best3v3?: number;
-    gladiatorCount?: number;
-    rankOneTitles?: string[];
-    pvpCheckedAt?: string | undefined;
-    onAccount?: boolean;
+    ratingsUpdatedAt?: string;
     armoryUrl?: string;
 }
 
 export type LfgBoardSort = "Newest" | "Rating";
 
 export interface LfgMeDto {
-    blizzardEnabled?: boolean;
-    battleTag?: string | undefined;
-    region?: string | undefined;
-    linkedAt?: string | undefined;
     characters?: LfgCharacterDto[];
     postings?: LfgPostingDto[];
     queue?: LfgQueueEntryDto[];
@@ -3588,6 +3615,19 @@ export interface LfgSubscriptionDto {
     currentPeriodEnd?: string | undefined;
     cancelAtPeriodEnd?: boolean;
     exempt?: boolean;
+}
+
+export interface SaveLfgCharacterRequest {
+    id?: number | undefined;
+    name: string;
+    realm: string;
+    region: string;
+    className: string;
+    battleTag?: string | undefined;
+    rating2v2?: number;
+    rating3v3?: number;
+    best2v2?: number;
+    best3v3?: number;
 }
 
 export interface LfgIdRequest {

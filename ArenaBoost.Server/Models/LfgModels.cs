@@ -37,7 +37,7 @@ public class LfgCompDto
     public List<LfgSlot> Slots { get; set; } = [];
 }
 
-// a character on the player's linked Battle.net account, with what Blizzard says about its PvP
+// a character the player added, with the ratings they entered
 public class LfgCharacterDto
 {
     public long Id { get; set; }
@@ -45,20 +45,36 @@ public class LfgCharacterDto
     public string RealmName { get; set; } = "";
     public string Region { get; set; } = "";
     public string ClassName { get; set; } = "";
-    public string? ActiveSpec { get; set; }
-    public int Level { get; set; }
-    public string? Faction { get; set; }
+    public string? BattleTag { get; set; }
+    // current rating this season (CR)
     public int Rating2v2 { get; set; }
     public int Rating3v3 { get; set; }
-    public Dictionary<string, int> ShuffleRatings { get; set; } = [];
+    // highest rating ever (XP)
     public int Best2v2 { get; set; }
     public int Best3v3 { get; set; }
-    public int GladiatorCount { get; set; }
-    public List<string> RankOneTitles { get; set; } = [];
-    public DateTimeOffset? PvpCheckedAt { get; set; }
-    public bool OnAccount { get; set; }
+    public DateTimeOffset RatingsUpdatedAt { get; set; }
     // link to the character's public armory page
     public string ArmoryUrl { get; set; } = "";
+}
+
+// adds a character (no Id) or changes one of the player's own
+public class SaveLfgCharacterRequest
+{
+    public long? Id { get; set; }
+    [Required, StringLength(12)]
+    public string Name { get; set; } = "";
+    [Required, StringLength(40)]
+    public string Realm { get; set; } = "";
+    [Required, StringLength(4)]
+    public string Region { get; set; } = "us";
+    [Required, StringLength(40)]
+    public string ClassName { get; set; } = "";
+    [StringLength(64)]
+    public string? BattleTag { get; set; }
+    public int Rating2v2 { get; set; }
+    public int Rating3v3 { get; set; }
+    public int Best2v2 { get; set; }
+    public int Best3v3 { get; set; }
 }
 
 public class LfgPostingDto
@@ -123,10 +139,6 @@ public class LfgSubscriptionDto
 
 public class LfgMeDto
 {
-    public bool BlizzardEnabled { get; set; }
-    public string? BattleTag { get; set; }
-    public string? Region { get; set; }
-    public DateTimeOffset? LinkedAt { get; set; }
     public List<LfgCharacterDto> Characters { get; set; } = [];
     public List<LfgPostingDto> Postings { get; set; } = [];
     public List<LfgQueueEntryDto> Queue { get; set; } = [];

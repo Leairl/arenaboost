@@ -10,14 +10,13 @@ namespace ArenaBoost.Server.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 public class LfgController(
-    BattleNetService battleNet,
+    LfgCharacterService characterStore,
     LfgPostingService postings,
     LfgQueueService queue,
     LfgPaywallService paywall,
     ProfilePictureService pictures,
     AccountService accounts,
     PermissionService permissions,
-    IConfiguration config,
     ILogger<LfgController> logger) : AppControllerBase(logger)
 {
     // classes, specs, compositions and regions, for the forms and filters
@@ -31,7 +30,7 @@ public class LfgController(
             Specs = c.Specs.Select(s => new LfgSpecDto { Key = LfgCatalog.SpecKey(c.Name, s.Name), Name = s.Name, Role = s.Role }).ToList(),
         }).ToList(),
         Comps = LfgCatalog.Comps.Select(c => new LfgCompDto { Key = c.Key, Bracket = c.Bracket, Label = c.Label, Slots = c.Slots.ToList() }).ToList(),
-        Regions = BattleNetRegions.All.ToList(),
+        Regions = LfgRegions.All.ToList(),
         DefaultRatingRange = queue.DefaultRatingRange,
         RatingRanges = LfgQueueService.Ranges.ToList(),
     });
@@ -48,61 +47,30 @@ public class LfgController(
             return Ok(new LfgBoardDto { Items = items, Total = total, Queued2v2 = two, Queued3v3 = three });
         }, "load the LFG board");
 
-    // the player's Battle.net link, characters and postings
+    // the player's characters and postings
     [HttpGet("Me")]
     [HasPermission(Permissions.LfgUse)]
     public Task<ActionResult<LfgMeDto>> Me() =>
         Run<LfgMeDto>(async () => Ok(await Describe(MyId())), "load your LFG details");
 
-    // starts the Battle.net sign-in; the browser goes here directly, not through the API client
-    [HttpGet("ConnectBattleNet")]
+    // adds a character (no Id) or changes one of the player's own: name, realm, class and the ratings they enter
+    [HttpPost("SaveCharacter")]
     [HasPermission(Permissions.LfgUse)]
-    [ApiExplorerSettings(IgnoreApi = true)]
-    public IActionResult ConnectBattleNet(string region = "us")
-    {
-        try
+    public Task<ActionResult<LfgMeDto>> SaveCharacter(SaveLfgCharacterRequest request) =>
+        Run<LfgMeDto>(async () =>
         {
-            return Redirect(battleNet.StartLink(MyId(), region.ToLowerInvariant(), CallbackUrl()));
-        }
-        catch (LfgException ex)
-        {
-            return Redirect($"/lfg?error={Uri.EscapeDataString(ex.Message)}");
-        }
-    }
+            await characterStore.Save(MyId(), request);
+            return Ok(await Describe(MyId()));
+        }, "save a character");
 
-    // Battle.net sends the player back here (register this URL on the Blizzard client)
-    [HttpGet("BattleNetCallback")]
+    [HttpPost("RemoveCharacter")]
     [HasPermission(Permissions.LfgUse)]
-    [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> BattleNetCallback(string? code, string? state, string? error)
-    {
-        if (error is not null || code is null || state is null)
-            return Redirect($"/lfg?error={Uri.EscapeDataString("Battle.net sign-in was cancelled.")}");
-        try
+    public Task<ActionResult<LfgMeDto>> RemoveCharacter(LfgIdRequest request) =>
+        Run<LfgMeDto>(async () =>
         {
-            var count = await battleNet.CompleteLink(MyId(), state, code, CallbackUrl());
-            return Redirect($"/lfg?linked={count}");
-        }
-        catch (Exception ex) when (ex is LfgException or BlizzardUnavailableException)
-        {
-            return Redirect($"/lfg?error={Uri.EscapeDataString(ex.Message)}");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to link a Battle.net account");
-            return Redirect($"/lfg?error={Uri.EscapeDataString("Linking Battle.net failed. Please try again.")}");
-        }
-    }
-
-    // reads a character's PvP record from Blizzard again
-    [HttpPost("RefreshCharacter")]
-    [HasPermission(Permissions.LfgUse)]
-    public Task<ActionResult<LfgCharacterDto>> RefreshCharacter(LfgIdRequest request) =>
-        Run<LfgCharacterDto>(async () =>
-        {
-            var mine = await battleNet.Own(MyId(), request.Id);
-            return Ok(BattleNetService.ToDto(await battleNet.RefreshPvp(mine.Id, force: true)));
-        }, "refresh a character");
+            await characterStore.Remove(MyId(), request.Id);
+            return Ok(await Describe(MyId()));
+        }, "remove a character");
 
     [HttpPost("CreatePosting")]
     [HasPermission(Permissions.LfgUse)]
@@ -273,23 +241,14 @@ public class LfgController(
 
     private async Task<LfgMeDto> Describe(long userId)
     {
-        var link = await battleNet.Link(userId);
         return new LfgMeDto
         {
-            BlizzardEnabled = battleNet.Enabled,
-            BattleTag = link?.BattleTag,
-            Region = link?.Region,
-            LinkedAt = link?.LinkedAt,
-            Characters = (await battleNet.Characters(userId)).Select(BattleNetService.ToDto).ToList(),
+            Characters = (await characterStore.Characters(userId)).Select(LfgCharacterService.ToDto).ToList(),
             Postings = await postings.Mine(userId),
             Queue = await queue.Mine(userId),
             Subscription = await paywall.Status(userId, await IsLfgAdmin()),
         };
     }
-
-    // the public address when set, so it matches the redirect URI registered with Blizzard
-    private string CallbackUrl() =>
-        $"{(string.IsNullOrWhiteSpace(config["App:PublicUrl"]) ? $"{Request.Scheme}://{Request.Host}" : config["App:PublicUrl"]!.TrimEnd('/'))}/api/Lfg/BattleNetCallback";
 
     private async Task<bool> IsLfgAdmin() => (await permissions.For(User)).Contains(Permissions.AdminLfg);
 

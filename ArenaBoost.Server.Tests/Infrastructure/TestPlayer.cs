@@ -17,7 +17,6 @@ public class TestPlayer
 
     private readonly HttpClient http;
     public string Name { get; }
-    public long UserId { get; private set; }
     public List<TestCharacter> Characters { get; private set; } = [];
 
     private TestPlayer(HttpClient http, string name)
@@ -26,7 +25,7 @@ public class TestPlayer
         Name = name;
     }
 
-    // a new buyer account, signed in, with these characters on its Battle.net account in this region
+    // a new buyer account, signed in, that has added these characters in this region
     public static async Task<TestPlayer> Create(LfgAppFactory app, string region, params TestCharacter[] characters)
     {
         var n = Interlocked.Increment(ref next);
@@ -40,24 +39,36 @@ public class TestPlayer
             DiscordId = $"player{n}",
         }, Json);
         await Ok(register);
-        await player.Link(app, region, characters);
+        foreach (var c in characters) await Ok(await player.TrySave(c, region));
+        player.Characters = characters.ToList();
         return player;
     }
 
     public static Task<TestPlayer> Create(LfgAppFactory app, params TestCharacter[] characters) => Create(app, "us", characters);
 
-    // the Battle.net sign-in, as the browser does it: ConnectBattleNet → (Battle.net) → BattleNetCallback → /lfg
-    public async Task Link(LfgAppFactory app, string region, params TestCharacter[] characters)
+    // adds the character, or saves its current ratings when it's already added
+    public async Task<HttpResponseMessage> TrySave(TestCharacter c, string region = "us")
     {
-        app.Blizzard.Next(characters);
-        var start = await http.GetAsync($"/api/Lfg/ConnectBattleNet?region={region}");
-        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
-        var callback = start.Headers.Location!;
-        UserId = long.Parse(System.Web.HttpUtility.ParseQueryString(callback.Query)["code"]!["script-".Length..]);
-        var done = await http.GetAsync(callback.PathAndQuery);
-        Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
-        Assert.Equal($"/lfg?linked={characters.Length}", done.Headers.Location!.OriginalString);
-        Characters = characters.ToList();
+        var existing = (await Me()).Characters.SingleOrDefault(x => x.Name == c.Name);
+        return await http.PostAsJsonAsync("/api/Lfg/SaveCharacter", new SaveLfgCharacterRequest
+        {
+            Id = existing?.Id,
+            Name = c.Name,
+            Realm = c.Realm,
+            Region = existing?.Region ?? region,
+            ClassName = c.ClassName,
+            BattleTag = c.BattleTag,
+            Rating2v2 = c.Rating2v2,
+            Rating3v3 = c.Rating3v3,
+            Best2v2 = c.Best2v2,
+            Best3v3 = c.Best3v3,
+        }, Json);
+    }
+
+    public async Task<LfgCharacterDto> Save(TestCharacter c)
+    {
+        await Ok(await TrySave(c));
+        return await Character(c);
     }
 
     public HttpClient Http => http;
@@ -119,12 +130,6 @@ public class TestPlayer
 
     public async Task<LfgGroupDto> Respond(long groupId, bool accept) =>
         await Read<LfgGroupDto>(await http.PostAsJsonAsync("/api/Lfg/RespondToGroup", new LfgRespondRequest { GroupId = groupId, Accept = accept }, Json));
-
-    public async Task<LfgCharacterDto> Refresh(TestCharacter c)
-    {
-        var id = (await Character(c)).Id;
-        return await Read<LfgCharacterDto>(await http.PostAsJsonAsync("/api/Lfg/RefreshCharacter", new LfgIdRequest { Id = id }, Json));
-    }
 
     public async Task<LfgBoardDto> Board(string query = "") => await Read<LfgBoardDto>(await http.GetAsync($"/api/Lfg/Board?pageSize=100&{query}"));
 
