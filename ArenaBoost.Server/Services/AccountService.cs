@@ -119,9 +119,15 @@ public class AccountService(
         if (user is null) return;
         var token = Encode(await users.GeneratePasswordResetTokenAsync(user));
         var link = $"{SiteLinks.Base(config)}/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={token}";
-        email.Enqueue(new EmailMessage(user.Email!, "Reset your ConquestCoaching password",
-            $"Hi {user.DisplayName},\n\nSomeone (hopefully you) asked to reset your password. Choose a new one here:\n{link}\n\n"
-            + "The link works once and expires in a day. If you didn't ask for this, ignore this email; your password stays the same.\n\n— ConquestCoaching"));
+        email.Enqueue(new EmailContent
+        {
+            Greeting = $"Hi {user.DisplayName},",
+            Heading = "Reset your password",
+            Paragraphs = ["Someone (hopefully you) asked to reset your ConquestCoaching password. Choose a new one here:"],
+            ButtonLabel = "Choose a new password",
+            ButtonUrl = link,
+            Footnote = "The link works once and expires in a day. If you didn't ask for this, ignore this email; your password stays the same.",
+        }.To(user.Email!, "Reset your ConquestCoaching password"));
         logger.LogInformation("Password reset requested for user {UserId}", user.Id);
     }
 
@@ -153,9 +159,79 @@ public class AccountService(
     {
         var token = Encode(await users.GenerateEmailConfirmationTokenAsync(user));
         var link = $"{SiteLinks.Base(config)}/confirm-email?user={user.Id}&token={token}";
-        email.Enqueue(new EmailMessage(user.Email!, "Confirm your ConquestCoaching email",
-            $"Hi {user.DisplayName},\n\nWelcome to ConquestCoaching! Confirm your email address so we can reach you about your tickets:\n{link}\n\n"
-            + "If you didn't sign up, ignore this email.\n\n— ConquestCoaching"));
+        email.Enqueue(new EmailContent
+        {
+            Greeting = $"Hi {user.DisplayName},",
+            Heading = "Welcome to ConquestCoaching",
+            Paragraphs = ["Confirm your email address so we can reach you about your tickets."],
+            ButtonLabel = "Confirm my email",
+            ButtonUrl = link,
+            Footnote = "If you didn't sign up, ignore this email.",
+        }.To(user.Email!, "Confirm your ConquestCoaching email"));
+    }
+
+    // ---- account deletion (AccountDeletionService decides when it's allowed) ----
+
+    public const string DeletedName = "Deleted user";
+    private const string DeletePurpose = "DeleteAccount";
+
+    public Task<bool> IsAdmin(AppUser user) => users.IsInRoleAsync(user, RoleNames.Admin);
+
+    // emails a link that deletes the account: clicking it proves the person controls the email.
+    // The link works for a day, and stops working if the password or role changes in the meantime.
+    public async Task SendDeletionLink(AppUser user)
+    {
+        if (!Throttle($"delete:{user.Id}"))
+            throw new AccountException("We just sent you a link. Check your inbox (and spam), or try again in a couple of minutes.");
+        var token = Encode(await users.GenerateUserTokenAsync(user, TokenOptions.DefaultProvider, DeletePurpose));
+        var link = $"{SiteLinks.Base(config)}/delete-account?user={user.Id}&token={token}";
+        email.Enqueue(new EmailContent
+        {
+            Greeting = $"Hi {user.DisplayName},",
+            Heading = "Delete your account",
+            Paragraphs =
+            [
+                "You asked to delete your ConquestCoaching account. Open the link below to confirm.",
+                "Deleting it removes your email, name and Discord ID and signs you out everywhere. You can't undo it. "
+                + "Records of your past tickets and payments are kept, without your details, because we have to keep them for accounting.",
+            ],
+            ButtonLabel = "Delete my account",
+            ButtonUrl = link,
+            Footnote = "The link works for a day. If you didn't ask for this, ignore this email; your account stays as it is, "
+                + "and you may want to change your password.",
+        }.To(user.Email!, "Confirm deleting your ConquestCoaching account"));
+        logger.LogInformation("User {UserId} asked to delete their account", user.Id);
+    }
+
+    // the user the deletion link is for, or null when the link is wrong, expired or already used
+    public async Task<AppUser?> UserForDeletion(long userId, string token)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || user.DeletedAt is not null || Decode(token) is not { } raw) return null;
+        return await users.VerifyUserTokenAsync(user, TokenOptions.DefaultProvider, DeletePurpose, raw) ? user : null;
+    }
+
+    // wipes everything personal on the account and makes it impossible to sign in to.
+    // The row stays (tickets, payments and referrals point at it), so the email is freed for a new sign-up.
+    public async Task Anonymize(AppUser user)
+    {
+        var placeholder = $"deleted-{user.Id}@deleted.invalid";
+        user.Email = placeholder;
+        user.UserName = placeholder;
+        user.EmailConfirmed = false;
+        user.DisplayName = DeletedName;
+        user.DiscordId = null;
+        user.PhoneNumber = null;
+        user.RequestedRole = null;
+        user.ReferralCode = null;
+        user.PasswordHash = null;
+        user.LockoutEnabled = true;
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+        user.DeletedAt = DateTimeOffset.UtcNow;
+        Check(await users.UpdateAsync(user));
+        // signs the account out on every device at the next cookie check, and voids any link still out there
+        Check(await users.UpdateSecurityStampAsync(user));
+        logger.LogInformation("User {UserId} deleted their account", user.Id);
     }
 
     // one email of each kind per address every two minutes, so nobody can flood an inbox through the site
@@ -213,9 +289,16 @@ public class AccountService(
         var set = ids.Distinct().ToList();
         if (set.Count == 0) return [];
         return await users.Users.AsNoTracking()
-            .Where(u => set.Contains(u.Id) && u.Email != null)
+            .Where(u => set.Contains(u.Id) && u.Email != null && u.DeletedAt == null)
             .ToDictionaryAsync(u => u.Id, u => (u.Email!, u.DisplayName));
     }
+
+    // every admin's email, for things an admin has to act on
+    public async Task<List<(string Email, string Name)>> AdminContacts() =>
+        (await users.GetUsersInRoleAsync(RoleNames.Admin))
+            .Where(u => u.Email is not null && u.DeletedAt is null)
+            .Select(u => (u.Email!, u.DisplayName))
+            .ToList();
 
     // display names and Discord ids for a set of users, for lists that show who is on a ticket
     public async Task<Dictionary<long, (string Name, string? DiscordId)>> Names(IEnumerable<long?> ids)
@@ -243,7 +326,7 @@ public class AccountService(
 
     public async Task<List<UserDto>> List()
     {
-        var all = await users.Users.AsNoTracking().OrderByDescending(u => u.CreatedAt).Take(1000).ToListAsync();
+        var all = await users.Users.AsNoTracking().Where(u => u.DeletedAt == null).OrderByDescending(u => u.CreatedAt).Take(1000).ToListAsync();
         var names = all.ToDictionary(u => u.Id, u => u.DisplayName);
         var result = new List<UserDto>();
         foreach (var u in all)

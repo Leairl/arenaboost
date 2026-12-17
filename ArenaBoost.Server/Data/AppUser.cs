@@ -14,6 +14,9 @@ public class AppUser : IdentityUser<long>
     public string? ReferralCode { get; set; }
     public long? ReferredById { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    // set when the person deleted their account: their details are wiped and they can't sign in,
+    // but the row stays because tickets and payments still point at it
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 public class AppRole : IdentityRole<long>

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
-import { Badge, Button, Callout, Card, Checkbox, Code, DataList, Dialog, Flex, Link, Select, Table, Text, TextField } from "@radix-ui/themes";
+import { Badge, Button, Callout, Card, Checkbox, Code, Dialog, Flex, Link, Select, Table, Text, TextArea, TextField } from "@radix-ui/themes";
 import type { AdminOrderDto, AdminOrderPageDto, AdminOrderSummaryDto, OrderStatus, TicketSort } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage, formatPrice } from "../../api";
 import { orderStatuses, statusColor, statusLabel } from "../../orderStatus";
@@ -17,6 +17,8 @@ export default function AdminOrders() {
   const [filter, setFilter] = useState<OrderStatus | "all">("all");
   const [kind, setKind] = useState<KindFilter>("all");
   const [sort, setSort] = useState<PriceSort>("none");
+  // only tickets with a refund request waiting for an answer
+  const [refundsOnly, setRefundsOnly] = useState(false);
   const [summary, setSummary] = useState<AdminOrderSummaryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<AdminOrderDto | null>(null);
@@ -24,10 +26,10 @@ export default function AdminOrders() {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    adminClient.getOrderSummary(kind === "all" ? null : kind)
+    adminClient.getOrderSummary(kind === "all" ? null : kind, refundsOnly)
       .then((s) => { setSummary(s); setError(null); })
       .catch((e) => setError(errorMessage(e)));
-  }, [kind, version]);
+  }, [kind, refundsOnly, version]);
 
   const refresh = () => setVersion((v) => v + 1);
   const changed = (updated: AdminOrderDto) => {
@@ -61,6 +63,21 @@ export default function AdminOrders() {
         <Button variant="soft" size="1" onClick={refresh}>Refresh</Button>
       </Flex>
 
+      {(!!summary?.pendingRefundRequests || refundsOnly) && (
+        <Callout.Root color="amber">
+          <Flex align="center" justify="between" gap="3" wrap="wrap" width="100%">
+            <Callout.Text>
+              {summary?.pendingRefundRequests
+                ? `${summary.pendingRefundRequests} refund request${summary.pendingRefundRequests === 1 ? "" : "s"} waiting for an answer.`
+                : "No refund requests waiting."}
+            </Callout.Text>
+            <Button size="1" variant="soft" color="amber" onClick={() => setRefundsOnly((v) => !v)}>
+              {refundsOnly ? "Show all tickets" : "Show only those"}
+            </Button>
+          </Flex>
+        </Callout.Root>
+      )}
+
       {total > 0 && (
         <Flex gap="3" wrap="wrap">
           {totals.map((t) => (
@@ -80,12 +97,12 @@ export default function AdminOrders() {
       {summary && sections.length === 0 && <Text color="gray">No tickets{kind === "all" && filter === "all" ? "" : " match"}.</Text>}
 
       {sections.map((s) => (
-        <StatusSection key={s} status={s} total={count(s)} kind={kind} sort={sort} onSort={setSort}
+        <StatusSection key={s} status={s} total={count(s)} kind={kind} sort={sort} onSort={setSort} refundsOnly={refundsOnly}
           version={version} onManage={setOpen} />
       ))}
 
       <Dialog.Root open={open !== null} onOpenChange={(v) => { if (!v) setOpen(null); }}>
-        <Dialog.Content maxWidth="640px">
+        <Dialog.Content maxWidth="680px">
           {open && <ManageTicket order={open} onChange={changed} />}
         </Dialog.Content>
       </Dialog.Root>
@@ -94,8 +111,9 @@ export default function AdminOrders() {
 }
 
 // one status's tickets, a page at a time
-function StatusSection({ status, total, kind, sort, onSort, version, onManage }: {
+function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version, onManage }: {
   status: OrderStatus;
+  refundsOnly: boolean;
   total: number;
   kind: KindFilter;
   sort: PriceSort;
@@ -107,9 +125,10 @@ function StatusSection({ status, total, kind, sort, onSort, version, onManage }:
   const [data, setData] = useState<AdminOrderPageDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   // a new filter or sort starts again from the first page
-  const [shownFor, setShownFor] = useState(`${kind}|${sort}`);
-  if (shownFor !== `${kind}|${sort}`) {
-    setShownFor(`${kind}|${sort}`);
+  const filterKey = `${kind}|${sort}|${refundsOnly}`;
+  const [shownFor, setShownFor] = useState(filterKey);
+  if (shownFor !== filterKey) {
+    setShownFor(filterKey);
     setPage(1);
   }
   // a change can shrink the section below the current page
@@ -117,10 +136,10 @@ function StatusSection({ status, total, kind, sort, onSort, version, onManage }:
   const current = Math.min(page, lastPage);
 
   const load = useCallback(() => {
-    adminClient.getOrders(status, kind === "all" ? null : kind, serverSort[sort], current, PAGE_SIZE)
+    adminClient.getOrders(status, kind === "all" ? null : kind, serverSort[sort], current, PAGE_SIZE, refundsOnly)
       .then((d) => { setData(d); setError(null); })
       .catch((e) => setError(errorMessage(e)));
-  }, [status, kind, sort, current]);
+  }, [status, kind, sort, current, refundsOnly]);
 
   useEffect(load, [load, version]);
 
@@ -164,6 +183,7 @@ function StatusSection({ status, total, kind, sort, onSort, version, onManage }:
                   {formatPrice(o.quotedPrice)}{" "}
                   {o.paidAt ? <Badge color="green">paid</Badge> : <Badge color="amber">unpaid</Badge>}
                   {!!o.refundedAmount && <Text as="div" size="1" color="amber">refunded {formatPrice(o.refundedAmount)}</Text>}
+                  {o.refundRequestStatus === "Pending" && <Badge color="red" mt="1">Refund requested</Badge>}
                 </Table.Cell>
                 <Table.Cell>
                   <Text as="div" size="1">Coach {formatPrice(o.boosterEarning)}</Text>
@@ -213,133 +233,30 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
     run(() => adminClient.setOrderStatus({ trackingCode: order.trackingCode, status }));
   }
 
+  const left = refundable(order);
+
   return (
     <Flex direction="column" gap="4">
-      <Dialog.Title mb="0">Ticket {order.reference}</Dialog.Title>
-
-      <DataList.Root size="2">
-        <DataList.Item>
-          <DataList.Label>Service</DataList.Label>
-          <DataList.Value>{order.serviceName}, {describeTicket(order)}</DataList.Value>
-        </DataList.Item>
-        <DataList.Item>
-          <DataList.Label>Customer</DataList.Label>
-          <DataList.Value>
-            {order.customerName}, Discord <strong className="ml-1">{order.discordId}</strong>
-            {order.buyerName ? "" : " (no account)"}
-          </DataList.Value>
-        </DataList.Item>
-        <DataList.Item>
-          <DataList.Label>Character</DataList.Label>
-          <DataList.Value>
-            <Link href={order.characterUrl} target="_blank" rel="noopener noreferrer" className="break-all">{order.characterUrl}</Link>
-          </DataList.Value>
-        </DataList.Item>
-        {order.notes && (
-          <DataList.Item>
-            <DataList.Label>Notes</DataList.Label>
-            <DataList.Value>{order.notes}</DataList.Value>
-          </DataList.Item>
-        )}
-        <DataList.Item>
-          <DataList.Label>Price</DataList.Label>
-          <DataList.Value>
-            {formatPrice(order.quotedPrice)}
-            {!!order.discountPercent && <Text color="green"> ({order.discountPercent}% off {formatPrice(order.listPrice)})</Text>}
-            : coach {formatPrice(order.boosterEarning)}
-            {order.advertiserName
-              ? <>, advertiser {order.advertiserName} {formatPrice(order.advertiserEarning)}</>
-              : <Text color="gray">, no advertiser (customer came directly)</Text>}
-            {!!order.siteEarning && <>, site {formatPrice(order.siteEarning)}</>}
-          </DataList.Value>
-        </DataList.Item>
-        <DataList.Item>
-          <DataList.Label>Paid</DataList.Label>
-          <DataList.Value>{order.paidAt ? formatDate(order.paidAt) : "Not yet"}</DataList.Value>
-        </DataList.Item>
-        {order.stripePaymentIntentId && (
-          <DataList.Item>
-            <DataList.Label>Stripe payment</DataList.Label>
-            <DataList.Value><StripePayment id={order.stripePaymentIntentId} url={order.stripePaymentUrl} /></DataList.Value>
-          </DataList.Item>
-        )}
-        {!!order.refundedAmount && (
-          <DataList.Item>
-            <DataList.Label>Refunded</DataList.Label>
-            <DataList.Value>
-              <Text color="amber">{formatPrice(order.refundedAmount)}</Text>
-              <Text color="gray" className="ml-2">{formatDate(order.refundedAt)}</Text>
-            </DataList.Value>
-          </DataList.Item>
-        )}
-        <DataList.Item>
-          <DataList.Label>Policy accepted</DataList.Label>
-          <DataList.Value>
-            {order.policyAcceptedAt ? `${formatDate(order.policyAcceptedAt)} (version ${order.policyVersion})` : "Not yet"}
-          </DataList.Value>
-        </DataList.Item>
-        <DataList.Item>
-          <DataList.Label>Ticket page</DataList.Label>
-          <DataList.Value>
-            <RouterLink className="underline" to={`/track/${order.trackingCode}`}>Open (messages)</RouterLink>
-          </DataList.Value>
-        </DataList.Item>
-      </DataList.Root>
-
-      <Flex direction="column" gap="2">
-        <Text weight="bold">Coach</Text>
-        {order.boosterName ? (
-          <Flex direction="column" gap="2">
-            <Text>
-              {order.boosterName}, Discord <strong>{order.boosterDiscordId ?? "not set"}</strong>
-            </Text>
-            {order.discordGroupReadyAt ? (
-              <Badge color="green" className="self-start">Discord group set up {formatDate(order.discordGroupReadyAt)}</Badge>
-            ) : (
-              <Flex gap="2" align="center" wrap="wrap">
-                <Text size="2" color="gray">
-                  {order.discordChannelUrl
-                    ? <>The bot made the channel but couldn't add everyone. Add {order.discordId} and {order.boosterDiscordId ?? order.boosterName} to it, then:</>
-                    : <>Make a Discord group with {order.discordId} and {order.boosterDiscordId ?? order.boosterName}, then:</>}
-                </Text>
-                <Button size="1" disabled={busy}
-                  onClick={() => run(() => adminClient.markDiscordGroupReady({ trackingCode: order.trackingCode }))}>
-                  Discord group is set up
-                </Button>
-              </Flex>
-            )}
-            {order.discordChannelUrl && (
-              <Link href={order.discordChannelUrl} target="_blank" rel="noopener noreferrer" size="2">Open the ticket's Discord channel ↗</Link>
-            )}
-          </Flex>
-        ) : order.requests?.length ? (
-          <Table.Root size="1">
-            <Table.Body>
-              {order.requests.map((r) => (
-                <Table.Row key={r.id}>
-                  <Table.Cell>{r.boosterName}</Table.Cell>
-                  <Table.Cell>{r.boosterDiscordId}</Table.Cell>
-                  <Table.Cell>{formatDate(r.createdAt)}</Table.Cell>
-                  <Table.Cell>
-                    {r.status === "Pending" ? (
-                      <Flex gap="2">
-                        <Button size="1" disabled={busy || order.status !== "Open"}
-                          onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: true }))}>Approve</Button>
-                        <Button size="1" variant="soft" color="gray" disabled={busy}
-                          onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: false }))}>Decline</Button>
-                      </Flex>
-                    ) : <Badge color={r.status === "Approved" ? "green" : "gray"}>{r.status}</Badge>}
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Root>
-        ) : (
-          <Text size="2" color="gray">
-            {order.status === "Open" ? "No coach has asked for it yet." : "Coaches can ask for it once it's paid."}
-          </Text>
-        )}
+      {/* header: reference, what it is, and the status control */}
+      <Flex justify="between" align="start" gap="4" wrap="wrap" pr="1">
+        <div>
+          <Dialog.Title mb="1" className="font-mono tracking-wide">Ticket {order.reference}</Dialog.Title>
+          <Dialog.Description size="2" color="gray">
+            {order.serviceName} · {describeTicket(order)} · opened {formatDate(order.createdAt)}
+          </Dialog.Description>
+        </div>
+        <Flex direction="column" gap="1" align="end">
+          <Text size="1" color="gray" className="uppercase tracking-wider">Status</Text>
+          <Select.Root value={order.status} onValueChange={(v) => changeStatus(v as OrderStatus)} disabled={busy}>
+            <Select.Trigger color={order.status ? statusColor[order.status] : undefined} variant="soft" />
+            <Select.Content>
+              {orderStatuses.map((s) => <Select.Item key={s} value={s}>{statusLabel[s]}</Select.Item>)}
+            </Select.Content>
+          </Select.Root>
+        </Flex>
       </Flex>
+
+      {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
 
       {order.coachFinishedAt && order.status === "InProgress" && (
         <Callout.Root color="blue">
@@ -355,21 +272,173 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         </Callout.Root>
       )}
 
-      {order.stripePaymentIntentId && <RefundPanel order={order} busy={busy} run={run} />}
+      <RefundRequestPanel order={order} busy={busy} run={run} />
 
-      <Flex gap="3" align="center">
-        <Text weight="bold">Status</Text>
-        <Select.Root value={order.status} onValueChange={(v) => changeStatus(v as OrderStatus)} disabled={busy}>
-          <Select.Trigger color={order.status ? statusColor[order.status] : undefined} variant="soft" />
-          <Select.Content>
-            {orderStatuses.map((s) => <Select.Item key={s} value={s}>{statusLabel[s]}</Select.Item>)}
-          </Select.Content>
-        </Select.Root>
-      </Flex>
+      <Section title="Customer">
+        <Field label="Name">
+          {order.customerName}
+          <Text size="1" color="gray" ml="2">{order.buyerName ? "has an account" : "no account"}</Text>
+        </Field>
+        <Field label="Discord"><Code variant="ghost" size="2">{order.discordId}</Code></Field>
+        <Field label="Character">
+          <Link href={order.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">{order.characterUrl}</Link>
+        </Field>
+        {order.notes && <Field label="Notes"><span className="whitespace-pre-wrap">{order.notes}</span></Field>}
+        <Field label="Ticket page">
+          <RouterLink className="underline" to={`/track/${order.trackingCode}`}>Open ticket and messages</RouterLink>
+        </Field>
+      </Section>
 
-      {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+      <Section title="Payment">
+        <div className="grid gap-1.5 text-sm tabular-nums">
+          {!!order.discountPercent && (
+            <>
+              <Money label="List price" value={order.listPrice} muted />
+              <Money label={`Returning-customer discount (${order.discountPercent}%)`}
+                value={-((order.listPrice ?? 0) - (order.quotedPrice ?? 0))} color="green" />
+            </>
+          )}
+          <Money label="Customer pays" value={order.quotedPrice} strong />
+          <div className="border-t border-white/10 my-1" />
+          <Money label="Coach" value={order.boosterEarning} />
+          <Money label={order.advertiserName ? `Advertiser · ${order.advertiserName}` : "Advertiser · none (came directly)"}
+            value={order.advertiserEarning} muted={!order.advertiserName} />
+          {!!order.siteEarning && <Money label="Site" value={order.siteEarning} />}
+          {!!order.refundedAmount && (
+            <>
+              <div className="border-t border-white/10 my-1" />
+              <Money label={`Refunded · ${formatDate(order.refundedAt)}`} value={-(order.refundedAmount ?? 0)} color="amber" />
+            </>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-2">
+          <Field label="Paid">
+            {order.paidAt ? formatDate(order.paidAt) : <Badge color="amber">Not paid</Badge>}
+            {!!order.refundedAmount && (
+              <Badge color="amber" ml="2">{left > 0 ? "Partly refunded" : "Fully refunded"}</Badge>
+            )}
+          </Field>
+          {order.stripePaymentIntentId && (
+            <Field label="Stripe"><StripePayment id={order.stripePaymentIntentId} url={order.stripePaymentUrl} /></Field>
+          )}
+          <Field label="Policy">
+            {order.policyAcceptedAt
+              ? <>Accepted {formatDate(order.policyAcceptedAt)} <Text color="gray">(version {order.policyVersion})</Text></>
+              : <Text color="gray">Not accepted yet</Text>}
+          </Field>
+        </div>
+
+        {order.stripePaymentIntentId && left > 0 && <RefundPanel order={order} busy={busy} run={run} />}
+      </Section>
+
+      <Section title="Coach">
+        {order.boosterName ? (
+          <Flex direction="column" gap="2">
+            <Field label="Coach">{order.boosterName}</Field>
+            <Field label="Discord"><Code variant="ghost" size="2">{order.boosterDiscordId ?? "not set"}</Code></Field>
+            <Field label="Discord group">
+              {order.discordGroupReadyAt ? (
+                <Badge color="green">Set up {formatDate(order.discordGroupReadyAt)}</Badge>
+              ) : (
+                <Flex direction="column" gap="2" align="start">
+                  <Text size="2" color="gray">
+                    {order.discordChannelUrl
+                      ? <>The bot made the channel but couldn't add everyone. Add {order.discordId} and {order.boosterDiscordId ?? order.boosterName} to it, then:</>
+                      : <>Make a Discord group with {order.discordId} and {order.boosterDiscordId ?? order.boosterName}, then:</>}
+                  </Text>
+                  <Button size="1" disabled={busy}
+                    onClick={() => run(() => adminClient.markDiscordGroupReady({ trackingCode: order.trackingCode }))}>
+                    Discord group is set up
+                  </Button>
+                </Flex>
+              )}
+            </Field>
+            {order.discordChannelUrl && (
+              <Field label="Channel">
+                <Link href={order.discordChannelUrl} target="_blank" rel="noopener noreferrer" size="2">Open in Discord ↗</Link>
+              </Field>
+            )}
+          </Flex>
+        ) : order.requests?.length ? (
+          <Table.Root size="1">
+            <Table.Header>
+              <Table.Row>
+                <Table.ColumnHeaderCell>Coach</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Discord</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Asked</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell />
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {order.requests.map((r) => (
+                <Table.Row key={r.id} align="center">
+                  <Table.Cell>{r.boosterName}</Table.Cell>
+                  <Table.Cell>{r.boosterDiscordId}</Table.Cell>
+                  <Table.Cell>{formatDate(r.createdAt)}</Table.Cell>
+                  <Table.Cell justify="end">
+                    {r.status === "Pending" ? (
+                      <Flex gap="2" justify="end">
+                        <Button size="1" disabled={busy || order.status !== "Open"}
+                          onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: true }))}>Approve</Button>
+                        <Button size="1" variant="soft" color="gray" disabled={busy}
+                          onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: false }))}>Decline</Button>
+                      </Flex>
+                    ) : <Badge color={r.status === "Approved" ? "green" : "gray"}>{r.status}</Badge>}
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table.Root>
+        ) : (
+          <Text size="2" color="gray">
+            {order.status === "Open" ? "No coach has asked for it yet."
+              : order.status === "AwaitingPayment" ? "Coaches can ask for it once it's paid."
+              : "No coach was assigned."}
+          </Text>
+        )}
+      </Section>
+
       <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>
     </Flex>
+  );
+}
+
+// a titled block in the ticket dialog
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="panel p-4">
+      <Text as="div" size="1" weight="bold" mb="3" className="uppercase tracking-wider text-white/50">{title}</Text>
+      {children}
+    </section>
+  );
+}
+
+// a label and value on one row; the value wraps under itself, never under the label
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[7.5rem_1fr] gap-3 items-baseline text-sm py-0.5">
+      <Text size="2" color="gray">{label}</Text>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+// one line of the money breakdown, amount right-aligned so the figures line up
+function Money({ label, value, strong, muted, color }: {
+  label: string;
+  value?: number;
+  strong?: boolean;
+  muted?: boolean;
+  color?: "green" | "amber";
+}) {
+  return (
+    <div className="flex justify-between gap-4">
+      <Text size="2" color={muted ? "gray" : undefined} weight={strong ? "bold" : undefined}>{label}</Text>
+      <Text size="2" color={color ?? (muted ? "gray" : undefined)} weight={strong ? "bold" : undefined} className="whitespace-nowrap">
+        {(value ?? 0) < 0 ? `−${formatPrice(-(value ?? 0))}` : formatPrice(value ?? 0)}
+      </Text>
+    </div>
   );
 }
 
@@ -418,8 +487,8 @@ function RefundPanel({ order, busy, run }: {
   }
 
   return (
-    <Flex direction="column" gap="2" className="panel p-4">
-      <Text weight="bold">Refund</Text>
+    <Flex direction="column" gap="2" mt="4" pt="4" className="border-t border-white/10">
+      <Text size="2" weight="bold">Refund</Text>
       <Text size="2" color="gray">
         Up to {formatPrice(left)} can go back to the customer's card. Refund part of it for unused hours or rating points
         not reached.
@@ -437,5 +506,56 @@ function RefundPanel({ order, busy, run }: {
         <Button color="amber" disabled={busy || !(Number(amount) > 0) || Number(amount) > left} onClick={submit}>Refund</Button>
       </Flex>
     </Flex>
+  );
+}
+
+// the customer's refund request: approve it by refunding below, or decline it with a reply they'll see
+function RefundRequestPanel({ order, busy, run }: {
+  order: AdminOrderDto;
+  busy: boolean;
+  run: (action: () => Promise<AdminOrderDto>) => Promise<void>;
+}) {
+  const [declining, setDeclining] = useState(false);
+  const [reply, setReply] = useState("");
+  const status = order.refundRequestStatus;
+  if (!status) return null;
+
+  if (status !== "Pending") {
+    return (
+      <Text size="2" color="gray">
+        Last refund request ({formatDate(order.refundRequestedAt)}):{" "}
+        {status === "Refunded" ? "answered with a refund" : <>declined, replied “{order.refundRequestReply}”</>}
+        {" "}on {formatDate(order.refundRequestDecidedAt)}.
+      </Text>
+    );
+  }
+
+  return (
+    <Callout.Root color="red">
+      <Flex direction="column" gap="2" width="100%">
+        <Callout.Text>
+          <strong>Refund requested</strong> on {formatDate(order.refundRequestedAt)}. The customer wrote:
+        </Callout.Text>
+        <Text as="p" size="2" className="whitespace-pre-wrap">“{order.refundRequestReason}”</Text>
+        <Text size="1" color="gray">
+          To approve it, refund all or part of the payment below; that answers the request and emails the buyer. Or:
+        </Text>
+        {!declining ? (
+          <Button size="1" variant="soft" color="gray" className="self-start" onClick={() => setDeclining(true)}>Decline…</Button>
+        ) : (
+          <Flex direction="column" gap="2">
+            <TextArea rows={3} maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)}
+              placeholder="Your reply to the customer: why it isn't refunded, and what happens next." />
+            <Flex gap="2">
+              <Button size="1" color="red" disabled={busy || !reply.trim()}
+                onClick={() => run(() => adminClient.declineRefundRequest({ trackingCode: order.trackingCode, reply }))}>
+                Decline and send reply
+              </Button>
+              <Button size="1" variant="soft" color="gray" onClick={() => setDeclining(false)}>Cancel</Button>
+            </Flex>
+          </Flex>
+        )}
+      </Flex>
+    </Callout.Root>
   );
 }

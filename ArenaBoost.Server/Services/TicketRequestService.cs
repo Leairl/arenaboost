@@ -9,6 +9,13 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
     NotificationService notify,
     ILogger<TicketRequestService> logger)
 {
+    // a coach deleting their account: their open requests are declined so admins don't approve someone who's gone
+    public Task WithdrawPending(long boosterId) => db.TicketRequests
+        .Where(r => r.BoosterId == boosterId && r.Status == TicketRequestStatus.Pending)
+        .ExecuteUpdateAsync(s => s
+            .SetProperty(r => r.Status, TicketRequestStatus.Declined)
+            .SetProperty(r => r.DecidedAt, DateTimeOffset.UtcNow));
+
     // the booster board: open tickets, with this booster's own request on each
     public async Task<List<BoardTicketDto>> Board(long boosterId, bool includeEarnings)
     {
@@ -45,9 +52,10 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
     }
 
     // one page of tickets for the admin area, each with its coach requests
-    public async Task<AdminOrderPageDto> AdminPage(OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize)
+    public async Task<AdminOrderPageDto> AdminPage(OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize,
+        bool refundRequestsOnly = false)
     {
-        var (items, total) = await orders.PageForAdmin(status, kind, sort, page, pageSize);
+        var (items, total) = await orders.PageForAdmin(status, kind, sort, page, pageSize, refundRequestsOnly);
         var requests = await RequestsFor(items.Select(x => x.Order.Id).ToList());
         return new AdminOrderPageDto
         {

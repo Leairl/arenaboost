@@ -140,6 +140,15 @@ public class RefundOrderRequest
     public bool Cancel { get; set; }
 }
 
+// an admin saying no to a refund request; the reply is shown to the customer
+public class DeclineRefundRequest
+{
+    public Guid TrackingCode { get; set; }
+
+    [Required, StringLength(1000, MinimumLength = 1)]
+    public string Reply { get; set; } = "";
+}
+
 public enum TicketSort
 {
     // newest first
@@ -167,4 +176,6 @@ public class AdminOrderSummaryDto
     public decimal AdvertiserEarnings { get; set; }
     public decimal SiteEarnings { get; set; }
     public decimal Refunded { get; set; }
+    // refund requests waiting for an admin
+    public int PendingRefundRequests { get; set; }
 }

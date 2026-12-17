@@ -367,6 +367,86 @@ export class AccountClient {
         return Promise.resolve<FileResponse>(null as any);
     }
 
+    requestAccountDeletion(): Promise<FileResponse> {
+        let url_ = this.baseUrl + "/api/Account/RequestAccountDeletion";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/octet-stream"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRequestAccountDeletion(_response);
+        });
+    }
+
+    protected processRequestAccountDeletion(response: Response): Promise<FileResponse> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200 || status === 206) {
+            const contentDisposition = response.headers ? response.headers.get("content-disposition") : undefined;
+            let fileNameMatch = contentDisposition ? /filename\*=(?:(\\?['"])(.*?)\1|(?:[^\s]+'.*?')?([^;\n]*))/g.exec(contentDisposition) : undefined;
+            let fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[3] || fileNameMatch[2] : undefined;
+            if (fileName) {
+                fileName = decodeURIComponent(fileName);
+            } else {
+                fileNameMatch = contentDisposition ? /filename="?([^"]*?)"?(;|$)/g.exec(contentDisposition) : undefined;
+                fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
+            }
+            return response.blob().then(blob => { return { fileName: fileName, data: blob, status: status, headers: _headers }; });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<FileResponse>(null as any);
+    }
+
+    deleteAccount(request: DeleteAccountRequest): Promise<FileResponse> {
+        let url_ = this.baseUrl + "/api/Account/DeleteAccount";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/octet-stream"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDeleteAccount(_response);
+        });
+    }
+
+    protected processDeleteAccount(response: Response): Promise<FileResponse> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200 || status === 206) {
+            const contentDisposition = response.headers ? response.headers.get("content-disposition") : undefined;
+            let fileNameMatch = contentDisposition ? /filename\*=(?:(\\?['"])(.*?)\1|(?:[^\s]+'.*?')?([^;\n]*))/g.exec(contentDisposition) : undefined;
+            let fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[3] || fileNameMatch[2] : undefined;
+            if (fileName) {
+                fileName = decodeURIComponent(fileName);
+            } else {
+                fileNameMatch = contentDisposition ? /filename="?([^"]*?)"?(;|$)/g.exec(contentDisposition) : undefined;
+                fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
+            }
+            return response.blob().then(blob => { return { fileName: fileName, data: blob, status: status, headers: _headers }; });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<FileResponse>(null as any);
+    }
+
     me(): Promise<CurrentUserDto> {
         let url_ = this.baseUrl + "/api/Account/Me";
         url_ = url_.replace(/[?&]$/, "");
@@ -522,7 +602,7 @@ export class AdminClient {
         return Promise.resolve<BoostService>(null as any);
     }
 
-    getOrders(status: OrderStatus | null | undefined, kind: ServiceKind | null | undefined, sort: TicketSort | undefined, page: number | undefined, pageSize: number | undefined): Promise<AdminOrderPageDto> {
+    getOrders(status: OrderStatus | null | undefined, kind: ServiceKind | null | undefined, sort: TicketSort | undefined, page: number | undefined, pageSize: number | undefined, refundRequestsOnly: boolean | undefined): Promise<AdminOrderPageDto> {
         let url_ = this.baseUrl + "/api/Admin/GetOrders?";
         if (status !== undefined && status !== null)
             url_ += "status=" + encodeURIComponent("" + status) + "&";
@@ -540,6 +620,10 @@ export class AdminClient {
             throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
         else if (pageSize !== undefined)
             url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (refundRequestsOnly === null)
+            throw new globalThis.Error("The parameter 'refundRequestsOnly' cannot be null.");
+        else if (refundRequestsOnly !== undefined)
+            url_ += "refundRequestsOnly=" + encodeURIComponent("" + refundRequestsOnly) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -571,10 +655,14 @@ export class AdminClient {
         return Promise.resolve<AdminOrderPageDto>(null as any);
     }
 
-    getOrderSummary(kind: ServiceKind | null | undefined): Promise<AdminOrderSummaryDto> {
+    getOrderSummary(kind: ServiceKind | null | undefined, refundRequestsOnly: boolean | undefined): Promise<AdminOrderSummaryDto> {
         let url_ = this.baseUrl + "/api/Admin/GetOrderSummary?";
         if (kind !== undefined && kind !== null)
             url_ += "kind=" + encodeURIComponent("" + kind) + "&";
+        if (refundRequestsOnly === null)
+            throw new globalThis.Error("The parameter 'refundRequestsOnly' cannot be null.");
+        else if (refundRequestsOnly !== undefined)
+            url_ += "refundRequestsOnly=" + encodeURIComponent("" + refundRequestsOnly) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -664,6 +752,43 @@ export class AdminClient {
     }
 
     protected processRefundOrder(response: Response): Promise<AdminOrderDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminOrderDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminOrderDto>(null as any);
+    }
+
+    declineRefundRequest(request: DeclineRefundRequest): Promise<AdminOrderDto> {
+        let url_ = this.baseUrl + "/api/Admin/DeclineRefundRequest";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDeclineRefundRequest(_response);
+        });
+    }
+
+    protected processDeclineRefundRequest(response: Response): Promise<AdminOrderDto> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
@@ -1306,6 +1431,43 @@ export class OrderClient {
         }
         return Promise.resolve<TicketMessageDto>(null as any);
     }
+
+    requestRefund(request: RequestRefundRequest): Promise<OrderStatusDto> {
+        let url_ = this.baseUrl + "/api/Order/RequestRefund";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRequestRefund(_response);
+        });
+    }
+
+    protected processRequestRefund(response: Response): Promise<OrderStatusDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as OrderStatusDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<OrderStatusDto>(null as any);
+    }
 }
 
 export class PaymentClient {
@@ -1750,6 +1912,11 @@ export interface ResetPasswordRequest {
     newPassword: string;
 }
 
+export interface DeleteAccountRequest {
+    userId?: number;
+    token: string;
+}
+
 export interface BoostService {
     id?: number;
     game?: string;
@@ -1802,6 +1969,11 @@ export interface OrderStatusDto {
     paidAt?: string | undefined;
     refundedAmount?: number;
     refundedAt?: string | undefined;
+    refundRequestStatus?: RefundRequestStatus | undefined;
+    refundRequestReason?: string | undefined;
+    refundRequestedAt?: string | undefined;
+    refundRequestDecidedAt?: string | undefined;
+    refundRequestReply?: string | undefined;
     policyVersion?: string | undefined;
     policyAcceptedAt?: string | undefined;
     createdAt?: string;
@@ -1839,6 +2011,8 @@ export type TicketRequestStatus = "Pending" | "Approved" | "Declined";
 
 export type OrderStatus = "AwaitingPayment" | "Open" | "InProgress" | "Completed" | "Cancelled";
 
+export type RefundRequestStatus = "Pending" | "Refunded" | "Declined";
+
 export type TicketSort = "Newest" | "PriceHighest" | "PriceLowest";
 
 export interface AdminOrderSummaryDto {
@@ -1848,6 +2022,7 @@ export interface AdminOrderSummaryDto {
     advertiserEarnings?: number;
     siteEarnings?: number;
     refunded?: number;
+    pendingRefundRequests?: number;
 }
 
 export interface SetOrderStatusRequest {
@@ -1859,6 +2034,11 @@ export interface RefundOrderRequest {
     trackingCode?: string;
     amount?: number;
     cancel?: boolean;
+}
+
+export interface DeclineRefundRequest {
+    trackingCode?: string;
+    reply: string;
 }
 
 export interface DecideRequestRequest {
@@ -1962,6 +2142,11 @@ export interface TicketMessageDto {
 export interface PostMessageRequest {
     trackingCode?: string;
     body: string;
+}
+
+export interface RequestRefundRequest {
+    trackingCode?: string;
+    reason: string;
 }
 
 export interface CheckoutDto {

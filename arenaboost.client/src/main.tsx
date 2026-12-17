@@ -19,6 +19,7 @@ import Policy from "./pages/Policy";
 import ConfirmEmail from "./pages/ConfirmEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import DeleteAccount from "./pages/DeleteAccount";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Admin from "./pages/admin/Admin";
@@ -51,6 +52,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="confirm-email" element={<ConfirmEmail />} />
               <Route path="forgot-password" element={<ForgotPassword />} />
               <Route path="reset-password" element={<ResetPassword />} />
+              <Route path="delete-account" element={<DeleteAccount />} />
               <Route path="signin" element={<SignIn />} />
               <Route path="signup" element={<SignUp />} />
               <Route path="*" element={<NotFound />} />

@@ -71,12 +71,28 @@ For local testing, put your **test** keys in `.env` (`Stripe__SecretKey=sk_test_
 
 The site emails people when:
 
-- someone writes on their ticket (the buyer and the advertiser, never the author; off-site customers have no email),
 - an admin approves a coach for a ticket (the coach and the buyer),
 - an admin decides a Coach/Advertiser request from sign-up,
-- they sign up (confirm your email) or forget their password.
+- they sign up (confirm your email) or forget their password,
+- they ask to delete their account (Profile → Delete account). The account is only deleted when they open that link. It's anonymised rather than removed, so tickets and payments keep their records: email, name and Discord ID are wiped, sign-in stops, messages show "Deleted user" and reviews "Former customer". Admins, and anyone with a paid ticket still open or in progress (as buyer or coach), can't delete.
 
 Emails go out in the background through any SMTP server (Resend, Postmark, Mailgun, Amazon SES, …): set `Email__Host`, `Email__User`, `Email__Password` and `Email__From` in `.env`, and `App__PublicUrl` so links point at your site. Without `Email__Host` every email is written to the API log instead, which is how you follow them locally.
+
+### Sending with Resend
+
+1. Sign up at [resend.com](https://resend.com/signup) and create an API key (**API Keys** → Create, permission **Sending access**). Keep it out of chat and out of git.
+2. Put it in `.env`:
+   ```
+   Email__Host='smtp.resend.com'
+   Email__Port=587
+   Email__User='resend'
+   Email__Password='re_...'
+   Email__From='ConquestCoaching <onboarding@resend.dev>'
+   ```
+   Then restart the API. Use port 587 (STARTTLS): .NET's `SmtpClient` can't use Resend's implicit-TLS ports 465/2465.
+3. Until a domain is verified, Resend sends only from `onboarding@resend.dev`, and only to the email on your Resend account. That's enough to test sign-up confirmation on your own address.
+4. To email customers, add a domain in Resend (**Domains** → Add; a subdomain such as `mail.yourdomain.com` is recommended). Add the DKIM/SPF records it shows to your DNS exactly as given. In Cloudflare, set any CNAME to **DNS only** (grey cloud). Wait for **Verified** (usually under 15 minutes, up to 72 hours), then add a DMARC record such as `_dmarc.mail.yourdomain.com TXT "v=DMARC1; p=none;"`.
+5. Set `Email__From='ConquestCoaching <support@mail.yourdomain.com>'` (any address on the verified domain) and restart. A "domain mismatch" (403) in the log means the From address isn't on a verified domain.
 
 ## Discord bot (optional)
 

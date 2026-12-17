@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Badge, Button, Callout, Card, Flex, Text, TextField } from "@radix-ui/themes";
+import { AlertDialog, Badge, Button, Callout, Card, Flex, Text, TextField } from "@radix-ui/themes";
 import { accountClient, errorMessage } from "../api";
 import { useAuth } from "../auth/context";
 import PageHeader from "../components/PageHeader";
@@ -61,6 +61,7 @@ export default function Profile() {
         </form>
       </Card>
       {can(P.ticketsCreate) && user?.role === "Buyer" && <Referral />}
+      {user?.signedIn && <DeleteAccount email={user.email ?? ""} />}
     </>
   );
 }
@@ -137,5 +138,63 @@ function ConfirmEmailNotice() {
         {error && <Text as="div" size="1" mt="1">{error}</Text>}
       </Callout.Text>
     </Callout.Root>
+  );
+}
+
+// asks for the account to be deleted; it only happens once the person clicks the link we email them
+function DeleteAccount({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function request() {
+    setError(null);
+    setState("sending");
+    try {
+      await accountClient.requestAccountDeletion();
+      setState("sent");
+    } catch (e) {
+      setError(errorMessage(e));
+      setState("idle");
+    }
+  }
+
+  return (
+    <Card size="3" className="max-w-md" mt="5">
+      <Text as="div" size="3" weight="bold" mb="2">Delete account</Text>
+      <Flex direction="column" gap="3">
+        <Text size="2" color="gray">
+          Permanently delete your account. Your email, name and Discord ID are removed and you're signed out everywhere.
+          Records of past tickets and payments are kept without your details, as we need them for accounting.
+        </Text>
+        {state === "sent" ? (
+          <Callout.Root color="green">
+            <Callout.Text>
+              We've emailed a confirmation link to <strong>{email}</strong>. Your account is deleted once you open it.
+              The link works for a day.
+            </Callout.Text>
+          </Callout.Root>
+        ) : (
+          <AlertDialog.Root>
+            <AlertDialog.Trigger>
+              <Button color="red" variant="soft" className="self-start" disabled={state === "sending"}>
+                {state === "sending" ? "Sending…" : "Delete my account"}
+              </Button>
+            </AlertDialog.Trigger>
+            <AlertDialog.Content maxWidth="440px">
+              <AlertDialog.Title>Delete your account?</AlertDialog.Title>
+              <AlertDialog.Description size="2">
+                We'll email a link to <strong>{email}</strong> to confirm it's you. Your account is deleted when you
+                open that link, and it can't be undone.
+              </AlertDialog.Description>
+              <Flex gap="3" mt="4" justify="end">
+                <AlertDialog.Cancel><Button variant="soft" color="gray">Keep my account</Button></AlertDialog.Cancel>
+                <AlertDialog.Action><Button color="red" onClick={request}>Email me the link</Button></AlertDialog.Action>
+              </Flex>
+            </AlertDialog.Content>
+          </AlertDialog.Root>
+        )}
+        {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+      </Flex>
+    </Card>
   );
 }

@@ -7,7 +7,8 @@ namespace ArenaBoost.Server.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AccountController(AccountService accounts, OrderService orders, ILogger<AccountController> logger) : ControllerBase
+public class AccountController(AccountService accounts, OrderService orders, AccountDeletionService deletion,
+    ILogger<AccountController> logger) : ControllerBase
 {
     [HttpPost("Register")]
     public Task<ActionResult<CurrentUserDto>> Register(RegisterRequest request) =>
@@ -75,6 +76,38 @@ public class AccountController(AccountService accounts, OrderService orders, ILo
         try
         {
             await accounts.ResetPassword(request.Email, request.Token, request.NewPassword);
+            return NoContent();
+        }
+        catch (AccountException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    // emails the signed-in user a link that deletes their account
+    [HttpPost("RequestAccountDeletion")]
+    [Authorize]
+    public async Task<IActionResult> RequestAccountDeletion()
+    {
+        try
+        {
+            await deletion.Request(User);
+            return NoContent();
+        }
+        catch (AccountException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    // the link in that email; works signed in or not, since the token proves who it's for
+    [HttpPost("DeleteAccount")]
+    public async Task<IActionResult> DeleteAccount(DeleteAccountRequest request)
+    {
+        try
+        {
+            await deletion.Delete(request.UserId, request.Token);
+            if (AccountService.Id(User) == request.UserId) await accounts.Logout();
             return NoContent();
         }
         catch (AccountException ex)

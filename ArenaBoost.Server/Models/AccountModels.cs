@@ -77,6 +77,14 @@ public class ConfirmEmailRequest
     public string Token { get; set; } = "";
 }
 
+// the link in the account-deletion email: /delete-account?user=...&token=...
+public class DeleteAccountRequest
+{
+    public long UserId { get; set; }
+    [Required]
+    public string Token { get; set; } = "";
+}
+
 public class ForgotPasswordRequest
 {
     [Required, EmailAddress, StringLength(256)]

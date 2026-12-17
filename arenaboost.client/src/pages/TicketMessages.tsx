@@ -5,6 +5,9 @@ import type { TicketMessageDto } from "../clients/ArenaBoost";
 import { errorMessage, orderClient } from "../api";
 import { formatDate } from "../tickets";
 
+// how often an open ticket checks for new messages
+const POLL_MS = 3000;
+
 const roleColor: Record<string, "blue" | "cyan" | "gray"> = { Admin: "blue", Advertiser: "cyan" };
 
 // the conversation on a ticket between the customer, their advertiser and admins
@@ -14,15 +17,32 @@ export default function TicketMessages({ trackingCode, closed }: { trackingCode:
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    orderClient.getMessages(trackingCode).then(setMessages).catch((e) => setError(errorMessage(e)));
+  const load = useCallback((background: boolean) => {
+    orderClient.getMessages(trackingCode)
+      .then((list) => {
+        // keep the same array when nothing changed, so the list doesn't re-render every few seconds
+        setMessages((old) => old && old.length === list.length
+          && old.every((m, i) => m.createdAt?.toString() === list[i].createdAt?.toString() && m.body === list[i].body) ? old : list);
+        if (background) setError(null);
+      })
+      // a missed background check (network blip) isn't worth an error box; the next one retries
+      .catch((e) => { if (!background) setError(errorMessage(e)); });
   }, [trackingCode]);
 
-  // pick up replies while the page is open
+  // new messages show up on their own: check every few seconds while the tab is visible,
+  // pause while it's hidden, and check straight away when it's shown again
   useEffect(() => {
-    load();
-    const timer = setInterval(load, 15000);
-    return () => clearInterval(timer);
+    load(false);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => { if (!timer) timer = setInterval(() => load(true), POLL_MS); };
+    const stop = () => { clearInterval(timer); timer = undefined; };
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else { load(true); start(); }
+    };
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { stop(); document.removeEventListener("visibilitychange", onVisibility); };
   }, [load]);
 
   async function send(e: FormEvent) {
