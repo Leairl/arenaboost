@@ -11,8 +11,6 @@ public class BlizzardOptions
     // from https://develop.battle.net/access/clients; LFG verification is off while these are empty
     public string ClientId { get; set; } = "";
     public string ClientSecret { get; set; } = "";
-    // Development only: made-up Battle.net accounts and characters, so LFG can be tried without a Blizzard client
-    public bool Fake { get; set; }
 }
 
 public static class BattleNetRegions

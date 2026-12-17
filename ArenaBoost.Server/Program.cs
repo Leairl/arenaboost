@@ -88,26 +88,13 @@ builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSec
 
 // LFG: Battle.net verification, postings, the queue and its monthly membership
 builder.Services.Configure<BlizzardOptions>(builder.Configuration.GetSection("Blizzard"));
-if (builder.Configuration.GetValue<bool>("Blizzard:Fake"))
-{
-    // made-up Battle.net accounts must never verify anyone on a real site
-    if (!builder.Environment.IsDevelopment())
-        throw new InvalidOperationException("Blizzard:Fake is for local development only. Remove it and set Blizzard:ClientId and ClientSecret.");
-    builder.Services.AddSingleton<IBlizzardApi, FakeBlizzardApi>();
-}
-else
-{
-    builder.Services.AddHttpClient<IBlizzardApi, BlizzardApi>(c => c.Timeout = TimeSpan.FromSeconds(15));
-}
+builder.Services.AddHttpClient<IBlizzardApi, BlizzardApi>(c => c.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddScoped<BattleNetService>();
 builder.Services.AddScoped<LfgPostingService>();
 builder.Services.AddScoped<ProfilePictureService>();
 builder.Services.AddScoped<LfgPaywallService>();
 builder.Services.AddScoped<LfgQueueService>();
 if (!isNswag) builder.Services.AddHostedService<LfgMaintenance>();
-// development only (Blizzard:Fake): test players to queue against, who accept every group they're offered
-builder.Services.AddScoped<LfgDevService>();
-if (!isNswag && builder.Configuration.GetValue<bool>("Blizzard:Fake")) builder.Services.AddHostedService<LfgDevBots>();
 
 var app = builder.Build();
 

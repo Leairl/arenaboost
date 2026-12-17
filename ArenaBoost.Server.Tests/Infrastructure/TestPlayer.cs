@@ -60,25 +60,6 @@ public class TestPlayer
         Characters = characters.ToList();
     }
 
-    // with the development fake: link Battle.net and get its eight made-up characters
-    public static async Task<TestPlayer> CreateWithFakeBattleNet(LfgAppFactory app)
-    {
-        var n = Interlocked.Increment(ref next);
-        var http = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
-        var player = new TestPlayer(http, $"Player {n}");
-        await Ok(await http.PostAsJsonAsync("/api/Account/Register", new
-        {
-            Email = $"lfg-player-{n}-{Guid.NewGuid():N}@example.test",
-            Password = "correct horse battery",
-            DisplayName = player.Name,
-        }, Json));
-        var start = await http.GetAsync("/api/Lfg/ConnectBattleNet?region=us");
-        var done = await http.GetAsync(start.Headers.Location!.PathAndQuery);
-        Assert.Equal($"/lfg?linked={FakeBlizzardApi.Personas.Count}", done.Headers.Location!.OriginalString);
-        player.UserId = long.Parse(System.Web.HttpUtility.ParseQueryString(start.Headers.Location.Query)["code"]!["fake-".Length..]);
-        return player;
-    }
-
     public HttpClient Http => http;
 
     public async Task<LfgMeDto> Me() => await Read<LfgMeDto>(await http.GetAsync("/api/Lfg/Me"));

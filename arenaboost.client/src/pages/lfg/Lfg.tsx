@@ -11,7 +11,6 @@ import LfgBoard from "./LfgBoard";
 import MyLfg from "./MyLfg";
 import LfgQueuePanel, { QueueButton } from "./LfgQueuePanel";
 import LfgMembership from "./LfgMembership";
-import LfgDevPanel from "./LfgDevPanel";
 
 export default function Lfg() {
   const { user, can } = useAuth();
@@ -96,7 +95,6 @@ export default function Lfg() {
                 {queueError && <Callout.Root color="red"><Callout.Text>{queueError}</Callout.Text></Callout.Root>}
                 <LfgQueuePanel me={me} onChange={setMe} catalog={catalog} />
               </MyLfg>
-              <LfgDevPanel catalog={catalog} onReload={load} />
             </Flex>
           )}
         </Tabs.Content>
