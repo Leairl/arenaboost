@@ -393,6 +393,7 @@ public class AccountService(
             EmailConfirmed = user.EmailConfirmed,
             ReferredBy = user.ReferredById is { } r ? (await users.FindByIdAsync(r.ToString()))?.DisplayName : null,
             Permissions = await permissions.For(roles),
+            PictureUrl = ProfilePictureService.Url(user.Id, user.PictureUpdatedAt),
         };
     }
 

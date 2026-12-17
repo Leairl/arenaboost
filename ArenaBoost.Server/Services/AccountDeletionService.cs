@@ -13,6 +13,7 @@ public class AccountDeletionService(
     TicketMessageService messages,
     ReviewService reviews,
     LfgPostingService lfgPostings,
+    ProfilePictureService pictures,
     LfgQueueService lfgQueue,
     LfgPaywallService lfgPaywall,
     BattleNetService battleNet)
@@ -40,6 +41,8 @@ public class AccountDeletionService(
         await lfgQueue.LeaveAll(user.Id);
         await lfgPostings.CloseAll(user.Id);
         await battleNet.Forget(user.Id);
+        await pictures.Remove(user.Id);
+        user.PictureUpdatedAt = null;
         await accounts.Anonymize(user);
     }
 

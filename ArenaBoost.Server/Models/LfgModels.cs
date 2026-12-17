@@ -9,7 +9,9 @@ public class LfgCatalogDto
     public List<LfgCompDto> Comps { get; set; } = [];
     public List<string> Regions { get; set; } = [];
     // how far apart the ratings in one group may be
-    public int MaxRatingGap { get; set; }
+    // the rating range a queue entry starts with, and the ones a player can pick
+    public int DefaultRatingRange { get; set; }
+    public List<int> RatingRanges { get; set; } = [];
 }
 
 public class LfgClassDto
@@ -21,6 +23,8 @@ public class LfgClassDto
 
 public class LfgSpecDto
 {
+    // "Class:Spec", as partner lists name it
+    public string Key { get; set; } = "";
     public string Name { get; set; } = "";
     public LfgRole Role { get; set; }
 }
@@ -63,14 +67,23 @@ public class LfgPostingDto
     public LfgBracket Bracket { get; set; }
     public string Spec { get; set; } = "";
     public LfgRole Role { get; set; }
-    public List<string> Comps { get; set; } = [];
+    // the compositions this player queues in: the players wanted beside them ("Class:Spec", any-healer, any-dps)
+    public List<List<string>> Comps { get; set; } = [];
     public string? Note { get; set; }
     public LfgPostingStatus Status { get; set; }
+    // the poster's profile picture; null when they haven't uploaded one
+    public string? PictureUrl { get; set; }
     public LfgCharacterDto Character { get; set; } = new();
     // the rating the queue matches this posting on
     public int MatchRating { get; set; }
     public bool Mine { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public enum LfgBoardSort
+{
+    Newest,
+    Rating,
 }
 
 public class LfgBoardDto
@@ -88,6 +101,7 @@ public class LfgQueueEntryDto
     public long PostingId { get; set; }
     public LfgBracket Bracket { get; set; }
     public int Rating { get; set; }
+    public int RatingRange { get; set; }
     public LfgQueueStatus Status { get; set; }
     public long? GroupId { get; set; }
     public LfgGroupStatus? GroupStatus { get; set; }
@@ -127,11 +141,26 @@ public class CreateLfgPostingRequest
     [Required, StringLength(40)]
     public string Spec { get; set; } = "";
 
-    [MinLength(1, ErrorMessage = "Pick at least one composition.")]
-    public List<string> Comps { get; set; } = [];
+    // the compositions you'll queue in: the players you want beside you ("Class:Spec", any-healer or any-dps).
+    // 2v2: a healer lists one DPS, a DPS one healer; 3v3: a healer lists two DPS, a DPS a healer and a DPS
+    [MinLength(1, ErrorMessage = "Add at least one composition.")]
+    public List<List<string>> Comps { get; set; } = [];
 
     [StringLength(500)]
     public string? Note { get; set; }
+}
+
+// queues a posting; the rating range is optional (the default range when left out)
+public class LfgQueueRequest
+{
+    public long Id { get; set; }
+    public int? RatingRange { get; set; }
+}
+
+public class LfgQueueRangeRequest
+{
+    public long Id { get; set; }
+    public int RatingRange { get; set; }
 }
 
 public class LfgIdRequest
@@ -217,3 +246,41 @@ public class LfgAdminGroupsDto
 
 public class LfgException(string message) : Exception(message);
 public class LfgPaymentRequiredException() : Exception("The LFG queue is for members. Start a membership to queue.");
+
+// development only (Blizzard:Fake): the LFG test tools on the LFG page
+public class LfgDevStatusDto
+{
+    // false everywhere but development with Blizzard:Fake=true; the page hides the tools then
+    public bool Enabled { get; set; }
+    // the rating bands the test players wait in
+    public List<int> Bands { get; set; } = [];
+    // the made-up characters every account gets when it links Battle.net
+    public List<LfgDevPersonaDto> Personas { get; set; } = [];
+    // test players on the board and in the queue
+    public List<LfgDevPlayerDto> Players { get; set; } = [];
+}
+
+public class LfgDevPersonaDto
+{
+    public string Name { get; set; } = "";
+    public string ClassName { get; set; } = "";
+    public string Spec { get; set; } = "";
+    public string Experience { get; set; } = "";
+    public int Rating2v2 { get; set; }
+    public int Rating3v3 { get; set; }
+    public int Shuffle { get; set; }
+    public int Best2v2 { get; set; }
+    public int Best3v3 { get; set; }
+}
+
+public class LfgDevPlayerDto
+{
+    public string Character { get; set; } = "";
+    public string ClassName { get; set; } = "";
+    public string Spec { get; set; } = "";
+    public LfgRole Role { get; set; }
+    public LfgBracket Bracket { get; set; }
+    public int Rating { get; set; }
+    public string State { get; set; } = "";
+    public long? GroupId { get; set; }
+}

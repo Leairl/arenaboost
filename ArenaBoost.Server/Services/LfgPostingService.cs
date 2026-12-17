@@ -7,7 +7,7 @@ namespace ArenaBoost.Server.Services;
 // the only class that reads and writes lfg_postings. A posting's character, class and ratings come from the
 // player's verified Battle.net characters; only the spec, bracket, compositions and note are the player's choice,
 // and the spec has to be one their class has.
-public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ILogger<LfgPostingService> logger)
+public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ProfilePictureService pictures, ILogger<LfgPostingService> logger)
 {
     public const int MaxActivePerUser = 10;
 
@@ -19,10 +19,8 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ILog
 
         var spec = LfgCatalog.Spec(character.ClassName, request.Spec.Trim())
             ?? throw new LfgException($"{character.Name} is a {character.ClassName}; pick one of that class's specs.");
-        var allowed = LfgCatalog.For(request.Bracket, spec.Role).Select(c => c.Key).ToHashSet();
-        var comps = request.Comps.Select(c => c.Trim()).Distinct().ToList();
-        if (comps.Count == 0 || comps.Any(c => !allowed.Contains(c)))
-            throw new LfgException($"Pick compositions for {Label(request.Bracket)} that have a place for a {spec.Name} {character.ClassName}.");
+        var (comps, problem) = LfgCatalog.CheckComps(request.Bracket, spec.Role, request.Comps);
+        if (comps is null) throw new LfgException(problem!);
 
         if (await db.LfgPostings.CountAsync(p => p.UserId == userId && p.Status == LfgPostingStatus.Active) >= MaxActivePerUser)
             throw new LfgException($"You can have up to {MaxActivePerUser} postings. Close one first.");
@@ -38,7 +36,7 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ILog
             Bracket = request.Bracket,
             Spec = spec.Name,
             Role = spec.Role,
-            Comps = string.Join(",", comps),
+            Comps = LfgCatalog.CompsText(comps),
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             Status = LfgPostingStatus.Active,
             CreatedAt = now,
@@ -48,8 +46,13 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ILog
         await db.SaveChangesAsync();
         logger.LogInformation("User {UserId} posted {Spec} {Class} {Character} for {Bracket}",
             userId, spec.Name, character.ClassName, character.Name, request.Bracket);
-        return ToDto(posting, character, userId);
+        return ToDto(posting, character, userId, (await pictures.UpdatedAt([userId])).GetValueOrDefault(userId));
     }
+
+    // who posted it, for an admin taking down their picture
+    public async Task<long> PosterOf(long postingId) =>
+        await db.LfgPostings.AsNoTracking().Where(p => p.Id == postingId).Select(p => (long?)p.UserId).FirstOrDefaultAsync()
+        ?? throw new LfgException("That posting doesn't exist.");
 
     public async Task Close(long userId, long postingId)
     {
@@ -89,7 +92,7 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ILog
 
     // the public board: active postings of characters still on their owner's account, newest first
     public async Task<(List<LfgPostingDto> Items, int Total)> Board(LfgBracket? bracket, LfgRole? role, string? region,
-        string? className, int? minRating, int? maxRating, int page, int pageSize, long? viewerId)
+        string? className, int? minRating, int? maxRating, int page, int pageSize, long? viewerId, LfgBoardSort sort = LfgBoardSort.Newest)
     {
         var q = db.LfgPostings.AsNoTracking().Where(p => p.Status == LfgPostingStatus.Active);
         if (bracket is { } b) q = q.Where(p => p.Bracket == b);
@@ -106,29 +109,34 @@ public class LfgPostingService(AppDbContext db, BattleNetService battleNet, ILog
             .Where(x => string.IsNullOrWhiteSpace(className) || x.c.ClassName == className)
             .Where(x => (minRating is null || x.rating >= minRating) && (maxRating is null || x.rating <= maxRating))
             .ToList();
+        // newest first already; highest rating first keeps newest first among equal ratings
+        if (sort == LfgBoardSort.Rating) filtered = filtered.OrderByDescending(x => x.rating).ToList();
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var items = filtered.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize)
-            .Select(x => ToDto(x.p, x.c, viewerId)).ToList();
+        var shown = filtered.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).ToList();
+        var pictureTimes = await pictures.UpdatedAt(shown.Select(x => x.p.UserId));
+        var items = shown.Select(x => ToDto(x.p, x.c, viewerId, pictureTimes.GetValueOrDefault(x.p.UserId))).ToList();
         return (items, filtered.Count);
     }
 
     private async Task<List<LfgPostingDto>> Describe(List<LfgPosting> list, long? viewerId)
     {
         var characters = (await battleNet.ByIds(list.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
+        var pictureTimes = await pictures.UpdatedAt(list.Select(p => p.UserId));
         return list.Where(p => characters.ContainsKey(p.CharacterId))
-            .Select(p => ToDto(p, characters[p.CharacterId], viewerId)).ToList();
+            .Select(p => ToDto(p, characters[p.CharacterId], viewerId, pictureTimes.GetValueOrDefault(p.UserId))).ToList();
     }
 
-    public static LfgPostingDto ToDto(LfgPosting p, LfgCharacter c, long? viewerId) => new()
+    public static LfgPostingDto ToDto(LfgPosting p, LfgCharacter c, long? viewerId, DateTimeOffset? pictureAt) => new()
     {
         Id = p.Id,
         Bracket = p.Bracket,
         Spec = p.Spec,
         Role = p.Role,
-        Comps = p.Comps.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
+        Comps = LfgCatalog.ParseComps(p.Comps),
         Note = p.Note,
         Status = p.Status,
         Character = BattleNetService.ToDto(c),
+        PictureUrl = ProfilePictureService.Url(p.UserId, pictureAt),
         MatchRating = BattleNetService.MatchRating(c, p.Bracket, p.Spec),
         Mine = viewerId == p.UserId,
         CreatedAt = p.CreatedAt,

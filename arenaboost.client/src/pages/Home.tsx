@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Badge, Button, Callout, Container, Flex, Grid, Text } from "@radix-ui/themes";
+import { Button, Callout, Container, Flex, Grid, Text } from "@radix-ui/themes";
 import type { BoostService, ReviewSummaryDto } from "../clients/ArenaBoost";
 import { catalogClient, errorMessage, reviewClient } from "../api";
 import Stars from "../components/Stars";
 import ServiceCard from "../components/ServiceCard";
 import HeroCarousel from "../components/HeroCarousel";
 import MeetTheElite from "../components/MeetTheElite";
-import arenaScene from "../assets/arena-scene.svg?raw";
 import "../components/hero-arena.css";
 
 // things the site actually does; no invented review counts or stats
@@ -56,23 +55,15 @@ export default function Home() {
         {
           id: "arena",
           label: "Arena coaching",
-          className: "hero-slide-arena",
           content: (
             <>
-              {/* our own SVG file, inlined so hero-arena.css can animate its braziers, embers and banners */}
-              <div className="arena-scene" aria-hidden="true" dangerouslySetInnerHTML={{ __html: arenaScene }} />
-              <div className="arena-shade" aria-hidden="true" />
               <Container size="4" px="4" className="relative">
                 <div className="pt-24 pb-28 md:pt-36 md:pb-40 max-w-3xl">
                   <div className="eyebrow mb-4" style={{ color: "#ffd36b" }}>World of Warcraft arena coaching</div>
                   <h1 className="arena-title display text-6xl md:text-8xl lg:text-9xl text-white">
                     Climb the <span className="arena-gold arena-gold-shine">arena</span> ladder
                   </h1>
-                  <Text as="p" size="4" mt="5" className="max-w-xl text-white/80">
-                    Play 2v2 and 3v3 with approved coaches, by the hour or with a guaranteed rating. Pay securely, with
-                    account sharing only if you choose it.
-                  </Text>
-                  <Flex gap="3" mt="7" wrap="wrap">
+                  <Flex gap="3" mt="8" wrap="wrap">
                     <Button asChild size="4" className="arena-cta"><a href="#services">See services</a></Button>
                     <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
                   </Flex>
@@ -92,28 +83,23 @@ export default function Home() {
           className: "hero-slide-journey",
           content: (
             <Container size="4" px="4" className="relative">
-              <div className="pt-20 pb-24 md:pt-28 md:pb-32 max-w-3xl">
-                <Flex align="center" gap="3" mb="4">
-                  <Badge size="2" variant="solid" color="amber">New in Patch 12.2</Badge>
-                  <span className="eyebrow" style={{ color: "var(--amber-11)" }}>PvP Journey</span>
-                </Flex>
-                <h2 className="display text-6xl md:text-8xl text-white">
-                  Fast-track the <span style={{ color: "var(--amber-11)" }}>PvP Journey</span>
+              <div className="pt-24 pb-28 md:pt-36 md:pb-40 max-w-3xl">
+                <div className="eyebrow mb-4" style={{ color: "#ffd36b" }}>New in Midnight Season 3</div>
+                <h2 className="arena-title display text-6xl md:text-8xl lg:text-9xl text-white">
+                  Fast-track the <span className="arena-gold arena-gold-shine">PvP Journey</span>
                 </h2>
-                <Text as="p" size="4" color="gray" mt="5" className="max-w-xl">
-                  Midnight Season 3 brings a warband-wide PvP Journey track. Every rank comes from Honor and Conquest,
-                  and its rewards include Elite tokens for past Elite PvP sets. Our expedited process gets you through it
-                  sooner, with sessions planned around the fastest Honor and Conquest, so you unlock the elite rewards
-                  without the grind.
+                <Text as="p" size="4" mt="5" className="max-w-xl text-white/80">
+                  Earn the Elite tokens for past Elite PvP sets without the grind.
                 </Text>
-                <ul className="mt-5 grid gap-1.5 text-sm text-white/80 sm:grid-cols-3 max-w-2xl">
-                  {["A plan built around your Journey rank", "Play alongside a coach, or a pilot", "Progress updates in Discord"].map((f) => (
-                    <li key={f} className="flex gap-2"><span style={{ color: "var(--amber-11)" }}>✓</span>{f}</li>
-                  ))}
-                </ul>
                 <Flex gap="3" mt="7" wrap="wrap">
-                  <Button asChild size="4" variant="soft" color="gray"><a href="#services">See services</a></Button>
+                  <Button asChild size="4" className="arena-cta"><a href="#services">See services</a></Button>
+                  <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
                 </Flex>
+                <div className="mt-8 flex flex-wrap gap-2">
+                  <span className="arena-chip">Plan built around your rank</span>
+                  <span className="arena-chip">With a coach or a pilot</span>
+                  <span className="arena-chip">Updates in Discord</span>
+                </div>
               </div>
             </Container>
           ),

@@ -34,6 +34,13 @@ public class BattleNetService(AppDbContext db, IBlizzardApi blizzard, IMemoryCac
         var region = pending.Region;
 
         var account = await blizzard.ReadAccount(region, code, redirectUri);
+        return await SaveAccount(userId, region, account);
+    }
+
+    // saves the Battle.net account and its characters as this player's; the OAuth callback and, in development,
+    // the LFG test players (LfgDevService) come through here
+    public async Task<int> SaveAccount(long userId, string region, BlizzardAccount account)
+    {
         if (await db.BattleNetLinks.AnyAsync(l => l.BattleNetId == account.BattleNetId && l.UserId != userId))
             throw new LfgException("That Battle.net account is already linked to another account on this site.");
 

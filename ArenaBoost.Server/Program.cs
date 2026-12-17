@@ -101,9 +101,13 @@ else
 }
 builder.Services.AddScoped<BattleNetService>();
 builder.Services.AddScoped<LfgPostingService>();
+builder.Services.AddScoped<ProfilePictureService>();
 builder.Services.AddScoped<LfgPaywallService>();
 builder.Services.AddScoped<LfgQueueService>();
 if (!isNswag) builder.Services.AddHostedService<LfgMaintenance>();
+// development only (Blizzard:Fake): test players to queue against, who accept every group they're offered
+builder.Services.AddScoped<LfgDevService>();
+if (!isNswag && builder.Configuration.GetValue<bool>("Blizzard:Fake")) builder.Services.AddHostedService<LfgDevBots>();
 
 var app = builder.Build();
 
@@ -134,3 +138,6 @@ app.MapGet("/healthz", async (AppDbContext db) =>
     .ExcludeFromDescription();
 app.MapFallbackToFile("/index.html");
 app.Run();
+
+// lets the test project start the app (WebApplicationFactory<Program>)
+public partial class Program;

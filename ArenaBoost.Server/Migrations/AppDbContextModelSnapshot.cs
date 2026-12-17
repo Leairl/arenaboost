@@ -161,6 +161,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("phone_number_confirmed");
 
+                    b.Property<DateTimeOffset?>("PictureUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("picture_updated_at");
+
                     b.Property<string>("ReferralCode")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -744,8 +748,8 @@ namespace ArenaBoost.Server.Migrations
 
                     b.Property<string>("Comps")
                         .IsRequired()
-                        .HasMaxLength(400)
-                        .HasColumnType("character varying(400)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("comps");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -811,8 +815,8 @@ namespace ArenaBoost.Server.Migrations
 
                     b.Property<string>("Comps")
                         .IsRequired()
-                        .HasMaxLength(400)
-                        .HasColumnType("character varying(400)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("comps");
 
                     b.Property<long?>("GroupId")
@@ -831,6 +835,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("rating");
 
+                    b.Property<int>("RatingRange")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating_range");
+
                     b.Property<string>("Region")
                         .IsRequired()
                         .HasMaxLength(4)
@@ -842,6 +850,12 @@ namespace ArenaBoost.Server.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("role");
+
+                    b.Property<string>("SpecKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("spec_key");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -894,7 +908,7 @@ namespace ArenaBoost.Server.Migrations
                         {
                             Id = 1,
                             MonthlyPrice = 9.99m,
-                            PaywallEnabled = true,
+                            PaywallEnabled = false,
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 16, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
@@ -1231,6 +1245,32 @@ namespace ArenaBoost.Server.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("orders", (string)null);
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.ProfilePicture", b =>
+                {
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("content_type");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("profile_pictures", (string)null);
                 });
 
             modelBuilder.Entity("ArenaBoost.Server.Data.Review", b =>
@@ -1930,6 +1970,15 @@ namespace ArenaBoost.Server.Migrations
                         .WithMany()
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.ProfilePicture", b =>
+                {
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("ArenaBoost.Server.Data.ProfilePicture", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

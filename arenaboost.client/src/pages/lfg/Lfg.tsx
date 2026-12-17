@@ -11,6 +11,7 @@ import LfgBoard from "./LfgBoard";
 import MyLfg from "./MyLfg";
 import LfgQueuePanel, { QueueButton } from "./LfgQueuePanel";
 import LfgMembership from "./LfgMembership";
+import LfgDevPanel from "./LfgDevPanel";
 
 export default function Lfg() {
   const { user, can } = useAuth();
@@ -88,12 +89,15 @@ export default function Lfg() {
           ) : !me ? (
             <Text color="gray">Loading…</Text>
           ) : (
-            <MyLfg me={me} catalog={catalog} onChange={setMe}
-              postingActions={(id) => <QueueButton postingId={id} me={me} onChange={setMe} onError={setQueueError} />}>
-              <LfgMembership me={me} onChange={setMe} />
-              {queueError && <Callout.Root color="red"><Callout.Text>{queueError}</Callout.Text></Callout.Root>}
-              <LfgQueuePanel me={me} onChange={setMe} maxGap={catalog?.maxRatingGap} />
-            </MyLfg>
+            <Flex direction="column" gap="5">
+              <MyLfg me={me} catalog={catalog} onChange={setMe}
+                postingActions={(id) => <QueueButton postingId={id} me={me} onChange={setMe} onError={setQueueError} />}>
+                <LfgMembership me={me} onChange={setMe} />
+                {queueError && <Callout.Root color="red"><Callout.Text>{queueError}</Callout.Text></Callout.Root>}
+                <LfgQueuePanel me={me} onChange={setMe} catalog={catalog} />
+              </MyLfg>
+              <LfgDevPanel catalog={catalog} onReload={load} />
+            </Flex>
           )}
         </Tabs.Content>
       </Tabs.Root>
