@@ -13,7 +13,7 @@ export function LegalPage({ eyebrow, title, intro, children }: { eyebrow: string
   const placeholders = Object.values(business).some((v) => v.startsWith("["));
   return (
     <div className="max-w-3xl">
-      <PageHeader eyebrow={eyebrow} title={title} subtitle={<>{intro} Last updated {business.updated}.</>} />
+      <PageHeader eyebrow={eyebrow} title={title} subtitle={<>{intro}<span className="block mt-2 text-sm">Last updated {business.updated}.</span></>} />
       {placeholders && import.meta.env.DEV && (
         <Callout.Root color="amber" mb="5">
           <Callout.Text>Fill in your business details in <code>src/legal/business.ts</code> before going live.</Callout.Text>

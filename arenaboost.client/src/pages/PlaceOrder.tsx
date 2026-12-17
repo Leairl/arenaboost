@@ -10,6 +10,8 @@ import { P } from "../permissions";
 import { describeTicket, kindLabel } from "../tickets";
 import PageHeader from "../components/PageHeader";
 import PolicyConsent from "../components/PolicyConsent";
+import RatingSlider from "../components/RatingSlider";
+import { RATING_MILESTONES, ratingPrice, snapClimb } from "../pricing";
 
 type Mode = "self" | "customer";
 
@@ -24,8 +26,9 @@ export default function PlaceOrder() {
   const [services, setServices] = useState<BoostService[]>([]);
   const [serviceId, setServiceId] = useState(params.get("service") ?? "");
   const [hours, setHours] = useState("2");
-  const [currentRating, setCurrentRating] = useState("");
-  const [targetRating, setTargetRating] = useState("");
+  // a guaranteed-rating climb picked on the home page arrives as ?from=&to=
+  const [currentRating, setCurrentRating] = useState(params.get("from") ?? "");
+  const [targetRating, setTargetRating] = useState(params.get("to") ?? "");
   const [discordId, setDiscordId] = useState(mode === "self" ? user?.discordId ?? "" : "");
   const [characterUrl, setCharacterUrl] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -54,12 +57,19 @@ export default function PlaceOrder() {
   const service = services.find((s) => String(s.id) === serviceId);
   const hourly = service?.kind === "Hourly";
   const pilot = service?.kind === "Pilot";
-  const current = Number(currentRating);
-  const target = Number(targetRating);
+  const guaranteed = !!service && !hourly && !pilot;
+  // guaranteed rating starts on the climb from the bottom to the first milestone until one is picked
+  const minRating = service?.minRating ?? 0;
+  const firstMilestone = RATING_MILESTONES.find((m) => m.rating > minRating && m.rating <= (service?.maxRating ?? 0))?.rating
+    ?? service?.maxRating ?? 0;
+  const typedCurrent = currentRating === "" ? (guaranteed ? minRating : 0) : Number(currentRating);
+  const typedTarget = targetRating === "" ? (guaranteed ? firstMilestone : 0) : Number(targetRating);
+  // guaranteed rating only starts and ends on the price brackets' edges
+  const [current, target] = guaranteed ? snapClimb(service.ratingBrackets, typedCurrent, typedTarget) : [typedCurrent, typedTarget];
   const estimate = !service ? null
     : pilot ? service.fixedPrice ?? 0
     : hourly ? Number(hours) * (service.pricePerHour ?? 0)
-    : targetRating && target > current ? (target - current) * (service.pricePerPoint ?? 0)
+    : target > current ? ratingPrice(service.ratingBrackets, current, target)
     : null;
   // the server works out the real price; this mirrors it for the summary
   const discountPct = mode === "self" ? discountPercent : 0;
@@ -78,8 +88,8 @@ export default function PlaceOrder() {
     const request = {
       serviceId: Number(serviceId),
       hours: hourly ? Number(hours) : undefined,
-      currentRating: currentRating ? current : 0,
-      targetRating: hourly || pilot ? undefined : target,
+      currentRating: current,
+      targetRating: guaranteed ? target : undefined,
       acceptAccountSharing: pilot && acceptSharing,
       discordId,
       characterUrl,
@@ -237,25 +247,15 @@ export default function PlaceOrder() {
                       onChange={(e) => setCurrentRating(e.target.value)} />
                   </label>
                 </Flex>
-              ) : (
-                <Flex gap="3">
-                  <label className="flex flex-col gap-1 flex-1">
-                    <Text size="2" weight="medium">Current rating</Text>
-                    <TextField.Root type="number" min={service?.minRating ?? 0} max={service?.maxRating}
-                      value={currentRating} onChange={(e) => setCurrentRating(e.target.value)} required />
-                  </label>
-                  <label className="flex flex-col gap-1 flex-1">
-                    <Text size="2" weight="medium">Target rating</Text>
-                    <TextField.Root type="number" min={service?.minRating ?? 0} max={service?.maxRating}
-                      value={targetRating} onChange={(e) => setTargetRating(e.target.value)} required />
-                  </label>
-                </Flex>
-              )}
+              ) : service ? (
+                <RatingSlider service={service} from={current} to={target} label="Your climb: drag both ends or pick a milestone"
+                  onChange={(f, t) => { setCurrentRating(String(f)); setTargetRating(String(t)); }} />
+              ) : null}
               {service && !pilot && (
                 <Text size="1" color="gray">
                   {hourly
                     ? `Recommended for ratings ${service.minRating}–${service.maxRating}. Hourly play doesn't guarantee a rating.`
-                    : `Guaranteed from ${service.minRating} up to ${service.maxRating}.`}
+                    : `Guaranteed from ${service.minRating} up to ${service.maxRating}. Pick your current rating's bracket and your target; prices vary based on rating gained.`}
                 </Text>
               )}
 
@@ -298,7 +298,7 @@ export default function PlaceOrder() {
                   {service.kind && kindLabel[service.kind]}
                   {pilot ? " · account sharing"
                     : hourly ? ` · ${hours || 0} hour${Number(hours) === 1 ? "" : "s"}`
-                    : targetRating && target > current ? ` · ${current} → ${target}` : ""}
+                    : target > current ? ` · ${current} → ${target}` : ""}
                 </Text>
               </div>
             ) : <Text size="2" color="gray">Choose a service to see the price.</Text>}

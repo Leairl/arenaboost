@@ -203,6 +203,17 @@ body {
 .plan-toggle > button:hover { color: #fff; }
 .plan-toggle > button[aria-checked="true"] { color: #fff; background: var(--plan-soft); border-color: var(--plan-line); }
 .plan-toggle > button:focus-visible { outline: 2px solid var(--plan); outline-offset: 1px; }
+/* one-click target ratings under the guaranteed-rating slider; outside a plan card they use the accent colour */
+.rating-milestone {
+  padding: 6px 4px; border-radius: 8px; font-size: 12px; line-height: 1.35; text-align: center; cursor: pointer;
+  color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.rating-milestone:hover { background: rgba(255, 255, 255, 0.09); }
+.rating-milestone[aria-pressed="true"] {
+  color: #fff; background: var(--plan-soft, var(--accent-a4)); border-color: var(--plan-line, var(--accent-a7));
+}
+.rating-milestone:focus-visible { outline: 2px solid var(--plan, var(--accent-9)); outline-offset: 1px; }
 .plan-cta {
   display: block; text-align: center; padding: 11px 16px; border-radius: 8px; font-weight: 600; font-size: 16px;
   color: var(--plan-on); background: var(--plan); transition: filter 0.15s;

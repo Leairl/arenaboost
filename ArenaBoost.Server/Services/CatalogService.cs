@@ -52,12 +52,15 @@ public class CatalogService(AppDbContext db)
                 throw new OrderValidationException("Pilot services need a price of at least $1.");
             return;
         }
+        if (input.Kind == ServiceKind.GuaranteedRating)
+        {
+            if (RatingPricing.Problem(input.RatingBrackets) is { } problem) throw new OrderValidationException(problem);
+            return;
+        }
         if (input.MaxRating <= input.MinRating)
             throw new OrderValidationException("Max rating must be higher than min rating.");
         if (input.Kind == ServiceKind.Hourly && input.PricePerHour <= 0)
             throw new OrderValidationException("Hourly services need a price per hour.");
-        if (input.Kind == ServiceKind.GuaranteedRating && input.PricePerPoint <= 0)
-            throw new OrderValidationException("Guaranteed-rating services need a price per point.");
     }
 
     private static void Apply(BoostService s, ServiceInput input)
@@ -66,9 +69,13 @@ public class CatalogService(AppDbContext db)
         s.Name = input.Name.Trim();
         s.Description = input.Description.Trim();
         s.Kind = input.Kind;
-        s.MinRating = input.MinRating;
-        s.MaxRating = input.MaxRating;
-        s.PricePerPoint = input.PricePerPoint;
+        var guaranteed = input.Kind == ServiceKind.GuaranteedRating;
+        s.RatingBrackets = guaranteed
+            ? input.RatingBrackets.Select(b => new RatingBracket { From = b.From, To = b.To, PricePerPoint = b.PricePerPoint }).ToList()
+            : [];
+        // a guaranteed-rating service covers exactly its brackets
+        s.MinRating = guaranteed ? s.RatingBrackets[0].From : input.MinRating;
+        s.MaxRating = guaranteed ? s.RatingBrackets[^1].To : input.MaxRating;
         s.PricePerHour = input.PricePerHour;
         s.FixedPrice = input.FixedPrice;
         s.IsActive = input.IsActive;

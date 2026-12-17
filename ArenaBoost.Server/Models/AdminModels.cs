@@ -23,8 +23,8 @@ public class ServiceInput
     [Range(0, 10000)]
     public int MaxRating { get; set; }
 
-    [Range(0, 1000)]
-    public decimal PricePerPoint { get; set; }
+    // GuaranteedRating: the price bands, lowest first; they set the service's min and max rating
+    public List<RatingBracket> RatingBrackets { get; set; } = [];
 
     [Range(0, 10000)]
     public decimal PricePerHour { get; set; }

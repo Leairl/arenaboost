@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import type { BoostService } from "../clients/ArenaBoost";
 import { formatPrice } from "../api";
 import { MATCHMAKING_PERKS } from "../matchmaking";
+import { RATING_MILESTONES, ratingPrice, snapClimb } from "../pricing";
+import RatingSlider from "./RatingSlider";
 
 // the services as plan cards, one per kind: pick a variant (2v2/3v3, Gladiator/Rank 1) inside the card. The card you
 // pick glows in its own colour.
@@ -53,8 +55,14 @@ function variantLabel(s: BoostService) {
 
 function priceOf(s: BoostService): { amount?: number; unit: string; note: string } {
   if (s.kind === "Pilot") return { amount: s.fixedPrice, unit: "per title", note: "One fixed price; account sharing" };
-  if (s.kind === "Hourly") return { amount: s.pricePerHour, unit: "per hour", note: `Recommended for ${s.minRating}–${s.maxRating}` };
-  return { amount: s.pricePerPoint, unit: "per rating point", note: `Ratings ${s.minRating}–${s.maxRating}` };
+  return { amount: s.pricePerHour, unit: "per hour", note: `Recommended for ${s.minRating}–${s.maxRating}` };
+}
+
+// the climb the guaranteed card shows first: from the bottom to the first milestone the service reaches
+function defaultClimb(s: BoostService): [number, number] {
+  const min = s.minRating ?? 0;
+  const max = s.maxRating ?? min;
+  return [min, RATING_MILESTONES.find((m) => m.rating > min && m.rating <= max)?.rating ?? max];
 }
 
 export default function ServicePlans({ services, matchmakingPrice }: { services: BoostService[]; matchmakingPrice: number | null }) {
@@ -62,7 +70,7 @@ export default function ServicePlans({ services, matchmakingPrice }: { services:
   const plans: Plan[] = [
     {
       key: "guaranteed", title: "Guaranteed", tagline: "Best for a set rating goal", accent: "blue", icon: icons.target,
-      features: ["We play until you reach your target", "Priced per rating point", "Coordinated in a private Discord group"],
+      features: ["We play until you reach your target", "Prices vary based on rating gained", "Coordinated in a private Discord group"],
       variants: byKind("GuaranteedRating").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
     },
     {
@@ -143,8 +151,12 @@ function Price({ amount, unit, note }: { amount?: number; unit: string; note: st
 function PlanCard({ plan: p, selected, onSelect }: { plan: Plan; selected: boolean; onSelect: () => void }) {
   const [index, setIndex] = useState(0);
   const s = p.variants[Math.min(index, p.variants.length - 1)];
-  const price = priceOf(s);
   const label = variantLabel(s);
+  const guaranteed = s.kind === "GuaranteedRating";
+  // guaranteed rating: the climb picked on the slider, kept when switching 2v2/3v3 and fitted to its range
+  const [climb, setClimb] = useState(() => defaultClimb(s));
+  const [from, to] = snapClimb(s.ratingBrackets, climb[0], climb[1]);
+  const order = guaranteed ? `/order?service=${s.id}&from=${from}&to=${to}` : `/order?service=${s.id}`;
   return (
     <Shell accent={p.accent} icon={p.icon} title={p.title} tagline={p.tagline} selected={selected} onSelect={onSelect}>
       <p className="text-sm text-white/70">{s.description}</p>
@@ -159,8 +171,14 @@ function PlanCard({ plan: p, selected, onSelect }: { plan: Plan; selected: boole
             ))}
           </div>
         ) : <div className="plan-toggle"><span>{label}</span></div>}
-        <Price {...price} />
-        <Link to={`/order?service=${s.id}`} className="plan-cta">Order {label}</Link>
+        {guaranteed ? (
+          <>
+            <RatingSlider service={s} from={from} to={to} onChange={(f, t) => setClimb([f, t])} />
+            <Price amount={ratingPrice(s.ratingBrackets, from, to)} unit={`for ${from} → ${to}`}
+              note="Drag both ends to your current and target rating" />
+          </>
+        ) : <Price {...priceOf(s)} />}
+        <Link to={order} className="plan-cta">Order {label}</Link>
       </div>
     </Shell>
   );

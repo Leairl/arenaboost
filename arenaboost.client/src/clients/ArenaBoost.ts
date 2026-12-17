@@ -3159,7 +3159,7 @@ export interface BoostService {
     kind?: ServiceKind;
     minRating?: number;
     maxRating?: number;
-    pricePerPoint?: number;
+    ratingBrackets?: RatingBracket[];
     pricePerHour?: number;
     fixedPrice?: number;
     isActive?: boolean;
@@ -3168,6 +3168,12 @@ export interface BoostService {
 
 export type ServiceKind = "Hourly" | "GuaranteedRating" | "Pilot";
 
+export interface RatingBracket {
+    from?: number;
+    to?: number;
+    pricePerPoint?: number;
+}
+
 export interface ServiceInput {
     game: string;
     name: string;
@@ -3175,7 +3181,7 @@ export interface ServiceInput {
     kind?: ServiceKind;
     minRating?: number;
     maxRating?: number;
-    pricePerPoint?: number;
+    ratingBrackets?: RatingBracket[];
     pricePerHour?: number;
     fixedPrice?: number;
     isActive?: boolean;

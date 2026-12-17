@@ -260,10 +260,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("price_per_hour");
 
-                    b.Property<decimal>("PricePerPoint")
-                        .HasPrecision(10, 4)
-                        .HasColumnType("numeric(10,4)")
-                        .HasColumnName("price_per_point");
+                    b.Property<string>("RatingBrackets")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rating_brackets");
 
                     b.HasKey("Id");
 
@@ -281,11 +281,11 @@ namespace ArenaBoost.Server.Migrations
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "GuaranteedRating",
-                            MaxRating = 2100,
+                            MaxRating = 2300,
                             MinRating = 0,
                             Name = "2v2 Guaranteed rating",
                             PricePerHour = 0m,
-                            PricePerPoint = 0.10m
+                            RatingBrackets = "[{\"From\":0,\"To\":1400,\"PricePerPoint\":0.016},{\"From\":1400,\"To\":1600,\"PricePerPoint\":0.09},{\"From\":1600,\"To\":1800,\"PricePerPoint\":0.12},{\"From\":1800,\"To\":2000,\"PricePerPoint\":0.19},{\"From\":2000,\"To\":2100,\"PricePerPoint\":0.28},{\"From\":2100,\"To\":2200,\"PricePerPoint\":0.38},{\"From\":2200,\"To\":2300,\"PricePerPoint\":0.52}]"
                         },
                         new
                         {
@@ -296,11 +296,11 @@ namespace ArenaBoost.Server.Migrations
                             Game = "World of Warcraft",
                             IsActive = true,
                             Kind = "GuaranteedRating",
-                            MaxRating = 2100,
+                            MaxRating = 2300,
                             MinRating = 0,
                             Name = "3v3 Guaranteed rating",
                             PricePerHour = 0m,
-                            PricePerPoint = 0.12m
+                            RatingBrackets = "[{\"From\":0,\"To\":1400,\"PricePerPoint\":0.02},{\"From\":1400,\"To\":1600,\"PricePerPoint\":0.10},{\"From\":1600,\"To\":1800,\"PricePerPoint\":0.19},{\"From\":1800,\"To\":2000,\"PricePerPoint\":0.33},{\"From\":2000,\"To\":2100,\"PricePerPoint\":0.37},{\"From\":2100,\"To\":2200,\"PricePerPoint\":0.55},{\"From\":2200,\"To\":2300,\"PricePerPoint\":0.75}]"
                         },
                         new
                         {
@@ -315,7 +315,7 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 0,
                             Name = "Solo Shuffle",
                             PricePerHour = 0m,
-                            PricePerPoint = 0.15m
+                            RatingBrackets = "[{\"From\":0,\"To\":2100,\"PricePerPoint\":0.15}]"
                         },
                         new
                         {
@@ -330,7 +330,7 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 1400,
                             Name = "2v2 Hourly",
                             PricePerHour = 20m,
-                            PricePerPoint = 0m
+                            RatingBrackets = "[]"
                         },
                         new
                         {
@@ -345,7 +345,7 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 1400,
                             Name = "3v3 Hourly",
                             PricePerHour = 25m,
-                            PricePerPoint = 0m
+                            RatingBrackets = "[]"
                         },
                         new
                         {
@@ -360,7 +360,7 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 0,
                             Name = "Gladiator pilot",
                             PricePerHour = 0m,
-                            PricePerPoint = 0m
+                            RatingBrackets = "[]"
                         },
                         new
                         {
@@ -375,7 +375,7 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 0,
                             Name = "Rank 1 pilot",
                             PricePerHour = 0m,
-                            PricePerPoint = 0m
+                            RatingBrackets = "[]"
                         });
                 });
 
