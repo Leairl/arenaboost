@@ -154,3 +154,11 @@ body {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* printing a page (the ticket evidence page is printed to PDF for chargebacks): no site chrome, dark text on white */
+@media print {
+  body > #root header, body > #root footer { display: none !important; }
+  html, body, .radix-themes { background: #fff !important; color: #000 !important; }
+  .panel { background: #fff !important; border-color: #ccc !important; break-inside: avoid; }
+  .evidence-page .text-white, .evidence-page h1 { color: #000 !important; }
+}

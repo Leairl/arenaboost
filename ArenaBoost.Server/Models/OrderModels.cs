@@ -68,6 +68,10 @@ public class OrderStatusDto
     // the service policy version agreed to at checkout, and when
     public string? PolicyVersion { get; set; }
     public DateTimeOffset? PolicyAcceptedAt { get; set; }
+    // a bank payment is clearing (it takes a few business days); don't offer to pay again meanwhile
+    public bool PaymentProcessing { get; set; }
+    // the price is at or over Stripe:LargeOrderAmount, so it's paid by bank (non-card) rather than by card
+    public bool PayByBank { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     // messages the viewer hasn't seen yet, from the people they're waiting on; only filled in ticket lists

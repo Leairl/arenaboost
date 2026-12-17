@@ -12,6 +12,7 @@ import PageHeader from "../components/PageHeader";
 import UnreadBadge from "../components/UnreadBadge";
 import { Field, Section } from "../components/TicketParts";
 import TicketMessages from "./TicketMessages";
+import TicketSessions from "../components/TicketSessions";
 import Paginator from "../components/Paginator";
 import { usePage } from "../hooks/usePage";
 
@@ -273,6 +274,9 @@ function JobTicket({ job, showEarning, busy, onFinish }: {
               </Field>
             )}
           </Section>
+
+          <TicketSessions mode="coach" reference={job.reference!}
+            canLog={job.status === "InProgress" || job.status === "Completed"} />
         </Flex>
 
         <div className="min-w-0 md:sticky md:top-0">

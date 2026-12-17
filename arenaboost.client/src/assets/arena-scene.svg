@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <!-- Original night-arena scene for the home page hero (drawn for this site, no game art).
+       Classes are animated by hero-arena.css: .twinkle, .torch, .banner, .shaft, .rune, .flame, .glow, .ember, .fog -->
+  <defs>
+    <linearGradient id="as-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070c24"/>
+      <stop offset=".38" stop-color="#1a2352"/>
+      <stop offset=".62" stop-color="#141a3a"/>
+      <stop offset="1" stop-color="#07080f"/>
+    </linearGradient>
+    <radialGradient id="as-moon" cx="1060" cy="40" r="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b8c9ff" stop-opacity=".7"/>
+      <stop offset=".25" stop-color="#6c84d8" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#1a2352" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="as-wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d4670"/>
+      <stop offset=".5" stop-color="#272d4c"/>
+      <stop offset="1" stop-color="#13172a"/>
+    </linearGradient>
+    <linearGradient id="as-arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05070e"/>
+      <stop offset=".62" stop-color="#1a0f10"/>
+      <stop offset="1" stop-color="#9a4f1c"/>
+    </linearGradient>
+    <pattern id="as-archesLow" width="70" height="140" patternUnits="userSpaceOnUse" y="470">
+      <path d="M15 140 V46 a20 20 0 0 1 40 0 V140 Z" fill="url(#as-arch)"/>
+      <rect width="70" height="6" fill="#4d5680" opacity=".6"/>
+    </pattern>
+    <pattern id="as-archesHigh" width="52" height="86" patternUnits="userSpaceOnUse" y="372">
+      <path d="M13 86 V32 a13 13 0 0 1 26 0 V86 Z" fill="#070a14"/>
+      <rect width="52" height="4" fill="#4d5680" opacity=".5"/>
+    </pattern>
+    <pattern id="as-crowd" width="22" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="7" r="3.3" fill="#0b0e1a"/>
+      <circle cx="16" cy="13" r="3.5" fill="#0d1120"/>
+      <circle cx="16" cy="4" r="1.2" fill="#e0b85a" opacity=".4"/>
+    </pattern>
+    <radialGradient id="as-floor" cx="900" cy="880" r="980" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6a6078"/>
+      <stop offset=".4" stop-color="#3d374c"/>
+      <stop offset="1" stop-color="#14121b"/>
+    </radialGradient>
+    <radialGradient id="as-emblemGlow" cx="900" cy="800" r="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffcf6a" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="as-pillarL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0b0e19"/>
+      <stop offset=".7" stop-color="#2c3152"/>
+      <stop offset="1" stop-color="#7a6bd6"/>
+    </linearGradient>
+    <linearGradient id="as-pillarR" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#0b0e19"/>
+      <stop offset=".7" stop-color="#3c2f2c"/>
+      <stop offset="1" stop-color="#e08a42"/>
+    </linearGradient>
+    <radialGradient id="as-glowArcane">
+      <stop offset="0" stop-color="#e0d4ff" stop-opacity=".95"/>
+      <stop offset=".16" stop-color="#9a76ff" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#5a3cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="as-glowFire">
+      <stop offset="0" stop-color="#fff2cc" stop-opacity=".95"/>
+      <stop offset=".16" stop-color="#ffa040" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#ff5a14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="as-shaft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c6d4ff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#c6d4ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="as-fog" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fb0e0" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#9fb0e0" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#9fb0e0" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="as-wallClip"><path d="M0 330 Q800 210 1600 330 V660 Q800 575 0 660 Z"/></clipPath>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#as-sky)"/>
+  <rect width="1600" height="900" fill="url(#as-moon)"/>
+  <g fill="#e4eaff">
+    <circle class="twinkle" cx="210" cy="70" r="1.5"/><circle class="twinkle t2" cx="360" cy="150" r="1.1"/>
+    <circle class="twinkle t3" cx="520" cy="46" r="1.3"/><circle class="twinkle" cx="640" cy="170" r="1"/>
+    <circle class="twinkle t2" cx="760" cy="28" r="1.2"/><circle class="twinkle t3" cx="900" cy="140" r="1"/>
+    <circle class="twinkle" cx="1230" cy="80" r="1.6"/><circle class="twinkle t2" cx="1370" cy="170" r="1.1"/>
+    <circle class="twinkle t3" cx="1480" cy="60" r="1.3"/><circle class="twinkle" cx="290" cy="230" r=".9"/>
+    <circle class="twinkle t2" cx="1310" cy="240" r=".9"/><circle class="twinkle t3" cx="1150" cy="20" r="1"/>
+  </g>
+
+  <!-- the far wall: crowd, two tiers of arches with torchlight inside -->
+  <g clip-path="url(#as-wallClip)">
+    <rect y="200" width="1600" height="470" fill="url(#as-wall)"/>
+    <rect y="200" width="1600" height="175" fill="url(#as-crowd)"/>
+    <rect y="372" width="1600" height="86" fill="url(#as-archesHigh)"/>
+    <rect y="458" width="1600" height="14" fill="#4d5680" opacity=".55"/>
+    <rect class="torch" y="470" width="1600" height="200" fill="url(#as-archesLow)"/>
+  </g>
+  <path d="M0 330 Q800 210 1600 330" fill="none" stroke="#8a95c8" stroke-opacity=".6" stroke-width="3"/>
+  <path d="M0 660 Q800 575 1600 660" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="7"/>
+
+  <!-- banners hanging from the rim -->
+  <g stroke="#e0b85a" stroke-width="2" stroke-opacity=".85">
+    <path class="banner" d="M300 283 h48 v130 l-24 -20 l-24 20 Z" fill="#8a1e2e"/>
+    <path class="banner b2" d="M560 250 h48 v130 l-24 -20 l-24 20 Z" fill="#1e3f8a"/>
+    <path class="banner b3" d="M1036 250 h48 v130 l-24 -20 l-24 20 Z" fill="#8a1e2e"/>
+    <path class="banner b2" d="M1300 283 h48 v130 l-24 -20 l-24 20 Z" fill="#1e3f8a"/>
+  </g>
+  <g fill="#e0b85a" opacity=".8">
+    <path d="M324 322 l11 15 l-11 15 l-11 -15 Z"/><path d="M584 289 l11 15 l-11 15 l-11 -15 Z"/>
+    <path d="M1060 289 l11 15 l-11 15 l-11 -15 Z"/><path d="M1324 322 l11 15 l-11 15 l-11 -15 Z"/>
+  </g>
+
+  <!-- moonlight falling onto the emblem -->
+  <path class="shaft" d="M960 0 L1120 0 L1140 900 L640 900 Z" fill="url(#as-shaft)"/>
+  <path class="shaft s2" d="M1160 0 L1220 0 L1300 800 L1130 800 Z" fill="url(#as-shaft)" opacity=".6"/>
+
+  <!-- the arena floor -->
+  <ellipse cx="900" cy="1010" rx="1240" ry="430" fill="url(#as-floor)"/>
+  <g fill="none" stroke="#cdd2ee" stroke-opacity=".12" stroke-width="2">
+    <ellipse cx="900" cy="1010" rx="1040" ry="350"/>
+    <ellipse cx="900" cy="1010" rx="840" ry="280"/>
+    <ellipse cx="900" cy="1010" rx="640" ry="210"/>
+  </g>
+  <g stroke="#cdd2ee" stroke-opacity=".07" stroke-width="2">
+    <path d="M900 1010 L200 690"/><path d="M900 1010 L520 630"/><path d="M900 1010 L900 595"/>
+    <path d="M900 1010 L1280 630"/><path d="M900 1010 L1600 700"/>
+  </g>
+  <ellipse class="glow" cx="900" cy="800" rx="330" ry="110" fill="url(#as-emblemGlow)"/>
+  <g fill="none" stroke="#f0c766" stroke-opacity=".5">
+    <ellipse cx="900" cy="800" rx="270" ry="80" stroke-width="3"/>
+    <ellipse class="rune" cx="900" cy="800" rx="225" ry="64" stroke-width="2.5" stroke-dasharray="16 11"/>
+    <path d="M790 828 L1010 772 M790 772 L1010 828" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <rect class="fog" x="-200" y="570" width="2000" height="210" fill="url(#as-fog)"/>
+
+  <!-- pillars and braziers -->
+  <circle class="glow" cx="120" cy="190" r="280" fill="url(#as-glowArcane)" opacity=".6"/>
+  <circle class="glow g2" cx="1480" cy="190" r="280" fill="url(#as-glowFire)" opacity=".6"/>
+  <rect x="70" y="220" width="100" height="680" fill="url(#as-pillarL)"/>
+  <rect x="57" y="210" width="126" height="22" fill="#3c4168"/>
+  <path d="M80 210 h80 l-14 -26 h-52 Z" fill="#2a2d47"/>
+  <path class="flame" d="M120 188 c-24 -22 -11 -52 0 -76 c7 20 26 32 13 56 c11 -7 13 -17 11 -28 c15 22 0 46 -24 48 Z" fill="#c2adff"/>
+  <path class="flame f2" d="M120 186 c-11 -13 -4 -30 0 -41 c4 13 13 20 4 37 Z" fill="#f4f0ff"/>
+  <rect x="1430" y="220" width="100" height="680" fill="url(#as-pillarR)"/>
+  <rect x="1417" y="210" width="126" height="22" fill="#4c3c37"/>
+  <path d="M1440 210 h80 l-14 -26 h-52 Z" fill="#3a2a26"/>
+  <path class="flame f3" d="M1480 188 c-24 -22 -11 -52 0 -76 c7 20 26 32 13 56 c11 -7 13 -17 11 -28 c15 22 0 46 -24 48 Z" fill="#ffb052"/>
+  <path class="flame f2" d="M1480 186 c-11 -13 -4 -30 0 -41 c4 13 13 20 4 37 Z" fill="#fff3d0"/>
+
+  <!-- embers drifting up from the braziers and the floor -->
+  <g class="embers">
+    <circle class="ember" cx="1480" cy="150" r="2.2" fill="#ffb052" style="animation-delay:0s"/>
+    <circle class="ember e2" cx="1494" cy="160" r="1.6" fill="#ffd28a" style="animation-delay:-1.8s"/>
+    <circle class="ember e3" cx="1468" cy="170" r="1.8" fill="#ff8a3a" style="animation-delay:-3.1s"/>
+    <circle class="ember" cx="1488" cy="140" r="1.4" fill="#ffc070" style="animation-delay:-4.4s"/>
+    <circle class="ember e2" cx="120" cy="150" r="2" fill="#c2adff" style="animation-delay:-.7s"/>
+    <circle class="ember e3" cx="108" cy="165" r="1.5" fill="#e0d4ff" style="animation-delay:-2.6s"/>
+    <circle class="ember" cx="132" cy="160" r="1.7" fill="#a88cff" style="animation-delay:-3.9s"/>
+    <circle class="ember e3" cx="760" cy="820" r="1.6" fill="#f0c766" style="animation-delay:-1.2s"/>
+    <circle class="ember e2" cx="980" cy="840" r="1.9" fill="#ffd28a" style="animation-delay:-2.9s"/>
+    <circle class="ember" cx="1120" cy="780" r="1.4" fill="#f0c766" style="animation-delay:-5.1s"/>
+    <circle class="ember e3" cx="860" cy="760" r="1.3" fill="#ffe2a0" style="animation-delay:-6.3s"/>
+    <circle class="ember e2" cx="1240" cy="830" r="1.6" fill="#ffb052" style="animation-delay:-4s"/>
+  </g>
+</svg>

@@ -15,6 +15,7 @@ interface NavItem {
 
 const links: NavItem[] = [
   { to: "/", label: "Services", end: true },
+  { to: "/lfg", label: "LFG" },
   { to: "/tickets", label: "My tickets", anyOf: [P.ticketsViewOwn] },
   { to: "/advertiser", label: "Advertiser", anyOf: [P.ticketsViewReferred] },
   { to: "/coach", label: "Coach", anyOf: [P.ticketsViewOpen, P.ticketsViewAssigned] },

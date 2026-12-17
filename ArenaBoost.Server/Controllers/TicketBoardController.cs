@@ -15,6 +15,8 @@ public class TicketBoardController(
     AccountService accounts,
     PermissionService permissions,
     TicketMessageService messages,
+    TicketEvidenceService evidence,
+    NotificationService notify,
     ILogger<TicketBoardController> logger) : AppControllerBase(logger)
 {
     [HttpGet("Advertiser")]
@@ -56,9 +58,36 @@ public class TicketBoardController(
         Run<BoosterJobsDto>(async () =>
         {
             var me = await Me();
-            await orders.MarkFinishedByCoach(request.Reference, me.Id);
+            var order = await orders.MarkFinishedByCoach(request.Reference, me.Id);
+            await evidence.Record(order.Id, TicketEventKinds.CoachFinished, "Marked the work finished", TicketEvidenceService.CoachRole, me.Id);
             return Ok(await Jobs(me.Id));
         }, "mark a job finished");
+
+    // the coach logs a session they held; the customer is asked to confirm it
+    [HttpPost("LogSession")]
+    [HasPermission(Permissions.TicketsViewAssigned)]
+    public Task<ActionResult<TicketSessionsDto>> LogSession(LogSessionRequest request) =>
+        Run<TicketSessionsDto>(async () =>
+        {
+            var me = await Me();
+            var order = await CoachOrder(request.Reference, me.Id);
+            var session = await evidence.LogSession(order, me.Id, request);
+            await notify.SessionLogged(order, session.HeldAt, session.Minutes);
+            return Ok(new TicketSessionsDto { Sessions = await evidence.Sessions(order.Id) });
+        }, "log a session");
+
+    [HttpGet("JobSessions")]
+    [HasPermission(Permissions.TicketsViewAssigned)]
+    public Task<ActionResult<TicketSessionsDto>> JobSessions(string reference) =>
+        Run<TicketSessionsDto>(async () =>
+        {
+            var order = await CoachOrder(reference, (await Me()).Id);
+            return Ok(new TicketSessionsDto { Sessions = await evidence.Sessions(order.Id) });
+        }, "load a job's sessions");
+
+    // a ticket that isn't the coach's looks the same as one that doesn't exist
+    private async Task<Order> CoachOrder(string reference, long coachId) =>
+        await orders.FindByReference(reference) is { } o && o.BoosterId == coachId ? o : throw new OrderNotFoundException();
 
     [HttpGet("MyJobs")]
     [HasPermission(Permissions.TicketsViewAssigned)]

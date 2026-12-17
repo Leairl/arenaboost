@@ -18,6 +18,8 @@ public class AdminController(
     PaymentService payments,
     NotificationService notify,
     TicketMessageService messages,
+    TicketEvidenceService evidence,
+    TicketEvidenceReport evidenceReport,
     ILogger<AdminController> logger) : AppControllerBase(logger)
 {
     // services
@@ -59,8 +61,15 @@ public class AdminController(
     [HttpPost("SetOrderStatus")]
     [HasPermission(Permissions.AdminTickets)]
     public Task<ActionResult<AdminOrderDto>> SetOrderStatus(SetOrderStatusRequest request) =>
-        Run<AdminOrderDto>(async () => await orders.SetStatus(request.TrackingCode, request.Status) is { } o
-            ? Ok(await requests.AdminOne(o)) : NotFound(), "change an order's status");
+        Run<AdminOrderDto>(async () =>
+        {
+            var before = (await orders.Find(request.TrackingCode))?.Status;
+            if (await orders.SetStatus(request.TrackingCode, request.Status) is not { } o) return NotFound();
+            if (before != o.Status)
+                await evidence.Record(o.Id, TicketEventKinds.StatusChanged,
+                    $"Changed the status from {before} to {o.Status}", TicketEvidenceService.AdminRole, MyId());
+            return Ok(await requests.AdminOne(o));
+        }, "change an order's status");
 
     [HttpPost("RefundOrder")]
     [HasPermission(Permissions.AdminTickets)]
@@ -80,6 +89,8 @@ public class AdminController(
         {
             var order = await orders.DeclineRefundRequest(request.TrackingCode, request.Reply);
             await notify.RefundDeclined(order);
+            await evidence.Record(order.Id, TicketEventKinds.RefundDeclined, $"Declined the refund request: {order.RefundRequestReply}",
+                TicketEvidenceService.AdminRole, MyId());
             logger.LogInformation("User {AdminId} declined the refund request on ticket {Reference}", MyId(), order.Reference);
             return Ok(await requests.AdminOne(order));
         }, "decline a refund request");
@@ -93,8 +104,29 @@ public class AdminController(
     [HttpPost("MarkDiscordGroupReady")]
     [HasPermission(Permissions.AdminTickets)]
     public Task<ActionResult<AdminOrderDto>> MarkDiscordGroupReady(TicketActionRequest request) =>
-        Run<AdminOrderDto>(async () => await orders.MarkDiscordGroupReady(request.TrackingCode) is { } o
-            ? Ok(await requests.AdminOne(o)) : NotFound(), "mark a Discord group ready");
+        Run<AdminOrderDto>(async () =>
+        {
+            if (await orders.MarkDiscordGroupReady(request.TrackingCode) is not { } o) return NotFound();
+            await evidence.Record(o.Id, TicketEventKinds.DiscordReady, "Set up the Discord group with the customer and the coach",
+                TicketEvidenceService.AdminRole, MyId());
+            return Ok(await requests.AdminOne(o));
+        }, "mark a Discord group ready");
+
+    // everything kept about a ticket (agreement, payment, sessions, timeline, messages), for answering a chargeback
+    [HttpGet("TicketEvidence")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<TicketEvidenceDto>> TicketEvidence(Guid trackingCode) =>
+        Run<TicketEvidenceDto>(async () => Ok(await evidenceReport.Build(trackingCode)), "load a ticket's evidence");
+
+    // fills in the chargeback's evidence in Stripe from the ticket's records; an admin submits it in the dashboard
+    [HttpPost("PrepareDisputeEvidence")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<TicketEvidenceDto>> PrepareDisputeEvidence(TicketActionRequest request) =>
+        Run<TicketEvidenceDto>(async () =>
+        {
+            await payments.PrepareDisputeEvidence(await evidenceReport.Build(request.TrackingCode), MyId());
+            return Ok(await evidenceReport.Build(request.TrackingCode));
+        }, "prepare dispute evidence");
 
     // users
 

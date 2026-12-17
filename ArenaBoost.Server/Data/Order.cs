@@ -55,6 +55,28 @@ public class Order
     public string? StripeCheckoutSessionId { get; set; }
     public string? StripePaymentIntentId { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+    // what Stripe recorded about the payment, kept as chargeback evidence: cardholder, method, card, 3D Secure
+    public string? BillingName { get; set; }
+    public string? BillingEmail { get; set; }
+    // card, us_bank_account, ...
+    public string? PaymentMethodType { get; set; }
+    public string? CardBrand { get; set; }
+    // last 4 digits of the card or bank account
+    public string? PaymentLast4 { get; set; }
+    public string? CardCountry { get; set; }
+    // Stripe's 3D Secure result: authenticated, attempt_acknowledged, ... (null when 3DS didn't run)
+    public string? ThreeDSecureResult { get; set; }
+    // a bank payment was made and is clearing (ACH takes a few business days); cleared when it succeeds or fails
+    public DateTimeOffset? PaymentProcessingAt { get; set; }
+    // the latest chargeback on this ticket's payment
+    public string? DisputeId { get; set; }
+    // warning_needs_response, needs_response, under_review, won, lost, ...
+    public string? DisputeStatus { get; set; }
+    public string? DisputeReason { get; set; }
+    public decimal? DisputeAmount { get; set; }
+    public DateTimeOffset? DisputedAt { get; set; }
+    // the last day to send evidence to Stripe
+    public DateTimeOffset? DisputeEvidenceDueBy { get; set; }
     // money given back through Stripe so far (several partial refunds add up), and the latest refund
     public decimal RefundedAmount { get; set; }
     public DateTimeOffset? RefundedAt { get; set; }

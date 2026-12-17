@@ -11,7 +11,11 @@ public class AccountDeletionService(
     OrderService orders,
     TicketRequestService requests,
     TicketMessageService messages,
-    ReviewService reviews)
+    ReviewService reviews,
+    LfgPostingService lfgPostings,
+    LfgQueueService lfgQueue,
+    LfgPaywallService lfgPaywall,
+    BattleNetService battleNet)
 {
     // step 1, signed in: checks it's allowed, then emails the confirmation link
     public async Task Request(ClaimsPrincipal principal)
@@ -32,6 +36,10 @@ public class AccountDeletionService(
         await requests.WithdrawPending(user.Id);
         await messages.AnonymizeAuthor(user.Id);
         await reviews.AnonymizeAuthor(await orders.BoughtBy(user.Id));
+        await lfgPaywall.CancelNow(user.Id);
+        await lfgQueue.LeaveAll(user.Id);
+        await lfgPostings.CloseAll(user.Id);
+        await battleNet.Forget(user.Id);
         await accounts.Anonymize(user);
     }
 

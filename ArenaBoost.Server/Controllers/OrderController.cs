@@ -14,17 +14,31 @@ public class OrderController(
     TicketMessageService messages,
     AccountService accounts,
     NotificationService notify,
+    TicketAgreementService agreements,
+    TicketEvidenceService evidence,
     ILogger<OrderController> logger) : AppControllerBase(logger)
 {
     [HttpPost("Place")]
     [HasPermission(Permissions.TicketsCreate)]
     public Task<ActionResult<OrderStatusDto>> Place(PlaceOrderRequest request) =>
-        Run<OrderStatusDto>(async () => Ok(await orders.Place(request, await Me())), "place an order");
+        Run<OrderStatusDto>(async () =>
+        {
+            var placed = await orders.Place(request, await Me());
+            await Log(placed.TrackingCode, TicketEventKinds.Placed, $"Opened the ticket: {placed.ServiceName}, {placed.QuotedPrice:0.00}",
+                TicketEvidenceService.CustomerRole);
+            return Ok(placed);
+        }, "place an order");
 
     [HttpPost("PlaceForCustomer")]
     [HasPermission(Permissions.TicketsCreateForCustomer)]
     public Task<ActionResult<AdvertisedTicketDto>> PlaceForCustomer(PlaceOrderRequest request) =>
-        Run<AdvertisedTicketDto>(async () => Ok(await orders.PlaceForCustomer(request, await Me())), "place an order for a customer");
+        Run<AdvertisedTicketDto>(async () =>
+        {
+            var placed = await orders.PlaceForCustomer(request, await Me());
+            await Log(placed.TrackingCode, TicketEventKinds.Placed,
+                $"Opened the ticket for customer {placed.CustomerName}: {placed.ServiceName}, {placed.QuotedPrice:0.00}", TicketEvidenceService.AdvertiserRole);
+            return Ok(placed);
+        }, "place an order for a customer");
 
     [HttpGet("MyDiscount")]
     [HasPermission(Permissions.TicketsCreate)]
@@ -46,8 +60,42 @@ public class OrderController(
 
     [HttpGet("GetStatus")]
     public Task<ActionResult<OrderStatusDto>> GetStatus(Guid trackingCode) =>
-        Run<OrderStatusDto>(async () => await orders.GetByTrackingCode(trackingCode) is { } o ? Ok(o) : NotFound(),
-            "load an order");
+        Run<OrderStatusDto>(async () =>
+        {
+            if (await orders.Find(trackingCode) is not { } order) return NotFound();
+            // the customer opening their ticket counts as using the service; staff looking at it doesn't
+            var viewer = AccountService.Id(User);
+            if (viewer is null || viewer == order.BuyerId) await evidence.RecordView(order.Id);
+            return Ok(await orders.GetByTrackingCode(trackingCode));
+        }, "load an order");
+
+    // the coaching agreement the payer signs before the first session
+    [HttpGet("Agreement")]
+    public Task<ActionResult<AgreementDto>> Agreement(Guid trackingCode) =>
+        Run<AgreementDto>(async () => Ok(await agreements.Get(trackingCode)), "load the agreement");
+
+    [HttpPost("SignAgreement")]
+    public Task<ActionResult<AgreementDto>> SignAgreement(SignAgreementRequest request) =>
+        Run<AgreementDto>(async () => Ok(await agreements.Sign(request)), "sign the agreement");
+
+    // the sessions the coach logged, for the customer to confirm
+    [HttpGet("Sessions")]
+    public Task<ActionResult<TicketSessionsDto>> Sessions(Guid trackingCode) =>
+        Run<TicketSessionsDto>(async () =>
+        {
+            var order = await orders.Find(trackingCode) ?? throw new OrderNotFoundException();
+            return Ok(new TicketSessionsDto { Sessions = await evidence.Sessions(order.Id) });
+        }, "load sessions");
+
+    [HttpPost("AnswerSession")]
+    public Task<ActionResult<TicketSessionsDto>> AnswerSession(AnswerSessionRequest request) =>
+        Run<TicketSessionsDto>(async () =>
+        {
+            var order = await orders.Find(request.TrackingCode) ?? throw new OrderNotFoundException();
+            await evidence.AnswerSession(order, request);
+            if (!request.Confirm) await notify.SessionQuestioned(order, request.Note?.Trim() ?? "");
+            return Ok(new TicketSessionsDto { Sessions = await evidence.Sessions(order.Id) });
+        }, "answer a session");
 
     [HttpGet("GetMessages")]
     public Task<ActionResult<List<TicketMessageDto>>> GetMessages(Guid trackingCode) =>
@@ -64,8 +112,15 @@ public class OrderController(
         {
             var order = await orders.RequestRefund(request.TrackingCode, request.Reason);
             await notify.RefundRequested(order);
+            await evidence.Record(order.Id, TicketEventKinds.RefundRequested, $"Asked for a refund: {order.RefundRequestReason}",
+                TicketEvidenceService.CustomerRole);
             return Ok(await orders.GetByTrackingCode(request.TrackingCode));
         }, "request a refund");
+
+    private async Task Log(Guid trackingCode, string kind, string detail, string role)
+    {
+        if (await orders.Find(trackingCode) is { } order) await evidence.Record(order.Id, kind, detail, role);
+    }
 
     private async Task<AppUser> Me() =>
         await accounts.Get(User) ?? throw new AccountException("Please sign in again.");

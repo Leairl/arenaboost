@@ -65,7 +65,27 @@ Placing an order sends the customer to Stripe Checkout. Orders start as **Awaiti
 
 Stripe reports a payment in two ways. The webhook (`/api/Payment/Webhook`) is the main one. When the customer comes back from Stripe, the tracking page also asks the server to check the session, so orders open locally without a webhook.
 
+### Chargeback protection
+
+Every ticket keeps a paper trail, so a disputed payment can be answered with records:
+
+- **3D Secure on cards** (`Stripe__RequestThreeDSecure`, default `any`): Checkout asks the bank to verify the cardholder whenever the card supports it, for tickets and LFG memberships alike. A verified payment shifts "I didn't authorize this" chargebacks to the bank. `automatic` leaves the decision to Stripe Radar instead. In the Stripe dashboard (Radar → Rules) you can also block payments where 3D Secure fails.
+- **Big tickets are paid by bank, not card** (`Stripe__LargeOrderAmount`, default 500): Checkout then offers only `Stripe__LargeOrderPaymentMethods` (default `us_bank_account`, ACH Direct Debit; turn it on in Settings → Payment methods). Bank payments take up to 4 business days to clear: the ticket shows "clearing", can't be paid twice meanwhile, opens when Stripe reports the money arrived, and can be paid again if the debit fails. Set the amount to 0 to take cards for everything.
+- **Signed coaching agreement:** once a ticket is paid, the payer signs a short agreement on the ticket page by typing the cardholder's name. It has to match the billing name Stripe recorded (case, accents and middle names don't matter). The exact text, its SHA-256, the typed name, the time, IP and browser are stored. **A coach can't be approved until it's signed.** The wording is in `Data/CoachingAgreement.cs`; change its `Version` when you change it.
+- **Session log:** the coach logs each session (when, how long, what was covered) on their job; the customer is emailed and confirms it, or says it didn't happen, which emails admins.
+- **Ticket timeline:** paying, signing, approvals, sessions, refunds, status changes and the customer opening their ticket page are logged with time, IP and browser.
+- **Chargebacks:** the `charge.dispute.*` webhooks mark the ticket and email admins. Admin → Tickets → a ticket → **Evidence & paper trail** shows everything on one printable page, and **Fill in evidence in Stripe** copies it into the dispute (customer, purchase IP, service date, activity log, agreement, sessions, messages) without submitting it. Check it in the dashboard, attach the page as a PDF, and submit.
+
 For local testing, put your **test** keys in `.env` (`Stripe__SecretKey=sk_test_...`) and pay with card `4242 4242 4242 4242`. To test the webhook too, run `stripe listen --forward-to localhost:5059/api/Payment/Webhook` and put the `whsec_...` it prints in `Stripe__WebhookSecret`. Without a secret key, the site still runs but orders can't be paid online.
+
+## LFG (looking for group)
+
+`/lfg` lets players find arena partners. Anyone can browse the board; posting and queueing need the `lfg.use` permission (Buyer, Coach and Advertiser have it).
+
+- **Verified postings:** a player links their Battle.net account (OAuth, scope `wow.profile`). Characters, current ratings, best ratings, Gladiator/R1 titles and achievements come from Blizzard's profile API, never from the player, and refresh every 6 hours. A posting picks a character, bracket (2v2/3v3), spec and the comps it will play.
+- **Queue:** a posting can be queued. Players of the same bracket and region whose ratings are within `Lfg__MaxRatingGap` (default 300) and whose roles fill a comp they all listed are proposed as a group. Everyone has `Lfg__AcceptMinutes` (default 30) to accept; a decline or timeout disbands it and puts those who accepted back in the queue at their old place. Formed groups get contacts, a chat and a Discord invite field. A background job matches, expires proposals and refreshes ratings every minute.
+- **Membership (paywall):** queueing needs an active monthly subscription through Stripe Checkout (subscription mode). Admins are exempt. Admin → LFG sets the price (seeded at $9.99) or turns the paywall off; a new price applies to new subscribers only. Cancelling keeps access until the period ends. A lapsed member stays in the queue but isn't matched until they renew. Membership state comes from the `customer.subscription.*` webhooks, so add them to the Stripe endpoint (deploy/README.md); `stripe listen` forwards them locally.
+- **Local testing without Blizzard:** `Blizzard__Fake=true` (Development only) skips the Battle.net login and gives each user three made-up characters.
 
 ## Email
 

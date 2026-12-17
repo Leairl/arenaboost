@@ -7,6 +7,8 @@ import "./index.css";
 import Layout from "./Layout";
 import Home from "./pages/Home";
 import PlaceOrder from "./pages/PlaceOrder";
+import Lfg from "./pages/lfg/Lfg";
+import LfgGroup from "./pages/lfg/LfgGroup";
 import TrackOrder from "./pages/TrackOrder";
 import MyTickets from "./pages/MyTickets";
 import Advertiser from "./pages/Advertiser";
@@ -23,6 +25,7 @@ import DeleteAccount from "./pages/DeleteAccount";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Admin from "./pages/admin/Admin";
+import TicketEvidence from "./pages/admin/TicketEvidence";
 import AuthProvider from "./auth/AuthProvider";
 import RequirePermission from "./auth/RequirePermission";
 import { adminPermissions, P } from "./permissions";
@@ -43,7 +46,11 @@ createRoot(document.getElementById("root")!).render(
               <Route path="coach" element={
                 <RequirePermission anyOf={[P.ticketsViewOpen, P.ticketsViewAssigned]}><Coach /></RequirePermission>} />
               <Route path="admin" element={<RequirePermission anyOf={adminPermissions}><Admin /></RequirePermission>} />
+              <Route path="admin/tickets/:code/evidence" element={
+                <RequirePermission anyOf={[P.adminTickets]}><TicketEvidence /></RequirePermission>} />
               <Route path="profile" element={<RequirePermission><Profile /></RequirePermission>} />
+              <Route path="lfg" element={<Lfg />} />
+              <Route path="lfg/groups/:id" element={<RequirePermission anyOf={[P.lfgUse]}><LfgGroup /></RequirePermission>} />
               <Route path="track" element={<TrackOrder />} />
               <Route path="track/:code" element={<TrackOrder />} />
               <Route path="policy" element={<Policy />} />

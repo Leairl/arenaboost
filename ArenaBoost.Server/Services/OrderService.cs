@@ -57,7 +57,9 @@ public class OrderService(
         var (order, service) = await Build(request, buyer.DisplayName, buyerId: buyer.Id, advertiserId);
         db.Orders.Add(order);
         await db.SaveChangesAsync();
-        return Fill(new OrderStatusDto(), order, service);
+        var dto = Fill(new OrderStatusDto(), order, service);
+        dto.PayByBank = PayByBank(order);
+        return dto;
     }
 
     // an advertiser opening a ticket for a customer who won't use the site; they send the customer the tracking link
@@ -68,14 +70,25 @@ public class OrderService(
         var (order, service) = await Build(request, request.CustomerName, buyerId: null, advertiserId: advertiser.Id);
         db.Orders.Add(order);
         await db.SaveChangesAsync();
-        return ToAdvertised(order, service, includeEarning: true);
+        var dto = ToAdvertised(order, service, includeEarning: true);
+        dto.PayByBank = PayByBank(order);
+        return dto;
     }
 
     public async Task<OrderStatusDto?> GetByTrackingCode(Guid trackingCode)
     {
         var order = await Find(trackingCode);
-        return order is null ? null : Fill(new OrderStatusDto(), order, await catalog.Get(order.ServiceId));
+        if (order is null) return null;
+        var dto = Fill(new OrderStatusDto(), order, await catalog.Get(order.ServiceId));
+        dto.PayByBank = PayByBank(order);
+        return dto;
     }
+
+    // big tickets are paid by bank (no card chargebacks); Stripe:LargeOrderAmount = 0 turns it off
+    public bool PayByBank(Order order) => stripe.Value.LargeOrderAmount > 0 && order.QuotedPrice >= stripe.Value.LargeOrderAmount;
+
+    public Task<Order?> FindByPaymentIntent(string paymentIntentId) =>
+        db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.StripePaymentIntentId == paymentIntentId);
 
     public Task<Order?> Find(Guid trackingCode) =>
         db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
@@ -366,11 +379,52 @@ public class OrderService(
             .ExecuteUpdateAsync(u => u
                 .SetProperty(o => o.Status, OrderStatus.Open)
                 .SetProperty(o => o.PaidAt, now)
+                .SetProperty(o => o.PaymentProcessingAt, (DateTimeOffset?)null)
                 .SetProperty(o => o.StripeCheckoutSessionId, o => sessionId ?? o.StripeCheckoutSessionId)
                 .SetProperty(o => o.StripePaymentIntentId, paymentIntentId)
                 .SetProperty(o => o.UpdatedAt, now));
         return updated > 0;
     }
+
+    // what Stripe recorded about the payment, kept for chargebacks
+    public async Task RecordPaymentDetails(long orderId, PaymentDetails d)
+    {
+        var order = await db.Orders.FirstAsync(o => o.Id == orderId);
+        order.BillingName = Cut(d.BillingName, 200);
+        order.BillingEmail = Cut(d.BillingEmail, 256);
+        order.PaymentMethodType = Cut(d.MethodType, 40);
+        order.CardBrand = Cut(d.CardBrand, 40);
+        order.PaymentLast4 = Cut(d.Last4, 4);
+        order.CardCountry = Cut(d.Country, 2);
+        order.ThreeDSecureResult = Cut(d.ThreeDSecureResult, 40);
+        await db.SaveChangesAsync();
+    }
+
+    // a bank payment was made and is clearing, or it failed (null)
+    public async Task SetPaymentProcessing(long orderId, bool processing)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await db.Orders.Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment).ExecuteUpdateAsync(u => u
+            .SetProperty(o => o.PaymentProcessingAt, processing ? now : null)
+            .SetProperty(o => o.UpdatedAt, now));
+    }
+
+    // a chargeback was opened, changed or closed on the ticket's payment
+    public async Task RecordDispute(long orderId, string disputeId, string status, string reason, decimal amount, DateTimeOffset? dueBy)
+    {
+        var order = await db.Orders.FirstAsync(o => o.Id == orderId);
+        if (order.DisputeId != disputeId) order.DisputedAt = DateTimeOffset.UtcNow;
+        order.DisputeId = disputeId;
+        order.DisputeStatus = Cut(status, 40);
+        order.DisputeReason = Cut(reason, 60);
+        order.DisputeAmount = amount;
+        order.DisputeEvidenceDueBy = dueBy;
+        order.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+    }
+
+    private static string? Cut(string? text, int max) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Length <= max ? text : text[..max];
 
     // "Rating 1500 to 1800" or "3 hours", for receipts
     public static string Describe(Order o) =>
@@ -516,6 +570,22 @@ public class OrderService(
         dto.BoosterEarning = o.BoosterEarning;
         dto.SiteEarning = o.SiteEarning;
         dto.DiscordGroupReadyAt = o.DiscordGroupReadyAt;
+        dto.BillingName = o.BillingName;
+        dto.BillingEmail = o.BillingEmail;
+        dto.PaymentMethodType = o.PaymentMethodType;
+        dto.CardBrand = o.CardBrand;
+        dto.PaymentLast4 = o.PaymentLast4;
+        dto.CardCountry = o.CardCountry;
+        dto.ThreeDSecureResult = o.ThreeDSecureResult;
+        dto.DisputeStatus = o.DisputeStatus;
+        dto.DisputeReason = o.DisputeReason;
+        dto.DisputeAmount = o.DisputeAmount;
+        dto.DisputedAt = o.DisputedAt;
+        dto.DisputeEvidenceDueBy = o.DisputeEvidenceDueBy;
+        if (o.DisputeId is { } dispute)
+            dto.DisputeUrl = (stripe.Value.SecretKey ?? "").StartsWith("sk_test_")
+                ? $"https://dashboard.stripe.com/test/disputes/{dispute}"
+                : $"https://dashboard.stripe.com/disputes/{dispute}";
         return dto;
     }
 
@@ -545,6 +615,7 @@ public class OrderService(
         dto.RefundRequestReply = o.RefundRequestReply;
         dto.PolicyVersion = o.PolicyVersion;
         dto.PolicyAcceptedAt = o.PolicyAcceptedAt;
+        dto.PaymentProcessing = o.PaymentProcessingAt is not null && o.Status == OrderStatus.AwaitingPayment;
         dto.CreatedAt = o.CreatedAt;
         dto.UpdatedAt = o.UpdatedAt;
         return dto;
@@ -567,3 +638,7 @@ public class OrderService(
         return dto;
     }
 }
+
+// what Stripe recorded about a payment
+public record PaymentDetails(string? BillingName, string? BillingEmail, string? MethodType, string? CardBrand,
+    string? Last4, string? Country, string? ThreeDSecureResult);

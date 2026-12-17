@@ -7,6 +7,8 @@ namespace ArenaBoost.Server.Services;
 // the only class that reads and writes ticket_requests: boosters asking for tickets, admins deciding
 public class TicketRequestService(AppDbContext db, OrderService orders, AccountService accounts, DiscordService discord,
     NotificationService notify,
+    TicketAgreementService agreements,
+    TicketEvidenceService evidence,
     ILogger<TicketRequestService> logger)
 {
     // a coach deleting their account: their open requests are declined so admins don't approve someone who's gone
@@ -57,11 +59,13 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
     {
         var (items, total) = await orders.PageForAdmin(status, kind, sort, page, pageSize, refundRequestsOnly);
         var requests = await RequestsFor(items.Select(x => x.Order.Id).ToList());
+        var signed = await agreements.SignedFor(items.Select(x => x.Order.Id));
         return new AdminOrderPageDto
         {
             Items = items.Select(x =>
             {
                 x.Dto.Requests = requests.GetValueOrDefault(x.Order.Id) ?? [];
+                if (signed.TryGetValue(x.Order.Id, out var a)) (x.Dto.AgreementSignedAt, x.Dto.AgreementSignedName) = (a.At, a.Name);
                 return x.Dto;
             }).ToList(),
             Total = total,
@@ -74,6 +78,8 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
     {
         var dto = await orders.ToAdminDto(order);
         dto.Requests = (await RequestsFor([order.Id])).GetValueOrDefault(order.Id) ?? [];
+        if ((await agreements.SignedFor([order.Id])).TryGetValue(order.Id, out var a))
+            (dto.AgreementSignedAt, dto.AgreementSignedName) = (a.At, a.Name);
         return dto;
     }
 
@@ -89,6 +95,9 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
         var now = DateTimeOffset.UtcNow;
         if (approve)
         {
+            // the first session needs the payer's signed coaching agreement (chargeback protection)
+            if (!await agreements.IsSigned(request.OrderId))
+                throw new OrderValidationException("The customer hasn't signed the coaching agreement yet. They sign it on their ticket page; approve a coach after that.");
             if (!await orders.AssignBooster(request.OrderId, request.BoosterId))
                 throw new OrderValidationException("That ticket isn't open any more, or another coach has it.");
             await db.TicketRequests
@@ -109,6 +118,9 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
         var order = await orders.FindById(request.OrderId);
         if (approve && order is not null)
         {
+            var coachName = (await accounts.Names([request.BoosterId])).GetValueOrDefault(request.BoosterId).Name;
+            await evidence.Record(order.Id, TicketEventKinds.CoachApproved, $"Approved coach {coachName} for the ticket",
+                TicketEvidenceService.AdminRole, adminId);
             order = await OpenDiscordChannel(order, request.BoosterId);
             await notify.CoachApproved(order, request.BoosterId);
         }
@@ -124,6 +136,9 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
             order.CustomerName, coach.Name ?? "your coach");
         if (result is null) return order;
         await orders.SetDiscordChannel(order.Id, result.ChannelId, result.CustomerFound && result.CoachFound);
+        if (result.CustomerFound && result.CoachFound)
+            await evidence.Record(order.Id, TicketEventKinds.DiscordReady,
+                $"The bot made private Discord channel {result.ChannelId} with the customer and the coach", TicketEvidenceService.SystemRole);
         return await orders.FindById(order.Id) ?? order;
     }
 

@@ -41,6 +41,13 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
         return await Add(order, user?.Id, name, role, request.Body);
     }
 
+    // every message on a ticket, for the dispute evidence; doesn't mark anything read
+    public Task<List<TicketMessageDto>> AllFor(long orderId) => db.TicketMessages.AsNoTracking()
+        .Where(m => m.OrderId == orderId)
+        .OrderBy(m => m.CreatedAt)
+        .Select(m => new TicketMessageDto { AuthorName = m.AuthorName, AuthorRole = m.AuthorRole, Body = m.Body, CreatedAt = m.CreatedAt })
+        .ToListAsync();
+
     // the coach's view of a ticket they're assigned to
     public async Task<List<TicketMessageDto>> ListForCoach(string reference, long coachId) =>
         await ListAndMarkRead(await CoachOrder(reference, coachId), coachId);
