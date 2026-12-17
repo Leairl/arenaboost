@@ -20,27 +20,64 @@ are set in GitHub. To go live, in this order:
    (free while attached) and, under Networking, open **HTTPS 443** and keep **SSH 22**.
 3. **Point the domain at it**: in Cloudflare DNS add `A conquestcoaching.io → <static IP>` and
    `CNAME www → conquestcoaching.io`, both **Proxied** (orange cloud).
-4. Do the **one-time server setup** below, then add the **GitHub secrets**, then run **Actions → Deploy**.
+4. Do the **one-time server setup** below, then add the **secrets** to the GitHub `production` environment, then run
+   **Actions → Deploy**.
 5. **Leave Resend's test mode** (needs the domain from step 1):
    - Resend → **Domains** → Add `mail.conquestcoaching.io`.
    - Copy every record it shows (DKIM `TXT`, SPF `MX` and `TXT` on `send.mail…`) into Cloudflare DNS exactly as given,
      all **DNS only** (grey cloud).
    - Wait for **Verified**, then add `_dmarc.mail.conquestcoaching.io TXT "v=DMARC1; p=none;"`.
-   - Set `Email__From='ConquestCoaching <support@mail.conquestcoaching.io>'` in `/etc/arenaboost/arenaboost.env`
-     (and in your local `.env` if you want local mail to reach other people too), then restart the service.
+   - Add the GitHub secret `RESEND_API_KEY` and run **Deploy**; the sender is already
+     `support@mail.conquestcoaching.io` (variable `EMAIL_FROM` to change it).
    - Until then Resend only delivers to the address on your Resend account, from `onboarding@resend.dev`.
-   - Use a **separate Resend API key** for production, not the one in your local `.env`.
 
-## GitHub repository secrets
+## Secrets: GitHub, environment "production"
 
-| Secret | Value |
+Every secret, including the app's, lives in GitHub. In the repo, go to **Settings → Environments → New environment**,
+name it `production`, and add the values below. Each deploy builds `/etc/arenaboost/arenaboost.env` from them
+(`deploy/write-env.sh`), sends it over SSH, and installs it with mode 600, so the server is never edited by hand.
+To change a setting, change the secret and run **Deploy** again. A deploy that fails its health check rolls back to
+the previous release and the previous settings.
+
+Optionally, under the environment's **Deployment protection rules**, turn on **Required reviewers** (yourself) so
+nothing reaches production without a click, and limit **Deployment branches** to `main`.
+
+**Secrets** (Environment secrets → Add):
+
+| Secret | Value | Needed |
+|---|---|---|
+| `DEPLOY_HOST` | The server's static IP | yes |
+| `DEPLOY_USER` | `ubuntu` on Lightsail | yes |
+| `DEPLOY_KEY` | Private key of an SSH key made only for deploys; its public half goes in the server's `~/.ssh/authorized_keys` | yes |
+| `PROD_KNOWN_HOSTS` | Output of `ssh-keyscan -H <host>`. Check its fingerprint against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server before saving it | yes |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 32` (letters, digits, `-`, `_`, at least 24) | yes |
+| `ADMIN_EMAIL` | Your email: that account becomes admin once the email is confirmed | first deploy |
+| `STRIPE_SECRET_KEY` | `sk_live_...` | to take payments |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_...` from the webhook below | to take payments |
+| `RESEND_API_KEY` | `re_...`, a **separate** key from your local one. Turns on email through Resend | to send email |
+| `DISCORD_BOT_TOKEN` | The ticket-channel bot's token (README → Discord bot) | optional |
+
+**Variables** (Environment variables → Add; not secret, all optional):
+
+| Variable | Default |
 |---|---|
-| `DEPLOY_HOST` | Server IP or hostname |
-| `DEPLOY_USER` | SSH user with passwordless sudo (`ubuntu` on Lightsail) |
-| `DEPLOY_KEY` | Private key for that user (use a key made only for deploys) |
-| `PROD_KNOWN_HOSTS` | Output of `ssh-keyscan -H <host>`. Check its fingerprint against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server before saving it |
+| `PUBLIC_URL` | `https://conquestcoaching.io` (where Stripe returns customers; every email link points here) |
+| `EMAIL_FROM` | `ConquestCoaching <support@mail.conquestcoaching.io>` |
+| `DISCORD_GUILD_ID`, `DISCORD_CATEGORY_ID`, `DISCORD_STAFF_ROLE_ID` | none |
+| `EXTRA_SETTINGS` | Any other setting from `.env.example`, one `Name=value` per line, e.g. `Earnings__SiteCutPercent=10` |
 
-App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in GitHub.
+Values can't contain a single quote, a backslash or a line break; the deploy stops and names the setting if one does.
+
+**Don't change `POSTGRES_PASSWORD` after the first deploy.** Postgres sets its password only when the database is
+created, so a new value would lock the app out. To rotate it, first run
+`docker exec -it arenaboost_postgres psql -U arenaboost -c "ALTER USER arenaboost PASSWORD '<new>'"`, then update the
+secret and deploy.
+
+Notes on the values:
+- `ADMIN_EMAIL`: email sending has to work for the confirmation link. Until it does, use "Forgot password" and take the
+  link from the log (`journalctl -u arenaboost`), which confirms the email too.
+- **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://conquestcoaching.io/api/Payment/Webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` (bank payments), `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` (chargebacks), `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted` (Matchmaking subscriptions: renewals, cancellations, failed payments). Its signing secret is `STRIPE_WEBHOOK_SECRET`.
+- **Stripe settings for chargeback protection** (README → Chargeback protection): turn on **ACH Direct Debit** in Settings → Payment methods (big tickets are paid by bank); set a clear **statement descriptor** in Settings → Public details (for example `CONQUESTCOACHING`) so customers recognise the charge on their statement instead of disputing it; optionally add a Radar rule to block payments where 3D Secure fails.
 
 ## One-time server setup (newest Ubuntu LTS)
 
@@ -55,34 +92,8 @@ App secrets live on the server in `/etc/arenaboost/arenaboost.env`, never in Git
    curl -fsSL https://get.docker.com | sudo sh
    ```
 
-3. **App secrets** in `/etc/arenaboost/arenaboost.env` (mode 600). Both systemd and compose read this file:
-   ```bash
-   sudo mkdir -p /etc/arenaboost
-   sudo install -m 600 /dev/null /etc/arenaboost/arenaboost.env
-   sudoedit /etc/arenaboost/arenaboost.env
-   ```
-   ```
-   POSTGRES_PASSWORD='<long random password>'
-   ConnectionStrings__Postgres='Host=localhost;Port=5432;Database=arenaboost;Username=arenaboost;Password=<same password>'
-   App__PublicUrl='https://conquestcoaching.io'
-   Admin__Email='you@example.com'
-   Stripe__SecretKey='sk_live_...'
-   Stripe__WebhookSecret='whsec_...'
-   Email__Host='smtp.resend.com'
-   Email__User='resend'
-   Email__Password='re_...'
-   Email__From='ConquestCoaching <support@mail.conquestcoaching.io>'
-   # optional
-   Discord__BotToken='...'
-   Discord__GuildId='...'
-   Earnings__SiteCutPercent=0
-   ```
-   - `App__PublicUrl` is the site's address: Stripe sends customers back to it, and every link in emails points at it.
-   - `Email__*`: Resend (above), or any SMTP provider. The From address must be on a domain verified in Resend. Without `Email__Host`, emails (confirmations, password resets, notifications) are only written to the log. See README → Email.
-   - `Discord__*`: the ticket-channel bot; see README → Discord bot.
-   - `Admin__Email`: your email. The account with it becomes an admin once that email is **confirmed** (the link in the sign-up email), so nobody else can claim it. Email sending (`Email__*`) has to work for that; until it does, use "Forgot password" and take the link from the API log (`journalctl -u <service>`), which confirms the email too.
-   - **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://conquestcoaching.io/api/Payment/Webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` (bank payments), `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` (chargebacks), `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted` (Matchmaking subscriptions: renewals, cancellations, failed payments). Copy its signing secret into `Stripe__WebhookSecret`.
-   - **Stripe settings for chargeback protection** (README → Chargeback protection): turn on **ACH Direct Debit** in Settings → Payment methods (big tickets are paid by bank); set a clear **statement descriptor** in Settings → Public details (for example `CONQUESTCOACHING`) so customers recognise the charge on their statement instead of disputing it; optionally add a Radar rule to block payments where 3D Secure fails.
+3. **App secrets**: nothing to do here. The first deploy writes `/etc/arenaboost/arenaboost.env` from the GitHub
+   secrets above.
 
 4. **Nginx** reverse proxy (`/etc/nginx/sites-available/arenaboost`, then symlink into `sites-enabled` and `sudo nginx -t && sudo systemctl reload nginx`):
    ```nginx
