@@ -3,9 +3,10 @@ import { Badge, Button, Callout, Card, Flex, Text, TextField } from "@radix-ui/t
 import { accountClient, errorMessage } from "../api";
 import { useAuth } from "../auth/context";
 import PageHeader from "../components/PageHeader";
+import { P } from "../permissions";
 
 export default function Profile() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, can } = useAuth();
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [discordId, setDiscordId] = useState(user?.discordId ?? "");
   const [saving, setSaving] = useState(false);
@@ -37,6 +38,7 @@ export default function Profile() {
               <Text size="2" color="gray">{user?.email}</Text>
               <Badge>{user?.role}</Badge>
             </Flex>
+            {user?.signedIn && !user.emailConfirmed && <ConfirmEmailNotice />}
             {user?.requestedRole && (
               <Callout.Root color="amber">
                 <Callout.Text>You asked to be a {user.requestedRole}. An admin will review it.</Callout.Text>
@@ -58,6 +60,82 @@ export default function Profile() {
           </Flex>
         </form>
       </Card>
+      {can(P.ticketsCreate) && user?.role === "Buyer" && <Referral />}
     </>
+  );
+}
+
+// shows who referred the buyer, or lets them enter an advertiser's code if they signed up without the link
+function Referral() {
+  const { user, setUser } = useAuth();
+  const [code, setCode] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      setUser(await accountClient.addReferral({ code }));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card size="3" className="max-w-md" mt="5">
+      <Text as="div" size="3" weight="bold" mb="2">Referral</Text>
+      {user?.referredBy ? (
+        <Text size="2" color="gray">You were referred by <strong>{user.referredBy}</strong>.</Text>
+      ) : (
+        <form onSubmit={submit}>
+          <Flex direction="column" gap="3">
+            <Text size="2" color="gray">
+              Did an advertiser send you here? Enter their code. Your unpaid tickets and every ticket after this are
+              credited to them. You can only add one, and it can't be changed.
+            </Text>
+            <Flex gap="2">
+              <TextField.Root className="flex-1" maxLength={16} placeholder="Referral code" value={code}
+                onChange={(e) => setCode(e.target.value)} required />
+              <Button type="submit" disabled={saving}>{saving ? "Adding…" : "Add"}</Button>
+            </Flex>
+            {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+          </Flex>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+// shown until the email is confirmed; the link in the sign-up email confirms it
+function ConfirmEmailNotice() {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function resend() {
+    setError(null);
+    setState("sending");
+    try {
+      await accountClient.resendConfirmation();
+      setState("sent");
+    } catch (e) {
+      setError(errorMessage(e));
+      setState("idle");
+    }
+  }
+
+  return (
+    <Callout.Root color="amber">
+      <Callout.Text>
+        Please confirm your email with the link we sent you, so we can reach you about your tickets.{" "}
+        {state === "sent" ? <strong>New link sent.</strong> : (
+          <Button size="1" variant="soft" color="amber" disabled={state === "sending"} onClick={resend}>Send a new link</Button>
+        )}
+        {error && <Text as="div" size="1" mt="1">{error}</Text>}
+      </Callout.Text>
+    </Callout.Root>
   );
 }

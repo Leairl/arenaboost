@@ -13,6 +13,7 @@ export const P = {
   adminServices: "admin.services",
   adminUsers: "admin.users",
   adminRoles: "admin.roles",
+  adminReviews: "admin.reviews",
 } as const;
 
-export const adminPermissions = [P.adminTickets, P.adminServices, P.adminUsers, P.adminRoles];
+export const adminPermissions = [P.adminTickets, P.adminServices, P.adminUsers, P.adminRoles, P.adminReviews];

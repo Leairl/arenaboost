@@ -6,8 +6,16 @@ namespace ArenaBoost.Server.Services;
 
 public class EarningsOptions
 {
-    // the advertiser's share of a ticket they opened or referred; the booster gets the rest
+    // the advertiser's share of a ticket they opened or referred
     public decimal AdvertiserCutPercent { get; set; } = 10m;
+    // what the site keeps from every ticket; the coach gets what's left after this and the advertiser's share
+    public decimal SiteCutPercent { get; set; } = 0m;
+}
+
+public class DiscountOptions
+{
+    // off every ticket a signed-in buyer opens once they have paid for one before; 0 turns it off
+    public decimal ReturningCustomerPercent { get; set; } = 5m;
 }
 
 // the only class that reads and writes the orders table (tickets)
@@ -15,8 +23,21 @@ public class OrderService(
     AppDbContext db,
     CatalogService catalog,
     AccountService accounts,
-    Microsoft.Extensions.Options.IOptions<EarningsOptions> earnings)
+    Microsoft.Extensions.Options.IOptions<EarningsOptions> earnings,
+    Microsoft.Extensions.Options.IOptions<DiscountOptions> discounts,
+    Microsoft.Extensions.Options.IOptions<StripeOptions> stripe,
+    DiscordService discord)
 {
+    // the returning-customer discount this buyer gets on their next ticket, in percent (0 when none)
+    public async Task<decimal> DiscountFor(long buyerId)
+    {
+        var percent = discounts.Value.ReturningCustomerPercent;
+        if (percent <= 0) return 0;
+        var returning = await db.Orders.AnyAsync(o =>
+            o.BuyerId == buyerId && o.PaidAt != null && o.Status != OrderStatus.Cancelled);
+        return returning ? Math.Min(percent, 100) : 0;
+    }
+
     // a buyer opening a ticket for themselves; a buyer an advertiser referred is credited to that advertiser
     public async Task<OrderStatusDto> Place(PlaceOrderRequest request, AppUser buyer)
     {
@@ -50,6 +71,12 @@ public class OrderService(
     public Task<Order?> FindById(long id) =>
         db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id);
 
+    public Task<List<Order>> FindByIds(IEnumerable<long> ids)
+    {
+        var set = ids.Distinct().ToList();
+        return db.Orders.AsNoTracking().Where(o => set.Contains(o.Id)).ToListAsync();
+    }
+
     public Task<Order?> FindByReference(string reference) =>
         db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper());
 
@@ -82,19 +109,68 @@ public class OrderService(
             var dto = FillBoard(new BoosterJobDto(), o, services.GetValueOrDefault(o.ServiceId), includeEarnings);
             dto.Status = o.Status;
             dto.DiscordGroupReadyAt = o.DiscordGroupReadyAt;
+            dto.CoachFinishedAt = o.CoachFinishedAt;
             return dto;
         }).ToList();
         return (jobs, Sum(list, o => o.BoosterEarning));
     }
 
-    // newest first, optionally only one status, for the admin area; requests are filled in by TicketRequestService
-    public async Task<List<(Order Order, AdminOrderDto Dto)>> ListForAdmin(OrderStatus? status)
+    public const int MaxPageSize = 100;
+
+    // one page of tickets for the admin area; requests are filled in by TicketRequestService
+    public async Task<(List<(Order Order, AdminOrderDto Dto)> Items, int Total)> PageForAdmin(
+        OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize)
     {
-        var query = db.Orders.AsQueryable();
-        if (status is not null) query = query.Where(o => o.Status == status);
-        var (list, services) = await Load(query);
+        var query = await AdminQuery(status, kind);
+        var total = await query.CountAsync();
+        query = sort switch
+        {
+            TicketSort.PriceHighest => query.OrderByDescending(o => o.QuotedPrice).ThenByDescending(o => o.CreatedAt),
+            TicketSort.PriceLowest => query.OrderBy(o => o.QuotedPrice).ThenByDescending(o => o.CreatedAt),
+            _ => query.OrderByDescending(o => o.CreatedAt),
+        };
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        page = Math.Max(page, 1);
+        var list = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var services = (await catalog.GetAll()).ToDictionary(s => s.Id);
         var names = await accounts.Names(list.SelectMany(o => new[] { o.BuyerId, o.AdvertiserId, o.BoosterId }));
-        return list.Select(o => (o, ToAdminDto(o, services.GetValueOrDefault(o.ServiceId), names))).ToList();
+        return (list.Select(o => (o, ToAdminDto(o, services.GetValueOrDefault(o.ServiceId), names))).ToList(), total);
+    }
+
+    // ticket counts per status and money totals, over every ticket of that kind
+    public async Task<AdminOrderSummaryDto> AdminSummary(ServiceKind? kind)
+    {
+        var query = await AdminQuery(null, kind);
+        var counts = await query.GroupBy(o => o.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
+        var paid = query.Where(o => o.PaidAt != null && o.Status != OrderStatus.Cancelled);
+        var money = await paid.GroupBy(_ => 1).Select(g => new
+        {
+            Revenue = g.Sum(o => o.QuotedPrice),
+            Coach = g.Sum(o => o.BoosterEarning),
+            Advertiser = g.Sum(o => o.AdvertiserEarning),
+            Site = g.Sum(o => o.SiteEarning),
+        }).FirstOrDefaultAsync();
+        return new AdminOrderSummaryDto
+        {
+            Counts = counts.ToDictionary(c => c.Key, c => c.Count),
+            PaidRevenue = money?.Revenue ?? 0,
+            CoachEarnings = money?.Coach ?? 0,
+            AdvertiserEarnings = money?.Advertiser ?? 0,
+            SiteEarnings = money?.Site ?? 0,
+            Refunded = await query.SumAsync(o => o.RefundedAmount),
+        };
+    }
+
+    private async Task<IQueryable<Order>> AdminQuery(OrderStatus? status, ServiceKind? kind)
+    {
+        var query = db.Orders.AsNoTracking();
+        if (status is not null) query = query.Where(o => o.Status == status);
+        if (kind is not null)
+        {
+            var ids = (await catalog.GetAll()).Where(s => s.Kind == kind).Select(s => s.Id).ToList();
+            query = query.Where(o => ids.Contains(o.ServiceId));
+        }
+        return query;
     }
 
     public async Task<AdminOrderDto> ToAdminDto(Order order)
@@ -130,6 +206,19 @@ public class OrderService(
         return updated > 0;
     }
 
+    // the assigned coach says the job is done; admins see it and confirm by completing the ticket
+    public async Task<Order> MarkFinishedByCoach(string reference, long coachId)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper() && o.BoosterId == coachId)
+            ?? throw new OrderValidationException("That isn't one of your tickets.");
+        if (order.Status != OrderStatus.InProgress)
+            throw new OrderValidationException("Only a ticket in progress can be marked finished.");
+        order.CoachFinishedAt ??= DateTimeOffset.UtcNow;
+        order.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        return order;
+    }
+
     public async Task<Order?> MarkDiscordGroupReady(Guid trackingCode)
     {
         var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
@@ -142,11 +231,63 @@ public class OrderService(
         return order;
     }
 
+    // Stripe refunded part or all of the payment; cancelling is the admin's choice
+    public async Task RecordRefund(long orderId, decimal amount, string refundId, bool cancel)
+    {
+        var order = await db.Orders.FirstAsync(o => o.Id == orderId);
+        // a double click gets the same refund back from Stripe (same idempotency key); count it once
+        if (order.StripeRefundId == refundId) return;
+        var now = DateTimeOffset.UtcNow;
+        order.RefundedAmount += amount;
+        order.RefundedAt = now;
+        order.StripeRefundId = refundId;
+        if (cancel) order.Status = OrderStatus.Cancelled;
+        order.UpdatedAt = now;
+        await db.SaveChangesAsync();
+    }
+
+    // the bot made the ticket's channel; when it could add both people, the Discord step is done
+    public async Task SetDiscordChannel(long orderId, string channelId, bool groupReady)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await db.Orders.Where(o => o.Id == orderId).ExecuteUpdateAsync(u => u
+            .SetProperty(o => o.DiscordChannelId, channelId)
+            .SetProperty(o => o.DiscordGroupReadyAt, o => groupReady ? (o.DiscordGroupReadyAt ?? now) : o.DiscordGroupReadyAt)
+            .SetProperty(o => o.UpdatedAt, now));
+    }
+
     public async Task SetCheckoutSession(long orderId, string sessionId)
     {
         await db.Orders.Where(o => o.Id == orderId).ExecuteUpdateAsync(u => u
             .SetProperty(o => o.StripeCheckoutSessionId, sessionId)
             .SetProperty(o => o.UpdatedAt, DateTimeOffset.UtcNow));
+    }
+
+    // a buyer added an advertiser's referral after signing up: their unpaid tickets are credited to that
+    // advertiser and the split is worked out again. Paid tickets keep the split they were paid under.
+    public async Task CreditUnpaidToAdvertiser(long buyerId, long advertiserId)
+    {
+        var unpaid = await db.Orders
+            .Where(o => o.BuyerId == buyerId && o.AdvertiserId == null && o.Status == OrderStatus.AwaitingPayment)
+            .ToListAsync();
+        var now = DateTimeOffset.UtcNow;
+        foreach (var o in unpaid)
+        {
+            o.AdvertiserId = advertiserId;
+            (o.AdvertiserEarning, o.SiteEarning, o.BoosterEarning) = Split(o.QuotedPrice, hasAdvertiser: true);
+            o.UpdatedAt = now;
+        }
+        await db.SaveChangesAsync();
+    }
+
+    // the payer agreed to the current service policy; called before every checkout
+    public async Task RecordPolicyAcceptance(long orderId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await db.Orders.Where(o => o.Id == orderId).ExecuteUpdateAsync(u => u
+            .SetProperty(o => o.PolicyVersion, ServicePolicy.Version)
+            .SetProperty(o => o.PolicyAcceptedAt, now)
+            .SetProperty(o => o.UpdatedAt, now));
     }
 
     // moves a ticket from AwaitingPayment to Open; safe to call more than once for the same payment
@@ -199,9 +340,13 @@ public class OrderService(
         }
         price = Math.Round(price, 2);
 
-        var advertiserEarning = advertiserId is null
-            ? 0m
-            : Math.Round(price * earnings.Value.AdvertiserCutPercent / 100m, 2);
+        // returning customers pay less; everyone's earnings come from what is actually paid
+        var discountPercent = buyerId is { } b ? await DiscountFor(b) : 0m;
+        var discount = Math.Round(price * discountPercent / 100m, 2);
+        var listPrice = price;
+        price -= discount;
+
+        var (advertiserEarning, siteEarning, coachEarning) = Split(price, advertiserId is not null);
 
         var now = DateTimeOffset.UtcNow;
         var order = new Order
@@ -217,15 +362,28 @@ public class OrderService(
             CurrentRating = request.CurrentRating,
             TargetRating = target,
             Hours = hours,
+            ListPrice = listPrice,
+            DiscountPercent = discountPercent,
             QuotedPrice = price,
             AdvertiserEarning = advertiserEarning,
-            BoosterEarning = price - advertiserEarning,
+            SiteEarning = siteEarning,
+            BoosterEarning = coachEarning,
             Status = OrderStatus.AwaitingPayment,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
             CreatedAt = now,
             UpdatedAt = now,
         };
         return (order, service);
+    }
+
+    // who gets what from a ticket's price: advertiser (if any) and site take their percentages, the coach the rest
+    private (decimal Advertiser, decimal Site, decimal Coach) Split(decimal price, bool hasAdvertiser)
+    {
+        var advertiser = hasAdvertiser ? Math.Round(price * earnings.Value.AdvertiserCutPercent / 100m, 2) : 0m;
+        var site = Math.Round(price * earnings.Value.SiteCutPercent / 100m, 2);
+        if (advertiser + site > price)
+            throw new InvalidOperationException("Earnings:AdvertiserCutPercent + SiteCutPercent is more than 100%.");
+        return (advertiser, site, price - advertiser - site);
     }
 
     private async Task<(List<Order>, Dictionary<long, BoostService>)> Load(IQueryable<Order> query, bool newestFirst = true)
@@ -254,13 +412,20 @@ public class OrderService(
         return dto;
     }
 
-    private static AdminOrderDto ToAdminDto(Order o, BoostService? s, Dictionary<long, (string Name, string? DiscordId)> names)
+    private AdminOrderDto ToAdminDto(Order o, BoostService? s, Dictionary<long, (string Name, string? DiscordId)> names)
     {
         var dto = Fill(new AdminOrderDto(), o, s);
         dto.CustomerName = o.CustomerName;
         dto.DiscordId = o.DiscordId;
         dto.Notes = o.Notes;
         dto.StripePaymentIntentId = o.StripePaymentIntentId;
+        dto.DiscordChannelUrl = discord.ChannelUrl(o.DiscordChannelId);
+        dto.CoachFinishedAt = o.CoachFinishedAt;
+        // test-mode payments live under /test in the dashboard
+        if (o.StripePaymentIntentId is { } pi)
+            dto.StripePaymentUrl = (stripe.Value.SecretKey ?? "").StartsWith("sk_test_")
+                ? $"https://dashboard.stripe.com/test/payments/{pi}"
+                : $"https://dashboard.stripe.com/payments/{pi}";
         dto.BuyerName = o.BuyerId is { } b ? names.GetValueOrDefault(b).Name : null;
         dto.AdvertiserName = o.AdvertiserId is { } a ? names.GetValueOrDefault(a).Name : null;
         if (o.BoosterId is { } booster && names.TryGetValue(booster, out var bn))
@@ -270,6 +435,7 @@ public class OrderService(
         }
         dto.AdvertiserEarning = o.AdvertiserEarning;
         dto.BoosterEarning = o.BoosterEarning;
+        dto.SiteEarning = o.SiteEarning;
         dto.DiscordGroupReadyAt = o.DiscordGroupReadyAt;
         return dto;
     }
@@ -286,8 +452,14 @@ public class OrderService(
         dto.Hours = o.Hours;
         dto.CharacterUrl = o.CharacterUrl;
         dto.QuotedPrice = o.QuotedPrice;
+        dto.ListPrice = o.ListPrice;
+        dto.DiscountPercent = o.DiscountPercent;
         dto.Status = o.Status;
         dto.PaidAt = o.PaidAt;
+        dto.RefundedAmount = o.RefundedAmount;
+        dto.RefundedAt = o.RefundedAt;
+        dto.PolicyVersion = o.PolicyVersion;
+        dto.PolicyAcceptedAt = o.PolicyAcceptedAt;
         dto.CreatedAt = o.CreatedAt;
         dto.UpdatedAt = o.UpdatedAt;
         return dto;

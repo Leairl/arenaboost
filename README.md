@@ -51,7 +51,7 @@ At sign-up, people can ask to be a Coach or an Advertiser. They stay Buyers unti
 
 **Tickets.** An order is a ticket. Anyone with its tracking link can see it, pay for it and message on it, which is how an advertiser's off-site customer talks to them without an account. Coaches see a ticket's short reference, never its tracking link. Earnings are split when the ticket is placed: advertiser `Earnings__AdvertiserCutPercent` (default 10), coach the rest.
 
-**The first admin.** Sign up with your own account first. Then put its email in `Admin__Email` (in `.env` locally, in the server's env file in production) and sign in again. Do it in that order: there's no email confirmation, so anyone could claim an email that has no account yet. Once you're an admin, you can promote others on the Users tab.
+**The first admin.** Put your email in `Admin__Email` (in `.env` locally, in the server's env file in production), sign up with it and click the link in the confirmation email: the account becomes an admin once its email is confirmed, so nobody else can claim the address. Locally, without an email server, the link is in the API log. Once you're an admin, you can promote others on the Users tab.
 
 **Admin area** (`/admin`), each tab needing its permission:
 - **Tickets:** every ticket. **Manage** shows contact details, coach requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
@@ -67,9 +67,31 @@ Stripe reports a payment in two ways. The webhook (`/api/Payment/Webhook`) is th
 
 For local testing, put your **test** keys in `.env` (`Stripe__SecretKey=sk_test_...`) and pay with card `4242 4242 4242 4242`. To test the webhook too, run `stripe listen --forward-to localhost:5059/api/Payment/Webhook` and put the `whsec_...` it prints in `Stripe__WebhookSecret`. Without a secret key, the site still runs but orders can't be paid online.
 
+## Email
+
+The site emails people when:
+
+- someone writes on their ticket (the buyer and the advertiser, never the author; off-site customers have no email),
+- an admin approves a coach for a ticket (the coach and the buyer),
+- an admin decides a Coach/Advertiser request from sign-up,
+- they sign up (confirm your email) or forget their password.
+
+Emails go out in the background through any SMTP server (Resend, Postmark, Mailgun, Amazon SES, …): set `Email__Host`, `Email__User`, `Email__Password` and `Email__From` in `.env`, and `App__PublicUrl` so links point at your site. Without `Email__Host` every email is written to the API log instead, which is how you follow them locally.
+
+## Discord bot (optional)
+
+When an admin approves a coach for a ticket, the bot makes a private text channel `ticket-<reference>` that only the customer, the coach, the bot and an optional staff role can see, and posts a welcome message there. If it finds both people in your server, the ticket is marked "Discord group set up" on its own; if not, it says who's missing and the admin adds them by hand. Without a token the site works as before (admins make the group by hand).
+
+1. In the [Discord developer portal](https://discord.com/developers/applications), create an application, add a **Bot**, copy its token, and turn on **Server Members Intent**.
+2. Invite it to your server (OAuth2 → URL generator, scope `bot`, permissions **Manage Channels**, **Manage Roles**, **View Channels**, **Send Messages**).
+3. In Discord, turn on Developer Mode (Settings → Advanced), right-click your server → **Copy Server ID**.
+4. Set `Discord__BotToken` and `Discord__GuildId` in `.env` (and optionally `Discord__CategoryId`, `Discord__StaffRoleId`), then restart the API.
+
+People are matched by the Discord ID on the ticket and on the coach's profile: a username (`name`), the old `name#1234` form, or a numeric user ID. They have to be in your server already.
+
 ## Working on the API
 
-- Each table has one service class that reads and writes it: `CatalogService` → `services`, `OrderService` → `orders`, `TicketRequestService` → `ticket_requests`, `TicketMessageService` → `ticket_messages`, `AccountService` → `users`/`user_roles` (through Identity), `PermissionService` → `roles`/`role_claims`. Controllers call services and never touch `AppDbContext`.
+- Each table has one service class that reads and writes it: `CatalogService` → `services`, `OrderService` → `orders`, `TicketRequestService` → `ticket_requests`, `TicketMessageService` → `ticket_messages`, `ReviewService` → `reviews`, `AccountService` → `users`/`user_roles` (through Identity), `PermissionService` → `roles`/`role_claims`. Controllers call services and never touch `AppDbContext`.
 - Protect an endpoint with `[HasPermission(Permissions.X)]`. To add a permission, add it to `Data/Permissions.cs` (and to `Defaults` if a role should start with it, plus a migration for the seed).
 - A Debug `dotnet build` regenerates the TypeScript client in `arenaboost.client/src/clients/ArenaBoost.ts`. Commit it; CI doesn't regenerate it.
 - Add a migration after changing entities: `dotnet ef migrations add <Name> -p ArenaBoost.Server`.

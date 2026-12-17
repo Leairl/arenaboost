@@ -44,7 +44,10 @@ export default function SignIn() {
           </label>
 
           <label className="flex flex-col gap-1">
-            <Text size="2" weight="medium">Password</Text>
+            <Flex justify="between" align="baseline">
+              <Text size="2" weight="medium">Password</Text>
+              <Link to="/forgot-password" className="text-xs text-white/60 hover:text-white underline">Forgot password?</Link>
+            </Flex>
             <TextField.Root type="password" autoComplete="current-password" value={password}
               onChange={(e) => setPassword(e.target.value)} required />
           </label>

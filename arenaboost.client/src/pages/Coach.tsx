@@ -9,6 +9,8 @@ import { P } from "../permissions";
 import { describeTicket, formatDate, kindLabel } from "../tickets";
 import EarningsCards from "./EarningsCards";
 import PageHeader from "../components/PageHeader";
+import Paginator from "../components/Paginator";
+import { usePage } from "../hooks/usePage";
 
 export default function Coach() {
   const { user, can } = useAuth();
@@ -42,6 +44,7 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
   const [tickets, setTickets] = useState<BoardTicketDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const openPager = usePage(tickets);
 
   const load = useCallback(() => {
     ticketBoardClient.open().then(setTickets).catch((e) => setError(errorMessage(e)));
@@ -72,6 +75,7 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
       {!tickets && !error && <Text color="gray">Loading…</Text>}
       {tickets?.length === 0 && <Text color="gray">No open tickets right now.</Text>}
       {!!tickets?.length && (
+        <>
         <Table.Root variant="surface">
           <Table.Header>
             <Table.Row>
@@ -83,7 +87,7 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {tickets.map((t) => (
+            {openPager.slice.map((t) => (
               <Table.Row key={t.reference}>
                 <Table.Cell>
                   {t.reference}
@@ -111,6 +115,8 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
             ))}
           </Table.Body>
         </Table.Root>
+        <Paginator page={openPager.page} pageSize={openPager.pageSize} total={openPager.total} onChange={openPager.setPage} />
+        </>
       )}
     </Flex>
   );
@@ -119,6 +125,21 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
 function MyJobs() {
   const [data, setData] = useState<BoosterJobsDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const jobPager = usePage(data?.jobs);
+
+  async function finish(reference: string) {
+    if (!confirm(`Mark ticket ${reference} as finished? An admin will check with the customer and complete it.`)) return;
+    setError(null);
+    setBusy(reference);
+    try {
+      setData(await ticketBoardClient.markFinished({ reference }));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   useEffect(() => {
     ticketBoardClient.myJobs().then(setData).catch((e) => setError(errorMessage(e)));
@@ -131,6 +152,7 @@ function MyJobs() {
       {data?.earnings && <EarningsCards earnings={data.earnings} />}
       {data?.jobs?.length === 0 && <Text color="gray">No jobs yet. Request a ticket from the open tickets.</Text>}
       {!!data?.jobs?.length && (
+        <>
         <Table.Root variant="surface">
           <Table.Header>
             <Table.Row>
@@ -139,10 +161,11 @@ function MyJobs() {
               <Table.ColumnHeaderCell>Discord group</Table.ColumnHeaderCell>
               {data.earnings && <Table.ColumnHeaderCell>You earn</Table.ColumnHeaderCell>}
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell />
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {data.jobs!.map((j) => (
+            {jobPager.slice.map((j) => (
               <Table.Row key={j.reference}>
                 <Table.Cell>{j.reference}</Table.Cell>
                 <Table.Cell>
@@ -156,10 +179,17 @@ function MyJobs() {
                 </Table.Cell>
                 {data.earnings && <Table.Cell><Text weight="bold">{formatPrice(j.earning ?? 0)}</Text></Table.Cell>}
                 <Table.Cell>{j.status && <Badge color={statusColor[j.status]}>{statusLabel[j.status]}</Badge>}</Table.Cell>
+                <Table.Cell>
+                  {j.status === "InProgress" && (j.coachFinishedAt
+                    ? <Badge color="blue">Finished, waiting for admin</Badge>
+                    : <Button size="1" disabled={busy === j.reference} onClick={() => finish(j.reference!)}>Mark finished</Button>)}
+                </Table.Cell>
               </Table.Row>
             ))}
           </Table.Body>
         </Table.Root>
+        <Paginator page={jobPager.page} pageSize={jobPager.pageSize} total={jobPager.total} onChange={jobPager.setPage} />
+        </>
       )}
     </Flex>
   );

@@ -29,7 +29,7 @@ public class PaymentService(
     private StripeClient Client => new(opt.SecretKey);
 
     // returns the URL of a Stripe Checkout page for an order that still needs paying
-    public async Task<string> StartCheckout(Guid trackingCode, string requestOrigin)
+    public async Task<string> StartCheckout(Guid trackingCode, bool acceptPolicy, string requestOrigin)
     {
         if (!Enabled) throw new PaymentUnavailableException();
 
@@ -37,6 +37,10 @@ public class PaymentService(
             ?? throw new OrderNotFoundException();
         if (order.Status != OrderStatus.AwaitingPayment)
             throw new OrderValidationException("This order doesn't need paying.");
+        // paying makes the ticket a binding agreement, so the payer has to accept the policy first
+        if (!acceptPolicy)
+            throw new OrderValidationException("Please read and accept the service policy before paying.");
+        await orders.RecordPolicyAcceptance(order.Id);
 
         var sessions = new SessionService(Client);
 
@@ -75,7 +79,9 @@ public class PaymentService(
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
                             Name = service is null ? "Coaching" : $"{service.Game}: {service.Name}",
-                            Description = $"{OrderService.Describe(order)} (ticket {order.Reference})",
+                            Description = order.DiscountPercent > 0
+                                ? $"{OrderService.Describe(order)}, {order.DiscountPercent:0.##}% returning-customer discount (ticket {order.Reference})"
+                                : $"{OrderService.Describe(order)} (ticket {order.Reference})",
                         },
                     },
                 },
@@ -117,6 +123,45 @@ public class PaymentService(
                 logger.LogDebug("Ignoring Stripe event {Type}", evt.Type);
                 break;
         }
+    }
+
+    // gives money back for a ticket paid through Stripe: all of it, or part (unused hours, unreached rating points)
+    public async Task Refund(Guid trackingCode, decimal amount, bool cancel, long? adminId)
+    {
+        if (!Enabled) throw new PaymentUnavailableException();
+        var order = await orders.Find(trackingCode) ?? throw new OrderNotFoundException();
+        if (order.PaidAt is null || order.StripePaymentIntentId is null)
+            throw new OrderValidationException("This ticket wasn't paid through Stripe, so it can't be refunded here.");
+        amount = Math.Round(amount, 2);
+        var left = order.QuotedPrice - order.RefundedAmount;
+        if (left <= 0) throw new OrderValidationException("This ticket is already fully refunded.");
+        if (amount <= 0) throw new OrderValidationException("Enter an amount to refund.");
+        if (amount > left)
+            throw new OrderValidationException($"You can refund at most {left:0.00} on this ticket.");
+
+        var cents = (long)Math.Round(amount * 100m);
+        var already = (long)Math.Round(order.RefundedAmount * 100m);
+        Refund refund;
+        try
+        {
+            refund = await new RefundService(Client).CreateAsync(new RefundCreateOptions
+            {
+                PaymentIntent = order.StripePaymentIntentId,
+                Amount = cents,
+                Reason = "requested_by_customer",
+                Metadata = new Dictionary<string, string> { ["ticket"] = order.Reference },
+            // the same refund asked twice (double click, retry) is made only once
+            }, new RequestOptions { IdempotencyKey = $"refund-{order.Id}-{already}-{cents}" });
+        }
+        catch (StripeException ex)
+        {
+            logger.LogWarning(ex, "Stripe refused a refund of {Cents} for ticket {Reference}", cents, order.Reference);
+            throw new OrderValidationException($"Stripe couldn't refund it: {ex.StripeError?.Message ?? ex.Message}");
+        }
+
+        await orders.RecordRefund(order.Id, amount, refund.Id, cancel);
+        logger.LogInformation("User {AdminId} refunded {Amount} on ticket {Reference} (refund {RefundId}, cancelled {Cancel})",
+            adminId, amount, order.Reference, refund.Id, cancel);
     }
 
     private async Task ApplySession(Session session)

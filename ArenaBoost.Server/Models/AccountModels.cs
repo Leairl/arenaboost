@@ -45,6 +45,12 @@ public class UpdateProfileRequest
     public string? DiscordId { get; set; }
 }
 
+public class AddReferralRequest
+{
+    [Required, StringLength(16, MinimumLength = 1)]
+    public string Code { get; set; } = "";
+}
+
 // who is signed in; SignedIn is false and the rest empty for visitors
 public class CurrentUserDto
 {
@@ -55,8 +61,34 @@ public class CurrentUserDto
     public string Role { get; set; } = "";
     // a role asked for at sign-up that an admin hasn't decided yet
     public string? RequestedRole { get; set; }
+    public bool EmailConfirmed { get; set; }
+    // display name of the advertiser who referred this user, if any
+    public string? ReferredBy { get; set; }
     public List<string> Permissions { get; set; } = [];
 }
 
 // a sign-up or sign-in that was refused, returned as 400 with a sentence for the user
 public class AccountException(string message) : Exception(message);
+
+public class ConfirmEmailRequest
+{
+    public long UserId { get; set; }
+    [Required]
+    public string Token { get; set; } = "";
+}
+
+public class ForgotPasswordRequest
+{
+    [Required, EmailAddress, StringLength(256)]
+    public string Email { get; set; } = "";
+}
+
+public class ResetPasswordRequest
+{
+    [Required, EmailAddress, StringLength(256)]
+    public string Email { get; set; } = "";
+    [Required]
+    public string Token { get; set; } = "";
+    [Required, StringLength(128, MinimumLength = 8)]
+    public string NewPassword { get; set; } = "";
+}

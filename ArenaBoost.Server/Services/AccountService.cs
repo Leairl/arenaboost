@@ -2,8 +2,11 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using ArenaBoost.Server.Data;
 using ArenaBoost.Server.Models;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace ArenaBoost.Server.Services;
 
@@ -13,6 +16,8 @@ public class AccountService(
     SignInManager<AppUser> signIn,
     PermissionService permissions,
     IConfiguration config,
+    EmailQueue email,
+    IMemoryCache cache,
     ILogger<AccountService> logger)
 {
     public async Task<CurrentUserDto> Register(RegisterRequest request)
@@ -21,15 +26,9 @@ public class AccountService(
         if (requested is not null && !RoleNames.Requestable.Contains(requested))
             throw new AccountException("You can only ask to be a Coach or an Advertiser.");
 
-        // a referral code that doesn't match an advertiser is ignored rather than refused
-        long? referredBy = null;
-        if (!string.IsNullOrWhiteSpace(request.ReferralCode))
-        {
-            var code = request.ReferralCode.Trim().ToUpperInvariant();
-            var advertiser = await users.Users.AsNoTracking().FirstOrDefaultAsync(u => u.ReferralCode == code);
-            if (advertiser is not null && await users.IsInRoleAsync(advertiser, RoleNames.Advertiser))
-                referredBy = advertiser.Id;
-        }
+        long? referredBy = string.IsNullOrWhiteSpace(request.ReferralCode)
+            ? null
+            : await AdvertiserByCode(request.ReferralCode);
 
         var user = new AppUser
         {
@@ -47,7 +46,7 @@ public class AccountService(
 
         // everyone starts as a Buyer; Coach and Advertiser need an admin to approve them
         Check(await users.AddToRoleAsync(user, RoleNames.Buyer));
-        await GrantAdminIfConfigured(user);
+        await SendConfirmation(user);
         await signIn.SignInAsync(user, isPersistent: false);
         return await Describe(user);
     }
@@ -90,11 +89,133 @@ public class AccountService(
         return await Describe(user);
     }
 
+    // email confirmation: the link in the sign-up email lands on /confirm-email, which calls this
+    public async Task<bool> ConfirmEmail(long userId, string token)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || Decode(token) is not { } raw) return false;
+        if (user.EmailConfirmed) return true;
+        if (!(await users.ConfirmEmailAsync(user, raw)).Succeeded) return false;
+        logger.LogInformation("User {UserId} confirmed their email", user.Id);
+        await GrantAdminIfConfigured(user);
+        return true;
+    }
+
+    public async Task ResendConfirmation(ClaimsPrincipal principal)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new AccountException("Please sign in again.");
+        if (user.EmailConfirmed) throw new AccountException("Your email is already confirmed.");
+        if (!Throttle($"confirm:{user.Id}"))
+            throw new AccountException("We just sent one. Check your inbox (and spam), or try again in a couple of minutes.");
+        await SendConfirmation(user);
+    }
+
+    // always looks the same from outside, so it can't be used to find out who has an account
+    public async Task ForgotPassword(string emailAddress)
+    {
+        var address = emailAddress.Trim();
+        if (!Throttle($"reset:{address.ToLowerInvariant()}")) return;
+        var user = await users.FindByEmailAsync(address);
+        if (user is null) return;
+        var token = Encode(await users.GeneratePasswordResetTokenAsync(user));
+        var link = $"{SiteLinks.Base(config)}/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={token}";
+        email.Enqueue(new EmailMessage(user.Email!, "Reset your ConquestCoaching password",
+            $"Hi {user.DisplayName},\n\nSomeone (hopefully you) asked to reset your password. Choose a new one here:\n{link}\n\n"
+            + "The link works once and expires in a day. If you didn't ask for this, ignore this email; your password stays the same.\n\n— ConquestCoaching"));
+        logger.LogInformation("Password reset requested for user {UserId}", user.Id);
+    }
+
+    public async Task ResetPassword(string emailAddress, string token, string newPassword)
+    {
+        var user = await users.FindByEmailAsync(emailAddress.Trim());
+        var raw = Decode(token);
+        if (user is null || raw is null) throw new AccountException("This reset link is invalid or has expired. Ask for a new one.");
+        var result = await users.ResetPasswordAsync(user, raw, newPassword);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == "InvalidToken"))
+                throw new AccountException("This reset link is invalid or has expired. Ask for a new one.");
+            throw new AccountException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
+        // the reset link went to their inbox, so the email is theirs; and let them in straight away
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            Check(await users.UpdateAsync(user));
+            await GrantAdminIfConfigured(user);
+        }
+        await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user);
+        logger.LogInformation("User {UserId} reset their password", user.Id);
+    }
+
+    private async Task SendConfirmation(AppUser user)
+    {
+        var token = Encode(await users.GenerateEmailConfirmationTokenAsync(user));
+        var link = $"{SiteLinks.Base(config)}/confirm-email?user={user.Id}&token={token}";
+        email.Enqueue(new EmailMessage(user.Email!, "Confirm your ConquestCoaching email",
+            $"Hi {user.DisplayName},\n\nWelcome to ConquestCoaching! Confirm your email address so we can reach you about your tickets:\n{link}\n\n"
+            + "If you didn't sign up, ignore this email.\n\n— ConquestCoaching"));
+    }
+
+    // one email of each kind per address every two minutes, so nobody can flood an inbox through the site
+    private bool Throttle(string key)
+    {
+        if (cache.TryGetValue(key, out _)) return false;
+        cache.Set(key, true, TimeSpan.FromMinutes(2));
+        return true;
+    }
+
+    // Identity tokens contain + and /, so they travel in links as base64url
+    private static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+
+    private static string? Decode(string token)
+    {
+        try { return Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token)); }
+        catch (FormatException) { return null; }
+    }
+
+    // credits a buyer who signed up without an advertiser's link to that advertiser; it can be set only once.
+    // Returns the advertiser's id so the caller can credit the buyer's unpaid tickets too.
+    public async Task<(CurrentUserDto User, long AdvertiserId)> AddReferral(ClaimsPrincipal principal, string code)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new AccountException("Please sign in again.");
+        if (user.ReferredById is not null)
+            throw new AccountException("Your account already has a referral.");
+        if (!await users.IsInRoleAsync(user, RoleNames.Buyer))
+            throw new AccountException("Only buyers can add a referral code.");
+        var advertiserId = await AdvertiserByCode(code);
+        if (advertiserId == user.Id) throw new AccountException("You can't refer yourself.");
+        user.ReferredById = advertiserId;
+        Check(await users.UpdateAsync(user));
+        logger.LogInformation("User {UserId} added a referral from advertiser {AdvertiserId}", user.Id, advertiserId);
+        return (await Describe(user), advertiserId);
+    }
+
+    private async Task<long> AdvertiserByCode(string code)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+        var advertiser = await users.Users.AsNoTracking().FirstOrDefaultAsync(u => u.ReferralCode == normalized);
+        if (advertiser is null || !await users.IsInRoleAsync(advertiser, RoleNames.Advertiser))
+            throw new AccountException("That referral code doesn't match any advertiser. Check it, or leave it empty.");
+        return advertiser.Id;
+    }
+
     public async Task<AppUser?> Get(ClaimsPrincipal principal) =>
         principal.Identity?.IsAuthenticated == true ? await users.GetUserAsync(principal) : null;
 
     public static long? Id(ClaimsPrincipal principal) =>
         long.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    // email addresses and names to notify; users without a confirmed-or-not email are left out
+    public async Task<Dictionary<long, (string Email, string Name)>> Contacts(IEnumerable<long> ids)
+    {
+        var set = ids.Distinct().ToList();
+        if (set.Count == 0) return [];
+        return await users.Users.AsNoTracking()
+            .Where(u => set.Contains(u.Id) && u.Email != null)
+            .ToDictionaryAsync(u => u.Id, u => (u.Email!, u.DisplayName));
+    }
 
     // display names and Discord ids for a set of users, for lists that show who is on a ticket
     public async Task<Dictionary<long, (string Name, string? DiscordId)>> Names(IEnumerable<long?> ids)
@@ -179,6 +300,8 @@ public class AccountService(
             DiscordId = user.DiscordId,
             Role = roles.Contains(RoleNames.Admin) ? RoleNames.Admin : roles.FirstOrDefault() ?? "",
             RequestedRole = user.RequestedRole,
+            EmailConfirmed = user.EmailConfirmed,
+            ReferredBy = user.ReferredById is { } r ? (await users.FindByIdAsync(r.ToString()))?.DisplayName : null,
             Permissions = await permissions.For(roles),
         };
     }
@@ -206,7 +329,9 @@ public class AccountService(
     private async Task<bool> GrantAdminIfConfigured(AppUser user)
     {
         var adminEmail = config["Admin:Email"];
+        // only once the email is confirmed: otherwise anyone could sign up with the admin's address first
         if (string.IsNullOrWhiteSpace(adminEmail)
+            || !user.EmailConfirmed
             || !string.Equals(user.Email, adminEmail.Trim(), StringComparison.OrdinalIgnoreCase)
             || await users.IsInRoleAsync(user, RoleNames.Admin))
             return false;
