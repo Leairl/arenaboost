@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { AlertDialog, Badge, Button, Callout, Card, Flex, Text, TextField } from "@radix-ui/themes";
 import { accountClient, errorMessage } from "../api";
 import { useAuth } from "../auth/context";
@@ -60,9 +60,72 @@ export default function Profile() {
           </Flex>
         </form>
       </Card>
+      {user?.signedIn && <ProfilePicture />}
       {can(P.ticketsCreate) && user?.role === "Buyer" && <Referral />}
       {user?.signedIn && <DeleteAccount email={user.email ?? ""} />}
     </>
+  );
+}
+
+const MAX_PICTURE = 2 * 1024 * 1024;
+
+// the profile picture: shown beside the user's postings on the LFG board
+function ProfilePicture() {
+  const { user, setUser } = useAuth();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<Awaited<ReturnType<typeof accountClient.me>>>) {
+    setError(null);
+    setBusy(true);
+    try {
+      setUser(await action());
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function picked(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_PICTURE) return setError("Pictures can be up to 2 MB.");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return setError("Choose a PNG, JPEG or WebP picture.");
+    run(() => accountClient.uploadPicture({ data: file, fileName: file.name }));
+  }
+
+  return (
+    <Card size="3" className="max-w-md" mt="5">
+      <Text as="div" size="3" weight="bold" mb="3">Profile picture</Text>
+      <Flex gap="4" align="center">
+        {user?.pictureUrl
+          ? <img src={user.pictureUrl} alt="Your profile picture" className="w-20 h-20 rounded-xl object-cover border border-white/15" />
+          : (
+            <div className="w-20 h-20 rounded-xl border border-dashed border-white/20 grid place-items-center text-2xl font-semibold text-white/40" aria-hidden="true">
+              {(user?.displayName ?? "?").slice(0, 1).toUpperCase()}
+            </div>
+          )}
+        <Flex direction="column" gap="2" className="min-w-0">
+          <Text size="2" color="gray">
+            Shown beside your postings on the LFG board. PNG, JPEG or WebP up to 2 MB; square works best. Hidden photo
+            details such as location are removed.
+          </Text>
+          <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={picked} />
+          <Flex gap="2">
+            <Button size="2" variant="soft" disabled={busy} onClick={() => input.current?.click()}>
+              {busy ? "Saving…" : user?.pictureUrl ? "Change picture" : "Upload picture"}
+            </Button>
+            {user?.pictureUrl && (
+              <Button size="2" variant="ghost" color="gray" disabled={busy} onClick={() => run(() => accountClient.removePicture())}>Remove</Button>
+            )}
+          </Flex>
+        </Flex>
+      </Flex>
+      {error && <Callout.Root color="red" mt="3"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+    </Card>
   );
 }
 

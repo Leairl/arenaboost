@@ -1,10 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Button, Callout, Checkbox, Flex, Link, SegmentedControl, Select, Table, Text, TextArea } from "@radix-ui/themes";
+import { Button, Callout, Flex, Link, SegmentedControl, Select, Table, Text, TextArea } from "@radix-ui/themes";
 import type { LfgBracket, LfgCatalogDto, LfgCharacterDto, LfgMeDto } from "../../clients/ArenaBoost";
 import { errorMessage, lfgClient } from "../../api";
-import { classColor, regionLabel, timeAgo } from "../../lfg";
+import { classColor, fitsShape, regionLabel, timeAgo } from "../../lfg";
 import { Section } from "../../components/TicketParts";
-import LfgPostingCard from "../../components/LfgPostingCard";
+import LfgPostingRow from "../../components/LfgPostingRow";
+import CompositionPicker from "./CompositionPicker";
 
 // the player's own LFG: their Battle.net link and verified characters, posting a character, and their postings.
 // postingActions adds buttons (such as Queue) under each of their postings.
@@ -28,16 +29,20 @@ export default function MyLfg({ me, catalog, onChange, postingActions, children 
         {children}
         <Section title={`Your postings (${me.postings?.length ?? 0})`}>
           {!me.postings?.length && <Text size="2" color="gray">No postings yet. Post a character to show up on the board.</Text>}
-          <Flex direction="column" gap="3">
-            {me.postings?.map((p) => (
-              <LfgPostingCard key={p.id} posting={p} catalog={catalog} actions={
-                <Flex gap="2">
-                  {postingActions?.(p.id!)}
-                  <ClosePosting id={p.id!} onChange={onChange} />
-                </Flex>
-              } />
-            ))}
-          </Flex>
+          {!!me.postings?.length && (
+            <div className="@container">
+              <div className="lfg-list">
+                {me.postings.map((p) => (
+                  <LfgPostingRow key={p.id} posting={p} catalog={catalog} actions={
+                    <Flex gap="2">
+                      {postingActions?.(p.id!)}
+                      <ClosePosting id={p.id!} onChange={onChange} />
+                    </Flex>
+                  } />
+                ))}
+              </div>
+            </div>
+          )}
         </Section>
       </Flex>
     </div>
@@ -138,6 +143,7 @@ function Characters({ characters, catalog, me, onChange }: {
   );
 }
 
+
 function NewPosting({ characters, catalog, me, onChange }: {
   characters: LfgCharacterDto[];
   catalog: LfgCatalogDto | null;
@@ -153,11 +159,9 @@ function NewPosting({ characters, catalog, me, onChange }: {
   const spec = specs.some((s) => s.name === specChoice) ? specChoice
     : specs.find((s) => s.name === character?.activeSpec)?.name ?? specs[0]?.name ?? "";
   const role = specs.find((s) => s.name === spec)?.role;
-  const comps = (catalog?.comps ?? []).filter((c) => c.bracket === bracket && c.slots?.some((slot) =>
-    slot === "Healer" ? role === "Healer" : slot === "Melee" ? role === "Melee" || role === "Tank"
-      : slot === "Ranged" ? role === "Ranged" : role !== "Healer"));
-  const [picked, setPicked] = useState<string[]>([]);
-  const chosen = picked.filter((k) => comps.some((c) => c.key === k));
+  // the compositions added so far; ones that don't fit the chosen spec and bracket are left out
+  const [picked, setPicked] = useState<string[][]>([]);
+  const comps = picked.filter((c) => fitsShape(catalog, c, bracket, role));
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,7 +171,7 @@ function NewPosting({ characters, catalog, me, onChange }: {
     setError(null);
     setSaving(true);
     try {
-      const posting = await lfgClient.createPosting({ characterId: Number(characterId), bracket, spec, comps: chosen, note: note || undefined });
+      const posting = await lfgClient.createPosting({ characterId: Number(characterId), bracket, spec, comps, note: note || undefined });
       onChange({ ...me, postings: [posting, ...(me.postings ?? [])] });
       setNote("");
       setPicked([]);
@@ -211,18 +215,14 @@ function NewPosting({ characters, catalog, me, onChange }: {
           </Flex>
           <Text size="1" color="gray">Class comes from Blizzard; you pick which of its specs you want to play.</Text>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2">
             <Text size="2" weight="medium">Compositions you'd play</Text>
-            {comps.length === 0 && <Text size="2" color="gray">No compositions have a place for this spec in {bracket === "TwoVsTwo" ? "2v2" : "3v3"}.</Text>}
-            {comps.map((c) => (
-              <Text as="label" size="2" key={c.key}>
-                <Flex gap="2" align="center">
-                  <Checkbox checked={chosen.includes(c.key!)}
-                    onCheckedChange={(v) => setPicked((list) => v ? [...list, c.key!] : list.filter((k) => k !== c.key))} />
-                  {c.label}
-                </Flex>
-              </Text>
-            ))}
+            <Text size="1" color="gray">
+              Every group has one healer: {bracket === "TwoVsTwo" ? "a healer and a DPS" : "a healer and two DPS"}. List the
+              players you want beside you; add more compositions to find partners sooner. You're grouped when the
+              players beside you match one of them, and they listed you too.
+            </Text>
+            <CompositionPicker catalog={catalog} bracket={bracket} role={role} comps={comps} onChange={setPicked} />
           </div>
 
           <label className="flex flex-col gap-1">
@@ -232,7 +232,7 @@ function NewPosting({ characters, catalog, me, onChange }: {
           </label>
 
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-          <Button type="submit" className="self-start" disabled={saving || !spec || chosen.length === 0}>
+          <Button type="submit" className="self-start" disabled={saving || !spec || comps.length === 0}>
             {saving ? "Checking with Blizzard…" : "Post"}
           </Button>
         </Flex>

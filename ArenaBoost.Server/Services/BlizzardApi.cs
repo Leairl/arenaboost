@@ -224,34 +224,3 @@ public partial class BlizzardApi(HttpClient http, Microsoft.Extensions.Options.I
     [GeneratedRegex(@"^[A-Z][a-z]+ (Gladiator|Legend)$")]
     private static partial Regex RankOneTitle();
 }
-
-// Development only (Blizzard:Fake): a made-up Battle.net account per site account, so LFG can be tried end to end
-// without a Blizzard client. Program.cs refuses it outside Development.
-public class FakeBlizzardApi : IBlizzardApi
-{
-    public bool Enabled => true;
-
-    // skips Battle.net: straight back to the callback with a code that names the fake account
-    public string AuthorizeUrl(string region, string state, string redirectUri, long userId) =>
-        $"{redirectUri}?code=fake-{userId}&state={Uri.EscapeDataString(state)}";
-
-    public Task<BlizzardAccount> ReadAccount(string region, string code, string redirectUri) =>
-        Task.FromResult(Account(long.Parse(code["fake-".Length..])));
-
-    private static BlizzardAccount Account(long userId) => new($"fake-{userId}", $"Player{userId}#1{userId % 1000:000}",
-    [
-        new(userId * 10 + 1, $"Frost{userId}", "area-52", "Area 52", "Mage", 80, "Horde"),
-        new(userId * 10 + 2, $"Disc{userId}", "illidan", "Illidan", "Priest", 80, "Horde"),
-        new(userId * 10 + 3, $"Rogue{userId}", "tichondrius", "Tichondrius", "Rogue", 80, "Alliance"),
-    ]);
-
-    // ratings that depend on the character, so test players differ
-    public Task<BlizzardPvp?> ReadPvp(string region, string realmSlug, string name)
-    {
-        var seed = name.Sum(c => c) % 600;
-        var className = name.StartsWith("Frost") ? "Mage" : name.StartsWith("Disc") ? "Priest" : "Rogue";
-        var spec = className switch { "Mage" => "Frost", "Priest" => "Discipline", _ => "Subtlety" };
-        return Task.FromResult<BlizzardPvp?>(new BlizzardPvp(className, spec, 80, 1800 + seed, 1900 + seed,
-            new Dictionary<string, int> { [spec] = 2000 + seed }, 2200, 2400, seed > 300 ? 1 : 0, []));
-    }
-}

@@ -14,6 +14,7 @@ public class LfgController(
     LfgPostingService postings,
     LfgQueueService queue,
     LfgPaywallService paywall,
+    ProfilePictureService pictures,
     AccountService accounts,
     PermissionService permissions,
     IConfiguration config,
@@ -27,21 +28,22 @@ public class LfgController(
         {
             Name = c.Name,
             Color = c.Color,
-            Specs = c.Specs.Select(s => new LfgSpecDto { Name = s.Name, Role = s.Role }).ToList(),
+            Specs = c.Specs.Select(s => new LfgSpecDto { Key = LfgCatalog.SpecKey(c.Name, s.Name), Name = s.Name, Role = s.Role }).ToList(),
         }).ToList(),
         Comps = LfgCatalog.Comps.Select(c => new LfgCompDto { Key = c.Key, Bracket = c.Bracket, Label = c.Label, Slots = c.Slots.ToList() }).ToList(),
         Regions = BattleNetRegions.All.ToList(),
-        MaxRatingGap = MaxRatingGap(config),
+        DefaultRatingRange = queue.DefaultRatingRange,
+        RatingRanges = LfgQueueService.Ranges.ToList(),
     });
 
     // the public board of active postings
     [HttpGet("Board")]
     public Task<ActionResult<LfgBoardDto>> Board(LfgBracket? bracket, LfgRole? role, string? region, string? className,
-        int? minRating, int? maxRating, int page = 1, int pageSize = 30) =>
+        int? minRating, int? maxRating, int page = 1, int pageSize = 30, LfgBoardSort sort = LfgBoardSort.Newest) =>
         Run<LfgBoardDto>(async () =>
         {
             var (items, total) = await postings.Board(bracket, role, region, className, minRating, maxRating, page, pageSize,
-                AccountService.Id(User));
+                AccountService.Id(User), sort);
             var (two, three) = await queue.Waiting();
             return Ok(new LfgBoardDto { Items = items, Total = total, Queued2v2 = two, Queued3v3 = three });
         }, "load the LFG board");
@@ -121,12 +123,22 @@ public class LfgController(
 
     [HttpPost("Queue")]
     [HasPermission(Permissions.LfgUse)]
-    public Task<ActionResult<LfgMeDto>> Queue(LfgIdRequest request) =>
+    public Task<ActionResult<LfgMeDto>> Queue(LfgQueueRequest request) =>
         Run<LfgMeDto>(async () =>
         {
-            await queue.Enqueue(MyId(), request.Id, await IsLfgAdmin());
+            await queue.Enqueue(MyId(), request.Id, await IsLfgAdmin(), request.RatingRange);
             return Ok(await Describe(MyId()));
         }, "queue for LFG");
+
+    // how far apart the group's ratings may be, changed while searching
+    [HttpPost("SetQueueRange")]
+    [HasPermission(Permissions.LfgUse)]
+    public Task<ActionResult<LfgMeDto>> SetQueueRange(LfgQueueRangeRequest request) =>
+        Run<LfgMeDto>(async () =>
+        {
+            await queue.SetRange(MyId(), request.Id, request.RatingRange);
+            return Ok(await Describe(MyId()));
+        }, "change your rating range");
 
     // leaves the queue, or declines a group that's still forming
     [HttpPost("LeaveQueue")]
@@ -246,6 +258,19 @@ public class LfgController(
             return Ok(new LfgAdminGroupsDto { Groups = await queue.AdminGroups() });
         }, "close an LFG group");
 
+    // takes down the poster's profile picture when it doesn't belong on the board
+    [HttpPost("AdminRemovePostingPicture")]
+    [HasPermission(Permissions.AdminLfg)]
+    public Task<ActionResult<bool>> AdminRemovePostingPicture(LfgIdRequest request) =>
+        Run<bool>(async () =>
+        {
+            var posterId = await postings.PosterOf(request.Id);
+            await pictures.Remove(posterId);
+            logger.LogInformation("User {AdminId} removed the profile picture of user {UserId} (LFG posting {PostingId})",
+                MyId(), posterId, request.Id);
+            return Ok(true);
+        }, "remove a profile picture");
+
     private async Task<LfgMeDto> Describe(long userId)
     {
         var link = await battleNet.Link(userId);
@@ -268,7 +293,6 @@ public class LfgController(
 
     private async Task<bool> IsLfgAdmin() => (await permissions.For(User)).Contains(Permissions.AdminLfg);
 
-    public static int MaxRatingGap(IConfiguration config) => config.GetValue("Lfg:MaxRatingGap", 300);
 
     private long MyId() => AccountService.Id(User) ?? throw new AccountException("Please sign in again.");
 }

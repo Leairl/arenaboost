@@ -6,8 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ArenaBoost.Server.Services;
 
 // the only class that reads and writes lfg_queue_entries, lfg_groups, lfg_group_members and lfg_group_messages.
-// A posting joins the queue; when 2 (2v2) or 3 (3v3) queued players fill a composition every one of them asked for,
-// and their ratings are within Lfg:MaxRatingGap, they're proposed as a group. Everyone accepts within
+// A posting joins the queue; when 2 (2v2) or 3 (3v3) queued players make a group with exactly one healer, the
+// others are one of the compositions each of them listed, and their ratings are within every member's rating range
+// (±100 unless the player widens it), they're proposed as a group. Everyone accepts within
 // Lfg:AcceptMinutes or the group falls apart and the ones who accepted go back into the queue, keeping their place.
 public partial class LfgQueueService(
     AppDbContext db,
@@ -23,12 +24,24 @@ public partial class LfgQueueService(
     private static readonly SemaphoreSlim MatchLock = new(1, 1);
     private const int CandidateLimit = 200;
 
-    private int MaxGap => config.GetValue("Lfg:MaxRatingGap", 300);
+    // the rating ranges a player can pick: how far apart the group's ratings may be
+    public const int DefaultRange = 100;
+    public static readonly int[] Ranges = [100, 150, 200, 300, 400, 500];
+    public int DefaultRatingRange => Ranges.Contains(config.GetValue("Lfg:DefaultRatingRange", DefaultRange))
+        ? config.GetValue("Lfg:DefaultRatingRange", DefaultRange) : DefaultRange;
+
+    private int CheckRange(int? range) => range switch
+    {
+        null => DefaultRatingRange,
+        { } r when Ranges.Contains(r) => r,
+        _ => throw new LfgException($"Pick a rating range of {string.Join(", ", Ranges)}."),
+    };
     public TimeSpan AcceptWindow => TimeSpan.FromMinutes(config.GetValue("Lfg:AcceptMinutes", 30));
 
     // exempt: admins, who can queue without a membership
-    public async Task<LfgQueueEntryDto> Enqueue(long userId, long postingId, bool exempt)
+    public async Task<LfgQueueEntryDto> Enqueue(long userId, long postingId, bool exempt, int? ratingRange = null)
     {
+        var range = CheckRange(ratingRange);
         var posting = await postings.OwnActive(userId, postingId);
         await paywall.EnsureCanQueue(userId, exempt);
         var busy = await db.LfgQueueEntries.AsNoTracking()
@@ -49,8 +62,10 @@ public partial class LfgQueueService(
             Bracket = posting.Bracket,
             Region = character.Region,
             Role = posting.Role,
+            SpecKey = LfgCatalog.SpecKey(character.ClassName, posting.Spec),
             Rating = BattleNetService.MatchRating(character, posting.Bracket, posting.Spec),
             Comps = posting.Comps,
+            RatingRange = range,
             Status = LfgQueueStatus.Queued,
             QueuedAt = DateTimeOffset.UtcNow,
         };
@@ -60,6 +75,19 @@ public partial class LfgQueueService(
 
         await TryMatch(entry.Id);
         return (await Mine(userId)).First(e => e.Id == entry.Id);
+    }
+
+    // widens or narrows the rating range of an entry still searching, and looks for a group again right away
+    public async Task SetRange(long userId, long entryId, int ratingRange)
+    {
+        var range = CheckRange(ratingRange);
+        var entry = await db.LfgQueueEntries.FirstOrDefaultAsync(e => e.Id == entryId && e.UserId == userId)
+            ?? throw new LfgException("That queue entry isn't yours.");
+        if (entry.Status != LfgQueueStatus.Queued) throw new LfgException("You can only change the range while searching.");
+        entry.RatingRange = range;
+        await db.SaveChangesAsync();
+        logger.LogInformation("User {UserId} set queue entry {EntryId} to a rating range of {Range}", userId, entryId, range);
+        await TryMatch(entry.Id);
     }
 
     // leaves the queue, or declines a group that hasn't formed yet
@@ -118,6 +146,7 @@ public partial class LfgQueueService(
                 PostingId = e.PostingId,
                 Bracket = e.Bracket,
                 Rating = e.Rating,
+                RatingRange = e.RatingRange,
                 Status = e.Status,
                 GroupId = e.GroupId,
                 GroupStatus = db.LfgGroups.Where(g => g.Id == e.GroupId).Select(g => (LfgGroupStatus?)g.Status).FirstOrDefault(),
@@ -158,7 +187,8 @@ public partial class LfgQueueService(
             var entry = await db.LfgQueueEntries.FirstOrDefaultAsync(e => e.Id == entryId);
             if (entry?.Status != LfgQueueStatus.Queued) return null;
 
-            var gap = MaxGap;
+            // the group's spread can't be wider than this player's range; the others' ranges are checked in Find
+            var gap = entry.RatingRange;
             var candidates = await db.LfgQueueEntries
                 .Where(e => e.Status == LfgQueueStatus.Queued && e.Id != entry.Id && e.UserId != entry.UserId
                     && e.Bracket == entry.Bracket && e.Region == entry.Region
@@ -169,7 +199,7 @@ public partial class LfgQueueService(
             if (!eligible.Contains(entry.UserId)) return null;
             candidates = candidates.Where(c => eligible.Contains(c.UserId)).ToList();
 
-            var found = Find(entry, candidates, LfgCatalog.Size(entry.Bracket), gap);
+            var found = Find(entry, candidates, LfgCatalog.Size(entry.Bracket));
             if (found is null) return null;
             (members, comp) = found.Value;
 
@@ -217,9 +247,10 @@ public partial class LfgQueueService(
         }
     }
 
-    // the first set of players (this entry plus size-1 others, in queue order) that fills a composition all of them
-    // asked for, with ratings no more than gap apart
-    public static (List<LfgQueueEntry> Members, LfgComp Comp)? Find(LfgQueueEntry entry, List<LfgQueueEntry> candidates, int size, int gap)
+    // the first set of players (this entry plus size-1 others, in queue order) with exactly one healer, where for
+    // every player the others are one of the compositions they listed, with ratings no further apart than any
+    // member's rating range
+    public static (List<LfgQueueEntry> Members, LfgComp Comp)? Find(LfgQueueEntry entry, List<LfgQueueEntry> candidates, int size)
     {
         IEnumerable<List<LfgQueueEntry>> Teams()
         {
@@ -236,12 +267,11 @@ public partial class LfgQueueService(
 
         foreach (var team in Teams())
         {
-            if (team.Max(m => m.Rating) - team.Min(m => m.Rating) > gap) continue;
-            var shared = team.Select(m => m.Comps.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet())
-                .Aggregate((a, b) => { a.IntersectWith(b); return a; });
-            var roles = team.Select(m => m.Role).ToList();
-            var comp = shared.Select(LfgCatalog.Comp).FirstOrDefault(c => c is not null && c.Bracket == entry.Bracket && LfgCatalog.Fills(c, roles));
-            if (comp is not null) return (team, comp);
+            if (team.Max(m => m.Rating) - team.Min(m => m.Rating) > team.Min(m => m.RatingRange)) continue;
+            var comp = LfgCatalog.CompFor(entry.Bracket, team.Select(m => m.Role).ToList());
+            if (comp is null) continue;
+            if (team.All(a => LfgCatalog.Wants(LfgCatalog.ParseComps(a.Comps), team.Where(b => b != a).Select(b => b.SpecKey).ToList())))
+                return (team, comp);
         }
         return null;
     }
@@ -361,7 +391,7 @@ public partial class LfgQueueService(
                 Bracket = g.Bracket,
                 Region = g.Region,
                 Status = g.Status,
-                CompLabel = LfgCatalog.Comp(g.Comp)?.Label ?? g.Comp,
+                CompLabel = LfgCatalog.Label(g.Comp),
                 Members = mine.Select(m => new LfgGroupMemberDto
                 {
                     CharacterName = m.CharacterName,

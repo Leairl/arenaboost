@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="ArenaBoost.Server.Tests/ArenaBoost.Server.Tests.csproj" />
   <Project Path="ArenaBoost.Server/ArenaBoost.Server.csproj" />
 </Solution>

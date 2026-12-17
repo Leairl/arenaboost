@@ -166,6 +166,77 @@ export class AccountClient {
         return Promise.resolve<CurrentUserDto>(null as any);
     }
 
+    uploadPicture(file: FileParameter | null | undefined): Promise<CurrentUserDto> {
+        let url_ = this.baseUrl + "/api/Account/UploadPicture";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = new FormData();
+        if (file !== null && file !== undefined)
+            content_.append("file", file.data, file.fileName ? file.fileName : "file");
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUploadPicture(_response);
+        });
+    }
+
+    protected processUploadPicture(response: Response): Promise<CurrentUserDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as CurrentUserDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<CurrentUserDto>(null as any);
+    }
+
+    removePicture(): Promise<CurrentUserDto> {
+        let url_ = this.baseUrl + "/api/Account/RemovePicture";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRemovePicture(_response);
+        });
+    }
+
+    protected processRemovePicture(response: Response): Promise<CurrentUserDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as CurrentUserDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<CurrentUserDto>(null as any);
+    }
+
     addReferral(request: AddReferralRequest): Promise<CurrentUserDto> {
         let url_ = this.baseUrl + "/api/Account/AddReferral";
         url_ = url_.replace(/[?&]$/, "");
@@ -1288,7 +1359,7 @@ export class LfgClient {
         return Promise.resolve<LfgCatalogDto>(null as any);
     }
 
-    board(bracket: LfgBracket | null | undefined, role: LfgRole | null | undefined, region: string | null | undefined, className: string | null | undefined, minRating: number | null | undefined, maxRating: number | null | undefined, page: number | undefined, pageSize: number | undefined): Promise<LfgBoardDto> {
+    board(bracket: LfgBracket | null | undefined, role: LfgRole | null | undefined, region: string | null | undefined, className: string | null | undefined, minRating: number | null | undefined, maxRating: number | null | undefined, page: number | undefined, pageSize: number | undefined, sort: LfgBoardSort | undefined): Promise<LfgBoardDto> {
         let url_ = this.baseUrl + "/api/Lfg/Board?";
         if (bracket !== undefined && bracket !== null)
             url_ += "bracket=" + encodeURIComponent("" + bracket) + "&";
@@ -1310,6 +1381,10 @@ export class LfgClient {
             throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
         else if (pageSize !== undefined)
             url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (sort === null)
+            throw new globalThis.Error("The parameter 'sort' cannot be null.");
+        else if (sort !== undefined)
+            url_ += "sort=" + encodeURIComponent("" + sort) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -1485,7 +1560,7 @@ export class LfgClient {
         return Promise.resolve<LfgMeDto>(null as any);
     }
 
-    queue(request: LfgIdRequest): Promise<LfgMeDto> {
+    queue(request: LfgQueueRequest): Promise<LfgMeDto> {
         let url_ = this.baseUrl + "/api/Lfg/Queue";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1506,6 +1581,43 @@ export class LfgClient {
     }
 
     protected processQueue(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    setQueueRange(request: LfgQueueRangeRequest): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/SetQueueRange";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSetQueueRange(_response);
+        });
+    }
+
+    protected processSetQueueRange(response: Response): Promise<LfgMeDto> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
@@ -2014,6 +2126,153 @@ export class LfgClient {
             });
         }
         return Promise.resolve<LfgAdminGroupsDto>(null as any);
+    }
+
+    adminRemovePostingPicture(request: LfgIdRequest): Promise<boolean> {
+        let url_ = this.baseUrl + "/api/Lfg/AdminRemovePostingPicture";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAdminRemovePostingPicture(_response);
+        });
+    }
+
+    protected processAdminRemovePostingPicture(response: Response): Promise<boolean> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as boolean;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<boolean>(null as any);
+    }
+}
+
+export class LfgDevClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    status(): Promise<LfgDevStatusDto> {
+        let url_ = this.baseUrl + "/api/LfgDev/Status";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processStatus(_response);
+        });
+    }
+
+    protected processStatus(response: Response): Promise<LfgDevStatusDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgDevStatusDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgDevStatusDto>(null as any);
+    }
+
+    seedPlayers(): Promise<LfgDevStatusDto> {
+        let url_ = this.baseUrl + "/api/LfgDev/SeedPlayers";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSeedPlayers(_response);
+        });
+    }
+
+    protected processSeedPlayers(response: Response): Promise<LfgDevStatusDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgDevStatusDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgDevStatusDto>(null as any);
+    }
+
+    clearPlayers(): Promise<LfgDevStatusDto> {
+        let url_ = this.baseUrl + "/api/LfgDev/ClearPlayers";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processClearPlayers(_response);
+        });
+    }
+
+    protected processClearPlayers(response: Response): Promise<LfgDevStatusDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgDevStatusDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgDevStatusDto>(null as any);
     }
 }
 
@@ -3013,6 +3272,7 @@ export interface CurrentUserDto {
     emailConfirmed?: boolean;
     referredBy?: string | undefined;
     permissions?: string[];
+    pictureUrl?: string | undefined;
 }
 
 export interface RegisterRequest {
@@ -3327,7 +3587,8 @@ export interface LfgCatalogDto {
     classes?: LfgClassDto[];
     comps?: LfgCompDto[];
     regions?: string[];
-    maxRatingGap?: number;
+    defaultRatingRange?: number;
+    ratingRanges?: number[];
 }
 
 export interface LfgClassDto {
@@ -3337,6 +3598,7 @@ export interface LfgClassDto {
 }
 
 export interface LfgSpecDto {
+    key?: string;
     name?: string;
     role?: LfgRole;
 }
@@ -3366,9 +3628,10 @@ export interface LfgPostingDto {
     bracket?: LfgBracket;
     spec?: string;
     role?: LfgRole;
-    comps?: string[];
+    comps?: string[][];
     note?: string | undefined;
     status?: LfgPostingStatus;
+    pictureUrl?: string | undefined;
     character?: LfgCharacterDto;
     matchRating?: number;
     mine?: boolean;
@@ -3398,6 +3661,8 @@ export interface LfgCharacterDto {
     armoryUrl?: string;
 }
 
+export type LfgBoardSort = "Newest" | "Rating";
+
 export interface LfgMeDto {
     blizzardEnabled?: boolean;
     battleTag?: string | undefined;
@@ -3414,6 +3679,7 @@ export interface LfgQueueEntryDto {
     postingId?: number;
     bracket?: LfgBracket;
     rating?: number;
+    ratingRange?: number;
     status?: LfgQueueStatus;
     groupId?: number | undefined;
     groupStatus?: LfgGroupStatus | undefined;
@@ -3442,8 +3708,18 @@ export interface CreateLfgPostingRequest {
     characterId?: number;
     bracket?: LfgBracket;
     spec: string;
-    comps?: string[];
+    comps?: string[][];
     note?: string | undefined;
+}
+
+export interface LfgQueueRequest {
+    id?: number;
+    ratingRange?: number | undefined;
+}
+
+export interface LfgQueueRangeRequest {
+    id?: number;
+    ratingRange?: number;
 }
 
 export interface LfgGroupDto {
@@ -3504,6 +3780,36 @@ export interface LfgSettingsDto {
 
 export interface LfgAdminGroupsDto {
     groups?: LfgGroupDto[];
+}
+
+export interface LfgDevStatusDto {
+    enabled?: boolean;
+    bands?: number[];
+    personas?: LfgDevPersonaDto[];
+    players?: LfgDevPlayerDto[];
+}
+
+export interface LfgDevPersonaDto {
+    name?: string;
+    className?: string;
+    spec?: string;
+    experience?: string;
+    rating2v2?: number;
+    rating3v3?: number;
+    shuffle?: number;
+    best2v2?: number;
+    best3v3?: number;
+}
+
+export interface LfgDevPlayerDto {
+    character?: string;
+    className?: string;
+    spec?: string;
+    role?: LfgRole;
+    bracket?: LfgBracket;
+    rating?: number;
+    state?: string;
+    groupId?: number | undefined;
 }
 
 export interface PlaceOrderRequest {
@@ -3631,6 +3937,11 @@ export interface LogSessionRequest {
 export interface PostJobMessageRequest {
     reference: string;
     body: string;
+}
+
+export interface FileParameter {
+    data: any;
+    fileName: string;
 }
 
 export interface FileResponse {

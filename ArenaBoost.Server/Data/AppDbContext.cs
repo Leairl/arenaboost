@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketSession> TicketSessions => Set<TicketSession>();
     public DbSet<BattleNetLink> BattleNetLinks => Set<BattleNetLink>();
     public DbSet<LfgCharacter> LfgCharacters => Set<LfgCharacter>();
+    public DbSet<ProfilePicture> ProfilePictures => Set<ProfilePicture>();
     public DbSet<LfgPosting> LfgPostings => Set<LfgPosting>();
     public DbSet<LfgQueueEntry> LfgQueueEntries => Set<LfgQueueEntry>();
     public DbSet<LfgGroup> LfgGroups => Set<LfgGroup>();
@@ -328,11 +329,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.UserId);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
+        b.Entity<ProfilePicture>(e =>
+        {
+            e.ToTable("profile_pictures");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.Property(x => x.ContentType).HasMaxLength(20);
+            e.HasOne<AppUser>().WithOne().HasForeignKey<ProfilePicture>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         b.Entity<LfgPosting>(e =>
         {
             e.ToTable("lfg_postings");
             e.Property(x => x.Spec).HasMaxLength(40);
-            e.Property(x => x.Comps).HasMaxLength(400);
+            e.Property(x => x.Comps).HasMaxLength(4000);
             e.Property(x => x.Note).HasMaxLength(500);
             e.HasIndex(x => new { x.Status, x.CreatedAt });
             e.HasIndex(x => x.UserId);
@@ -343,7 +352,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             e.ToTable("lfg_queue_entries");
             e.Property(x => x.Region).HasMaxLength(4);
-            e.Property(x => x.Comps).HasMaxLength(400);
+            e.Property(x => x.SpecKey).HasMaxLength(80);
+            e.Property(x => x.Comps).HasMaxLength(4000);
             e.HasIndex(x => new { x.Status, x.Bracket, x.Region, x.QueuedAt });
             e.HasIndex(x => x.UserId);
             e.HasOne<LfgPosting>().WithMany().HasForeignKey(x => x.PostingId).OnDelete(DeleteBehavior.Restrict);
@@ -398,11 +408,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.ToTable("lfg_settings");
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.MonthlyPrice).HasPrecision(10, 2);
-            // the queue starts behind the paywall at $9.99 a month; admins change it on Admin → LFG
-            e.HasData(new LfgSettings { Id = 1, PaywallEnabled = true, MonthlyPrice = 9.99m, UpdatedAt = new DateTimeOffset(2026, 12, 16, 0, 0, 0, TimeSpan.Zero) });
+            // the queue is free for now (paywall off); admins can turn it on and set the price on Admin → LFG
+            e.HasData(new LfgSettings { Id = 1, PaywallEnabled = false, MonthlyPrice = 9.99m, UpdatedAt = new DateTimeOffset(2026, 12, 16, 0, 0, 0, TimeSpan.Zero) });
         });
 
-        foreach (var type in new[] { typeof(BattleNetLink), typeof(LfgCharacter), typeof(LfgPosting), typeof(LfgQueueEntry),
+        foreach (var type in new[] { typeof(BattleNetLink), typeof(LfgCharacter), typeof(ProfilePicture), typeof(LfgPosting), typeof(LfgQueueEntry),
                      typeof(LfgGroup), typeof(LfgGroupMember), typeof(LfgGroupMessage), typeof(LfgSubscription), typeof(LfgSettings) })
         {
             foreach (var p in b.Entity(type).Metadata.GetProperties())

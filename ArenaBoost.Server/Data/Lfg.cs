@@ -1,3 +1,4 @@
+using ArenaBoost.Server.Services;
 namespace ArenaBoost.Server.Data;
 
 // LFG: players find arena partners. Everything a posting says about a character comes from Blizzard's API for a
@@ -77,7 +78,8 @@ public class LfgPosting
     public LfgBracket Bracket { get; set; }
     public string Spec { get; set; } = "";
     public LfgRole Role { get; set; }
-    // the team compositions the player wants, as comp keys separated by commas (see LfgComps)
+    // the compositions the player will queue in: the players they want beside them, as "Class:Spec" keys or
+    // any-healer / any-dps, joined with + within a composition and | between them (see LfgCatalog.CheckComps)
     public string Comps { get; set; } = "";
     public string? Note { get; set; }
     public LfgPostingStatus Status { get; set; }
@@ -102,9 +104,15 @@ public class LfgQueueEntry
     public LfgBracket Bracket { get; set; }
     public string Region { get; set; } = "us";
     public LfgRole Role { get; set; }
+    // the queued character's spec ("Class:Spec"), which the other players' partner lists must include
+    public string SpecKey { get; set; } = "";
     // the rating matched on, taken from Blizzard when queued
     public int Rating { get; set; }
+    // the posting's compositions when queued
     public string Comps { get; set; } = "";
+    // how far apart the group's ratings may be, as the player chose it (LfgQueueService.Ranges); a group forms only
+    // within every member's range
+    public int RatingRange { get; set; } = LfgQueueService.DefaultRange;
     public LfgQueueStatus Status { get; set; }
     public long? GroupId { get; set; }
     public DateTimeOffset QueuedAt { get; set; }

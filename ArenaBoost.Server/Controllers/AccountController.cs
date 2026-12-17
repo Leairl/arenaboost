@@ -8,7 +8,7 @@ namespace ArenaBoost.Server.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 public class AccountController(AccountService accounts, OrderService orders, AccountDeletionService deletion,
-    ILogger<AccountController> logger) : ControllerBase
+    ProfilePictureService pictures, ILogger<AccountController> logger) : ControllerBase
 {
     [HttpPost("Register")]
     public Task<ActionResult<CurrentUserDto>> Register(RegisterRequest request) =>
@@ -29,6 +29,40 @@ public class AccountController(AccountService accounts, OrderService orders, Acc
     [Authorize]
     public Task<ActionResult<CurrentUserDto>> UpdateProfile(UpdateProfileRequest request) =>
         Run(() => accounts.UpdateProfile(User, request), "update a profile");
+
+    // the profile picture, shown beside the user's LFG postings: PNG, JPEG or WebP up to 2 MB
+    [HttpPost("UploadPicture")]
+    [Authorize]
+    [RequestSizeLimit(ProfilePictureService.MaxBytes + 64 * 1024)]
+    public Task<ActionResult<CurrentUserDto>> UploadPicture(IFormFile file) =>
+        Run(async () =>
+        {
+            await using var stream = file.OpenReadStream();
+            await pictures.Upload(AccountService.Id(User)!.Value, stream, file.Length);
+            return await accounts.Current(User);
+        }, "upload a profile picture");
+
+    [HttpPost("RemovePicture")]
+    [Authorize]
+    public Task<ActionResult<CurrentUserDto>> RemovePicture() =>
+        Run(async () =>
+        {
+            await pictures.Remove(AccountService.Id(User)!.Value);
+            return await accounts.Current(User);
+        }, "remove a profile picture");
+
+    // the picture itself, for anyone: the board is public. The URL carries the upload time, so it's cached for good.
+    [HttpGet("Picture/{id:long}")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> Picture(long id)
+    {
+        var picture = await pictures.Get(id);
+        if (picture is null) return NotFound();
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+        return File(picture.Data, picture.ContentType);
+    }
 
     // a buyer who signed up without an advertiser's link enters the advertiser's code here
     [HttpPost("AddReferral")]
