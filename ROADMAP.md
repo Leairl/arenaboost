@@ -4,7 +4,6 @@ Work queued for Claude. `/roadmap` (or "continue") runs the unchecked items unde
 
 ## Next
 - [ ] set up the simple mail transfer protocol with resend instead of it being on test mode — SKIPPED: Resend leaves test mode only after you verify a domain you own; buy conquestcoaching.io first, then follow deploy/README.md → "Leave Resend's test mode" (steps written, From address in .env.example)
-- [ ] Update the ASP.NET Core Identity packages (10.0.15): the build reports security advisories, one of them high severity (GHSA-fq9x-gv3c-8fxr, GHSA-47j5-f64q-w7xc)
 - [ ] Update the season rewards in `arenaboost.client/src/benefits.ts` when PvP Season 3 starts (they list Midnight Season 2 now)
 
 ## Ideas
@@ -18,6 +17,7 @@ Not queued. Move an item into Next to have it done.
 
 ## Done
 
+- [x] Update the ASP.NET Core Identity packages (10.0.15): the build reports security advisories, one of them high severity (GHSA-fq9x-gv3c-8fxr, GHSA-47j5-f64q-w7xc) — 2026-12-18: updated to 10.0.16, which fixes both; the deploy builds with the .NET 10.0.16 runtime
 - [x] each service should have a list of benefits that the customer gets from buying this service: items from guaranteed ratings if they go from 16-1800 etc — 2026-12-17: every plan card lists what you get. The order page opened from a card's Order button features the full list: numbered, with each in-game reward as a Wowhead link with its icon and the rating that unlocks it, following the climb you pick, and every class's Elite set, which opens in 3D on a human female (Wowhead's model viewer; its files pass through our server). Road to Gladiator also explains what Gladiator takes, how it works and what you need, for customers playing their own account. Visitors see it without signing in; ordering asks them to. Ratings and ids come from Wowhead's Season 2 PvP rewards guide
   - and those items should be linked via wowhead
 - [x] add one on one vod review hourly 30/hr — 2026-12-17: new service kind and plan card, $30 an hour: the customer gets in a call with a pro and they go through the games one on one. Order notes ask for recording links
