@@ -4,7 +4,7 @@ import { Badge, Button, Callout, Flex, Link, Text, TextField } from "@radix-ui/t
 import type { OrderStatusDto } from "../clients/ArenaBoost";
 import { errorMessage, formatPrice, orderClient, paymentClient } from "../api";
 import { statusColor, statusLabel } from "../orderStatus";
-import { describeTicket, formatDate } from "../tickets";
+import { describeLabel, describeTicket, formatDate, timeGuarantee } from "../tickets";
 import TicketMessages from "./TicketMessages";
 import TicketReview from "./TicketReview";
 import TicketRefundRequest from "./TicketRefundRequest";
@@ -155,7 +155,8 @@ export default function TrackOrder() {
 
           <Section title="Details">
             <Field label="Service">{order.serviceName}</Field>
-            <Field label={order.isPilot ? "Type" : order.hours ? "Hours" : "Rating"}>{describeTicket(order)}</Field>
+            <Field label={describeLabel(order)}>{describeTicket(order)}</Field>
+            {!!order.guaranteedHours && <Field label="Time guarantee">{timeGuarantee(order.guaranteedHours)}</Field>}
             <Field label="Character">
               <Link href={order.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">
                 {order.characterUrl}

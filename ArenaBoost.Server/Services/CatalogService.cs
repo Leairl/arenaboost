@@ -45,13 +45,16 @@ public class CatalogService(AppDbContext db)
 
     private static void Validate(ServiceInput input)
     {
-        if (input.Kind == ServiceKind.Pilot)
+        if (input.Kind is ServiceKind.Pilot or ServiceKind.Title)
         {
-            // a pilot is one fixed price; ratings don't apply
+            // one fixed price for the title; ratings don't apply
             if (input.FixedPrice < 1)
-                throw new OrderValidationException("Pilot services need a price of at least $1.");
+                throw new OrderValidationException("Pilot and title services need a price of at least $1.");
             return;
         }
+        if (input.Kind is ServiceKind.Hourly or ServiceKind.VodReview && input.PricePerHour <= 0)
+            throw new OrderValidationException("Hourly and VOD review services need a price per hour.");
+        if (input.Kind == ServiceKind.VodReview) return;
         if (input.Kind == ServiceKind.GuaranteedRating)
         {
             if (RatingPricing.Problem(input.RatingBrackets) is { } problem) throw new OrderValidationException(problem);
@@ -59,8 +62,6 @@ public class CatalogService(AppDbContext db)
         }
         if (input.MaxRating <= input.MinRating)
             throw new OrderValidationException("Max rating must be higher than min rating.");
-        if (input.Kind == ServiceKind.Hourly && input.PricePerHour <= 0)
-            throw new OrderValidationException("Hourly services need a price per hour.");
     }
 
     private static void Apply(BoostService s, ServiceInput input)
@@ -71,7 +72,7 @@ public class CatalogService(AppDbContext db)
         s.Kind = input.Kind;
         var guaranteed = input.Kind == ServiceKind.GuaranteedRating;
         s.RatingBrackets = guaranteed
-            ? input.RatingBrackets.Select(b => new RatingBracket { From = b.From, To = b.To, PricePerPoint = b.PricePerPoint }).ToList()
+            ? input.RatingBrackets.Select(b => new RatingBracket { From = b.From, To = b.To, PricePerPoint = b.PricePerPoint, GuaranteedHours = b.GuaranteedHours }).ToList()
             : [];
         // a guaranteed-rating service covers exactly its brackets
         s.MinRating = guaranteed ? s.RatingBrackets[0].From : input.MinRating;

@@ -40,7 +40,7 @@ createRoot(document.getElementById("root")!).render(
             <Route element={<Layout />}>
               <Route index element={<Home />} />
               <Route path="order" element={
-                <RequirePermission anyOf={[P.ticketsCreate, P.ticketsCreateForCustomer]}><PlaceOrder /></RequirePermission>} />
+                <RequirePermission guests anyOf={[P.ticketsCreate, P.ticketsCreateForCustomer]}><PlaceOrder /></RequirePermission>} />
               <Route path="tickets" element={<RequirePermission anyOf={[P.ticketsViewOwn]}><MyTickets /></RequirePermission>} />
               <Route path="advertiser" element={
                 <RequirePermission anyOf={[P.ticketsViewReferred]}><Advertiser /></RequirePermission>} />

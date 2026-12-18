@@ -7,7 +7,7 @@ public class PlaceOrderRequest
 {
     public long ServiceId { get; set; }
 
-    // hourly services: how many hours
+    // hourly and VOD review services: how many hours
     [Range(1, 50)]
     public int? Hours { get; set; }
 
@@ -49,6 +49,8 @@ public class OrderStatusDto
     public int TargetRating { get; set; }
     public int? Hours { get; set; }
     public bool IsPilot { get; set; }
+    // the target within this many hours of play, or a full refund; null without a time guarantee
+    public decimal? GuaranteedHours { get; set; }
     public string CharacterUrl { get; set; } = "";
     public decimal QuotedPrice { get; set; }
     // before the returning-customer discount; equal to QuotedPrice when there was none
@@ -100,6 +102,8 @@ public class BoardTicketDto
     public int TargetRating { get; set; }
     public int? Hours { get; set; }
     public bool IsPilot { get; set; }
+    // the target within this many hours of play, or a full refund; null without a time guarantee
+    public decimal? GuaranteedHours { get; set; }
     public string CharacterUrl { get; set; } = "";
     public string? Notes { get; set; }
     // null without the earnings.view permission

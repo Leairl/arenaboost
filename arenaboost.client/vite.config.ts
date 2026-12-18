@@ -29,6 +29,8 @@ export default defineConfig(({ command }) => ({
         port: 5173,
         strictPort: true,
         proxy: { "^/api": { target, secure: false } },
+        // the API answers cross-origin checks itself; Vite's own answer refuses the sandboxed 3D preview (elite-set.html)
+        cors: false,
         https: devHttps(),
       }
     : undefined,

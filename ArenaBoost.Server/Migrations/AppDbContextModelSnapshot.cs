@@ -300,7 +300,7 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 0,
                             Name = "3v3 Guaranteed rating",
                             PricePerHour = 0m,
-                            RatingBrackets = "[{\"From\":0,\"To\":1400,\"PricePerPoint\":0.02},{\"From\":1400,\"To\":1600,\"PricePerPoint\":0.10},{\"From\":1600,\"To\":1800,\"PricePerPoint\":0.19},{\"From\":1800,\"To\":2000,\"PricePerPoint\":0.33},{\"From\":2000,\"To\":2100,\"PricePerPoint\":0.37},{\"From\":2100,\"To\":2200,\"PricePerPoint\":0.55},{\"From\":2200,\"To\":2300,\"PricePerPoint\":0.75}]"
+                            RatingBrackets = "[{\"From\":0,\"To\":1400,\"PricePerPoint\":0.02},{\"From\":1400,\"To\":1600,\"PricePerPoint\":0.10,\"GuaranteedHours\":3},{\"From\":1600,\"To\":1800,\"PricePerPoint\":0.19,\"GuaranteedHours\":5},{\"From\":1800,\"To\":2000,\"PricePerPoint\":0.33,\"GuaranteedHours\":6},{\"From\":2000,\"To\":2100,\"PricePerPoint\":0.37,\"GuaranteedHours\":7},{\"From\":2100,\"To\":2200,\"PricePerPoint\":0.55,\"GuaranteedHours\":8},{\"From\":2200,\"To\":2300,\"PricePerPoint\":0.75,\"GuaranteedHours\":9}]"
                         },
                         new
                         {
@@ -375,6 +375,36 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 0,
                             Name = "Rank 1 pilot",
                             PricePerHour = 0m,
+                            RatingBrackets = "[]"
+                        },
+                        new
+                        {
+                            Id = 8L,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Earn Gladiator on your own account. You play 3v3 alongside our coaches: first to 2300 rating, then the 50 wins that finish it.",
+                            FixedPrice = 575.73m,
+                            Game = "World of Warcraft",
+                            IsActive = true,
+                            Kind = "Title",
+                            MaxRating = 0,
+                            MinRating = 0,
+                            Name = "Road to Gladiator",
+                            PricePerHour = 0m,
+                            RatingBrackets = "[]"
+                        },
+                        new
+                        {
+                            Id = 9L,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Get in a call with a pro and go through your games together, one on one.",
+                            FixedPrice = 0m,
+                            Game = "World of Warcraft",
+                            IsActive = true,
+                            Kind = "VodReview",
+                            MaxRating = 0,
+                            MinRating = 0,
+                            Name = "VOD review",
+                            PricePerHour = 30m,
                             RatingBrackets = "[]"
                         });
                 });
@@ -663,6 +693,11 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<DateTimeOffset?>("DisputedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("disputed_at");
+
+                    b.Property<decimal?>("GuaranteedHours")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("guaranteed_hours");
 
                     b.Property<int?>("Hours")
                         .HasColumnType("integer")

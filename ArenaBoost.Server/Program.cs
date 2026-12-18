@@ -86,6 +86,13 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
 builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSeconds(15));
 
+// the 3D Elite set preview's files (WowModelsController)
+builder.Services.AddHttpClient(ArenaBoost.Server.Controllers.WowModelsController.Client, c =>
+{
+    c.BaseAddress = new Uri("https://wow.zamimg.com/modelviewer/live/");
+    c.Timeout = TimeSpan.FromSeconds(20);
+});
+
 // Matchmaking: the monthly subscription and the requests members send staff
 builder.Services.AddScoped<MembershipService>();
 builder.Services.AddScoped<MatchmakingService>();

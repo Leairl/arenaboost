@@ -56,8 +56,7 @@ export default function AdminReviewInvites() {
     <Section title="Invite a past customer to review">
       <Flex direction="column" gap="3">
         <Text size="2" color="gray">
-          For customers we worked with off the site. Make a link, send it to them on Discord, and they write the review
-          themselves. Each link works once and expires after 60 days. Their review shows on the site like any other.
+          Each link works once and expires after 60 days.
         </Text>
         <form onSubmit={create}>
           <Flex gap="3" align="end" wrap="wrap">

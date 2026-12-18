@@ -9,7 +9,7 @@ namespace ArenaBoost.Server.Data;
 // Change Version whenever the wording changes.
 public static class CoachingAgreement
 {
-    public const string Version = "2026-12-16";
+    public const string Version = "2026-12-17";
 
     // signerName is empty until it is signed; the stored text has the name that was typed
     public static string Render(Order order, string serviceName, string signerName)
@@ -17,7 +17,9 @@ public static class CoachingAgreement
         var price = order.QuotedPrice.ToString("0.00", CultureInfo.InvariantCulture);
         var what = order.IsPilot ? "a pilot: a coach plays on the Client's account to earn the title described below"
             : order.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")} of live coaching"
-            : $"coaching from a rating of {order.CurrentRating} to {order.TargetRating}";
+            : order.IsTitle ? "the Client plays on their own character alongside our coaches until they earn the title named above"
+            : $"coaching from a rating of {order.CurrentRating} to {order.TargetRating}"
+              + (order.GuaranteedHours is { } g ? $", reached within {g.ToString("0.#", CultureInfo.InvariantCulture)} hours of play or refunded in full" : "");
         var paid = order.PaidAt is { } p ? $" on {p.UtcDateTime:yyyy-MM-dd} (UTC)" : "";
         var lines = new List<string>
         {

@@ -19,7 +19,7 @@ const trust = [
 ];
 
 const steps = [
-  { title: "Pick a service", text: "Hourly play or a guaranteed rating, in 2v2 or 3v3. Add your Discord ID and a link to your character." },
+  { title: "Pick a service", text: "Hourly play, a guaranteed rating, Road to Gladiator or a VOD review. Add your Discord ID and a link to your character." },
   { title: "Pay securely", text: "Checkout runs on Stripe. Your ticket opens for coaches the moment it's paid." },
   { title: "Get matched", text: "Coaches request your ticket and an admin approves the right one for it." },
   { title: "Climb together", text: "We set up a private Discord group with you and your coach, and you start playing." },
@@ -28,7 +28,8 @@ const steps = [
 // what every coaching session should feel like
 const faqs = [
   { q: "Do I have to share my account?", a: "No. You can play alongside your coach on your own character. Account sharing is also available if you'd rather your coach play on your account. It carries more risk, so our coaches connect through VPN services to keep it as safe as possible. If you share, change your password once your service is finished." },
-  { q: "What's the difference between hourly and guaranteed?", a: "Hourly buys play time with a coach at a rate per hour; the rating range is a recommendation. Guaranteed rating is priced by the rating you gain, and higher ratings cost more per point; we play until you reach your target." },
+  { q: "What's the difference between hourly and guaranteed?", a: "Hourly buys play time with a coach at a rate per hour; the rating range is a recommendation. Guaranteed rating is priced by the rating you gain, and higher ratings cost more per point; we play until you reach your target. Some 3v3 climbs from 0 also have a time guarantee: we get there within the hours shown, or you get a full refund." },
+  { q: "What's a VOD review?", a: "You get in a call with a pro and talk through your games one on one. Send links to your recordings with your ticket, or share your screen on the call. It's paid by the hour." },
   { q: "How do I talk to my coach?", a: "Once an admin approves a coach for your ticket, they set up a private Discord group with you, the coach and the admin. You can also message us on the ticket page at any time." },
   { q: "When does my coaching start?", a: "Your ticket opens to coaches as soon as it's paid. Start times depend on coach availability; your ticket page shows where things are." },
   { q: "Can my account get banned?", a: "It's possible, and we'd rather you hear it from us. Blizzard can act against accounts involved in real-money trading (RMT), up to a ban. Account sharing adds to that risk; if you choose it, our coaches connect through VPN services to keep your account as safe as possible. No client has been recorded as banned from using our services; that's our record, not a guarantee. Our service policy explains more." },
@@ -46,7 +47,7 @@ export default function Home() {
     reviewClient.public().then(setReviews).catch(() => setReviews(null));
   }, []);
 
-  const pilots = services?.filter((s) => s.kind === "Pilot") ?? [];
+  const sells = (kind: BoostService["kind"]) => !!services?.some((s) => s.kind === kind);
   const matchmakingPrice = useMatchmakingPrice();
 
   return (
@@ -119,8 +120,10 @@ export default function Home() {
       <section id="services" className="section scroll-mt-16">
         <Container size="4" px="4">
           <SectionTitle eyebrow="Services" title="Choose your coaching">
-            Pay for time with a coach, pay for a guaranteed rating
-            {pilots.length > 0 ? ", or have a top coach pilot your account to Gladiator or Rank 1" : ""}. Guaranteed rating
+            Pay for time with a coach or for a guaranteed rating
+            {sells("Title") ? ", play your way to Gladiator alongside our coaches" : ""}
+            {sells("Pilot") ? ", have a top coach pilot your account to Gladiator or Rank 1" : ""}
+            {sells("VodReview") ? ", or go through your games one on one with a pro" : ""}. Guaranteed rating
             prices vary based on the rating you gain: the higher you climb, the more each point costs. Every ticket is
             covered by our <Link to="/policy" className="underline">service policy</Link>.
             {matchmakingPrice ? " Looking for partners instead? Matchmaking is a monthly subscription." : ""}

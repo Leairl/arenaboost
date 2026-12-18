@@ -3166,12 +3166,13 @@ export interface BoostService {
     createdAt?: string;
 }
 
-export type ServiceKind = "Hourly" | "GuaranteedRating" | "Pilot";
+export type ServiceKind = "Hourly" | "GuaranteedRating" | "Pilot" | "Title" | "VodReview";
 
 export interface RatingBracket {
     from?: number;
     to?: number;
     pricePerPoint?: number;
+    guaranteedHours?: number | undefined;
 }
 
 export interface ServiceInput {
@@ -3204,6 +3205,7 @@ export interface OrderStatusDto {
     targetRating?: number;
     hours?: number | undefined;
     isPilot?: boolean;
+    guaranteedHours?: number | undefined;
     characterUrl?: string;
     quotedPrice?: number;
     listPrice?: number;
@@ -3712,6 +3714,7 @@ export interface BoardTicketDto {
     targetRating?: number;
     hours?: number | undefined;
     isPilot?: boolean;
+    guaranteedHours?: number | undefined;
     characterUrl?: string;
     notes?: string | undefined;
     earning?: number | undefined;
