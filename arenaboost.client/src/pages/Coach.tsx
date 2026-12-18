@@ -6,7 +6,7 @@ import { errorMessage, formatPrice, ticketBoardClient } from "../api";
 import { useAuth } from "../auth/context";
 import { statusColor, statusLabel } from "../orderStatus";
 import { P } from "../permissions";
-import { describeTicket, formatDate, kindLabel } from "../tickets";
+import { describeLabel, describeTicket, formatDate, kindLabel, timeGuarantee } from "../tickets";
 import EarningsCards from "./EarningsCards";
 import PageHeader from "../components/PageHeader";
 import UnreadBadge from "../components/UnreadBadge";
@@ -100,6 +100,7 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
                 <Table.Cell>
                   <Text as="div">{t.serviceName}, {describeTicket(t)}</Text>
                   {t.serviceKind && <Text as="div" size="1" color="gray">{kindLabel[t.serviceKind]}</Text>}
+                  {!!t.guaranteedHours && <Text as="div" size="1" color="amber">Time guarantee: {t.guaranteedHours} hours of play</Text>}
                   {t.notes && <Text as="div" size="1" color="gray">{t.notes}</Text>}
                 </Table.Cell>
                 <Table.Cell>
@@ -252,7 +253,8 @@ function JobTicket({ job, showEarning, busy, onFinish }: {
         <Flex direction="column" gap="4" className="min-w-0">
           <Section title="Job">
             <Field label="Service">{job.serviceName}{job.serviceKind && <Text color="gray"> ({kindLabel[job.serviceKind]})</Text>}</Field>
-            <Field label={job.isPilot ? "Type" : job.hours ? "Hours" : "Rating"}>{describeTicket(job)}</Field>
+            <Field label={describeLabel(job)}>{describeTicket(job)}</Field>
+            {!!job.guaranteedHours && <Field label="Time guarantee">{timeGuarantee(job.guaranteedHours)}</Field>}
             <Field label="Character">
               <Link href={job.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">{job.characterUrl}</Link>
             </Field>

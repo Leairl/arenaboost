@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Badge, Button, Callout, Dialog, Flex, SegmentedControl, Switch, Table, Text, TextArea, TextField } from "@radix-ui/themes";
+import { Badge, Button, Callout, Dialog, Flex, Select, Switch, Table, Text, TextArea, TextField } from "@radix-ui/themes";
 import type { BoostService, RatingBracket, ServiceInput, ServiceKind } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage, formatPrice } from "../../api";
 import { kindLabel } from "../../tickets";
@@ -7,15 +7,18 @@ import { ratingPrice } from "../../pricing";
 import { KindFilterControl, PriceHeader } from "./listControls";
 import { matchesKind, sortByPrice, type KindFilter, type PriceSort } from "./listSort";
 
+const byTheHour = (kind: ServiceKind | undefined) => kind === "Hourly" || kind === "VodReview";
+const fixedPriced = (kind: ServiceKind | undefined) => kind === "Pilot" || kind === "Title";
+
 // guaranteed rating sorts by what the whole range costs
 const unitPrice = (s: BoostService) =>
-  s.kind === "Hourly" ? s.pricePerHour : s.kind === "Pilot" ? s.fixedPrice
+  byTheHour(s.kind) ? s.pricePerHour : fixedPriced(s.kind) ? s.fixedPrice
   : ratingPrice(s.ratingBrackets, s.minRating ?? 0, s.maxRating ?? 0);
 
 const perPoint = (n: number | undefined) => `$${n ?? 0}`;
 const priceText = (s: BoostService) => {
-  if (s.kind === "Hourly") return `${formatPrice(s.pricePerHour)} / hour`;
-  if (s.kind === "Pilot") return s.fixedPrice ? `${formatPrice(s.fixedPrice)} fixed` : "not priced yet";
+  if (byTheHour(s.kind)) return `${formatPrice(s.pricePerHour)} / hour`;
+  if (fixedPriced(s.kind)) return s.fixedPrice ? `${formatPrice(s.fixedPrice)} fixed` : "not priced yet";
   const rates = (s.ratingBrackets ?? []).map((b) => b.pricePerPoint ?? 0);
   return `${perPoint(Math.min(...rates))}–${perPoint(Math.max(...rates))} / point, ${formatPrice(unitPrice(s))} for ${s.minRating}–${s.maxRating}`;
 };
@@ -57,7 +60,7 @@ export default function AdminServices() {
       const updated = await adminClient.updateService(s.id, { ...toInput(s), isActive });
       setServices((list) => (list ?? []).map((x) => (x.id === updated.id ? updated : x)));
     } catch (e) {
-      setError(`${s.name}: ${errorMessage(e)}${s.kind === "Pilot" && !s.fixedPrice ? " Click Edit to set its price first." : ""}`);
+      setError(`${s.name}: ${errorMessage(e)}${fixedPriced(s.kind) && !s.fixedPrice ? " Click Edit to set its price first." : ""}`);
     } finally {
       setToggling(null);
     }
@@ -109,7 +112,7 @@ export default function AdminServices() {
                     <Text as="div" size="1" color="gray">{s.game}</Text>
                   </Table.Cell>
                   <Table.Cell>{s.kind && kindLabel[s.kind]}</Table.Cell>
-                  <Table.Cell>{s.kind === "Pilot" ? <Text color="gray">—</Text> : `${s.minRating}–${s.maxRating}`}</Table.Cell>
+                  <Table.Cell>{fixedPriced(s.kind) || s.kind === "VodReview" ? <Text color="gray">—</Text> : `${s.minRating}–${s.maxRating}`}</Table.Cell>
                   <Table.Cell>{priceText(s)}</Table.Cell>
                   <Table.Cell>
                     <Text as="label" size="2">
@@ -179,16 +182,23 @@ function ServiceForm({ service, onSaved }: { service: BoostService | null; onSav
         </label>
         <div className="flex flex-col gap-1">
           <Text size="2" weight="medium">Kind</Text>
-          <SegmentedControl.Root value={form.kind} onValueChange={(v) => set({
+          <Select.Root value={form.kind} onValueChange={(v) => set({
             kind: v as ServiceKind,
             ratingBrackets: v === "GuaranteedRating" && !form.ratingBrackets?.length ? firstBrackets : form.ratingBrackets,
           })}>
-            <SegmentedControl.Item value="Hourly">Hourly</SegmentedControl.Item>
-            <SegmentedControl.Item value="GuaranteedRating">Guaranteed rating</SegmentedControl.Item>
-            <SegmentedControl.Item value="Pilot">Pilot</SegmentedControl.Item>
-          </SegmentedControl.Root>
+            <Select.Trigger aria-label="Kind" />
+            <Select.Content>
+              {Object.entries(kindLabel).map(([k, label]) => <Select.Item key={k} value={k}>{label}</Select.Item>)}
+            </Select.Content>
+          </Select.Root>
           {form.kind === "Pilot" && (
             <Text size="1" color="gray">A coach plays on the buyer's account for one fixed price. Buyers confirm account sharing when they order.</Text>
+          )}
+          {form.kind === "Title" && (
+            <Text size="1" color="gray">The buyer plays on their own character alongside our coaches until they earn the title, for one fixed price.</Text>
+          )}
+          {form.kind === "VodReview" && (
+            <Text size="1" color="gray">A one-on-one call with a pro about the buyer's games, paid by the hour.</Text>
           )}
         </div>
         <label className="flex flex-col gap-1">
@@ -207,13 +217,13 @@ function ServiceForm({ service, onSaved }: { service: BoostService | null; onSav
               onChange={(e) => set({ maxRating: Number(e.target.value) })} required />
           </label>
         </Flex>}
-        {form.kind === "Pilot" ? (
+        {fixedPriced(form.kind) ? (
           <label className="flex flex-col gap-1">
             <Text size="2" weight="medium">Price (USD)</Text>
             <TextField.Root type="number" min={1} step="0.01" value={form.fixedPrice}
               onChange={(e) => set({ fixedPrice: Number(e.target.value) })} required />
           </label>
-        ) : form.kind === "Hourly" ? (
+        ) : byTheHour(form.kind) ? (
           <label className="flex flex-col gap-1">
             <Text size="2" weight="medium">Price per hour (USD)</Text>
             <TextField.Root type="number" min={0} step="0.01" value={form.pricePerHour}
@@ -257,10 +267,13 @@ function BracketEditor({ brackets, onChange }: { brackets: RatingBracket[]; onCh
       <Text size="2" weight="medium">Price brackets</Text>
       <Text size="1" color="gray">
         Each point gained costs the rate of the bracket it falls in. The brackets set the ratings the service covers.
+        Guarantee: the most hours of play to get from the bottom of the service to that rating, or a full refund. Leave
+        it empty for no promise.
       </Text>
-      <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-center">
+      <div className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 items-center">
         <Text size="1" color="gray">From</Text><Text size="1" color="gray">To</Text>
-        <Text size="1" color="gray">USD per point</Text><span />
+        <Text size="1" color="gray">USD per point</Text>
+        <Text size="1" color="gray">Guarantee (h)</Text><span />
         {brackets.map((b, i) => (
           <div key={i} className="contents">
             <TextField.Root type="number" min={0} value={b.from ?? 0} disabled={i > 0} aria-label={`Bracket ${i + 1} from`}
@@ -269,6 +282,9 @@ function BracketEditor({ brackets, onChange }: { brackets: RatingBracket[]; onCh
               onChange={(e) => update(i, { to: Number(e.target.value) })} required />
             <TextField.Root type="number" min={0.0001} step="0.0001" value={b.pricePerPoint ?? 0} aria-label={`Bracket ${i + 1} price per point`}
               onChange={(e) => update(i, { pricePerPoint: Number(e.target.value) })} required />
+            <TextField.Root type="number" min={0.5} max={1000} step="0.5" placeholder="none" value={b.guaranteedHours ?? ""}
+              aria-label={`Bracket ${i + 1} time guarantee in hours`}
+              onChange={(e) => update(i, { guaranteedHours: e.target.value === "" ? undefined : Number(e.target.value) })} />
             {i === brackets.length - 1 && brackets.length > 1
               ? <Button type="button" variant="ghost" color="red" onClick={() => onChange(brackets.slice(0, -1))}>Remove</Button>
               : <span />}

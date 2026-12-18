@@ -4,7 +4,7 @@ import { Badge, Button, Callout, Card, Checkbox, Code, Dialog, Flex, Link, Selec
 import type { AdminOrderDto, AdminOrderPageDto, AdminOrderSummaryDto, OrderStatus, TicketSort } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage, formatPrice } from "../../api";
 import { orderStatuses, statusColor, statusLabel } from "../../orderStatus";
-import { describeTicket, formatDate } from "../../tickets";
+import { describeTicket, formatDate, kindLabel, timeGuarantee } from "../../tickets";
 import Paginator from "../../components/Paginator";
 import UnreadBadge from "../../components/UnreadBadge";
 import TicketMessages from "../TicketMessages";
@@ -90,7 +90,7 @@ export default function AdminOrders() {
             </Card>
           ))}
           <Text size="1" color="gray" className="self-end">
-            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kind === "Hourly" ? "hourly" : kind === "Pilot" ? "pilot" : "guaranteed"} only)`}.
+            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kindLabel[kind]} only)`}.
           </Text>
         </Flex>
       )}
@@ -261,7 +261,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         <div>
           <Dialog.Title mb="1" className="font-mono tracking-wide">Ticket {order.reference}</Dialog.Title>
           <Dialog.Description size="2" color="gray">
-            {order.serviceName} · {describeTicket(order)} · opened {formatDate(order.createdAt)}
+            {order.serviceName} · {describeTicket(order)}{order.guaranteedHours && ` (${timeGuarantee(order.guaranteedHours)!.toLowerCase()})`} · opened {formatDate(order.createdAt)}
           </Dialog.Description>
           <RouterLink to={`/admin/tickets/${order.trackingCode}/evidence`} target="_blank" className="text-sm underline text-white/70">
             Evidence &amp; paper trail ↗

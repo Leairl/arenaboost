@@ -21,6 +21,11 @@ export function ratingEdges(brackets: RatingBracket[] | undefined) {
   return list.length ? [...list.map((b) => b.from ?? 0), list[list.length - 1].to ?? 0] : [];
 }
 
+// the time guarantee on a climb, in hours of play: only climbs from the bottom of the service can have one.
+// Mirrors RatingPricing.GuaranteedHours on the server.
+export const guaranteedHours = (brackets: RatingBracket[] | undefined, from: number, to: number) =>
+  (brackets?.[0]?.from ?? 0) === from ? brackets?.find((b) => b.to === to)?.guaranteedHours ?? null : null;
+
 // a climb moved onto the edges: each end goes to the nearest edge, and the target stays above the start
 export function snapClimb(brackets: RatingBracket[] | undefined, from: number, to: number): [number, number] {
   const edges = ratingEdges(brackets);

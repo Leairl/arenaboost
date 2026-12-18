@@ -63,6 +63,64 @@ public class RatingPricingTests(AppFactory app)
         Assert.Equal(HttpStatusCode.BadRequest, tooHigh.StatusCode);
     }
 
+    [Theory]
+    // 3v3 only, and only for climbs from the bottom to a rating with a promise
+    [InlineData(2, 0, 1600, 3)]
+    [InlineData(2, 0, 1800, 5)]
+    [InlineData(2, 0, 2100, 7)]
+    [InlineData(2, 0, 2200, 8)]
+    [InlineData(2, 0, 1400, null)]
+    [InlineData(2, 0, 2300, 9)]
+    [InlineData(2, 0, 2000, 6)]
+    [InlineData(2, 1600, 1800, null)]
+    [InlineData(1, 0, 1800, null)]
+    public async Task Time_guarantees_are_kept_on_the_ticket(long serviceId, int from, int to, int? hours)
+    {
+        var buyer = await TestPlayer.Create(app);
+        var order = await TestPlayer.Read<OrderStatusDto>(await buyer.Http.PostAsJsonAsync("/api/Order/Place", new PlaceOrderRequest
+        {
+            ServiceId = serviceId, CurrentRating = from, TargetRating = to,
+            DiscordId = "pricing#1", CharacterUrl = "https://worldofwarcraft.blizzard.com/character/us/a/b",
+        }, TestPlayer.Json));
+        Assert.Equal((decimal?)hours, order.GuaranteedHours);
+    }
+
+    [Fact]
+    public async Task Road_to_Gladiator_is_one_price_and_VOD_reviews_are_paid_by_the_hour()
+    {
+        var buyer = await TestPlayer.Create(app);
+        Task<HttpResponseMessage> Place(long serviceId, int? hours) =>
+            buyer.Http.PostAsJsonAsync("/api/Order/Place", new PlaceOrderRequest
+            {
+                ServiceId = serviceId, Hours = hours,
+                DiscordId = "pricing#1", CharacterUrl = "https://worldofwarcraft.blizzard.com/character/us/a/b",
+            }, TestPlayer.Json);
+
+        // no account sharing to accept: the customer plays on their own character
+        var glad = await TestPlayer.Read<OrderStatusDto>(await Place(8, null));
+        Assert.Equal(575.73m, glad.QuotedPrice);
+        Assert.False(glad.IsPilot);
+        Assert.Null(glad.Hours);
+        Assert.Equal(0, glad.TargetRating);
+
+        var vod = await TestPlayer.Read<OrderStatusDto>(await Place(9, 2));
+        Assert.Equal(60.00m, vod.QuotedPrice);
+        Assert.Equal(2, vod.Hours);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Place(9, null)).StatusCode);
+    }
+
+    [Fact]
+    public void The_agreement_says_what_was_promised()
+    {
+        var climb = new Order { CurrentRating = 0, TargetRating = 1800, GuaranteedHours = 5 };
+        Assert.Contains("from a rating of 0 to 1800, reached within 5 hours of play or refunded in full",
+            CoachingAgreement.Render(climb, "3v3 Guaranteed rating", ""));
+        Assert.DoesNotContain("hours of play", CoachingAgreement.Render(new Order { TargetRating = 2000 }, "3v3 Guaranteed rating", ""));
+        var title = CoachingAgreement.Render(new Order(), "Road to Gladiator", "");
+        Assert.Contains("alongside our coaches until they earn the title", title);
+        Assert.Contains("No one logs in to the Client's account", title);
+    }
+
     [Fact]
     public async Task Admins_cannot_save_brackets_with_gaps_and_the_brackets_set_the_rating_range()
     {

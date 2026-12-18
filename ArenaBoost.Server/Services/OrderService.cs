@@ -426,11 +426,13 @@ public class OrderService(
     private static string? Cut(string? text, int max) =>
         string.IsNullOrWhiteSpace(text) ? null : text.Length <= max ? text : text[..max];
 
-    // "Rating 1500 to 1800" or "3 hours", for receipts
+    // "Rating 1500 to 1800", "3 hours" or what a title ticket is, for receipts
     public static string Describe(Order o) =>
         o.IsPilot ? "Pilot (account sharing)"
+        : o.IsTitle ? "Playing alongside our coaches until the title is earned"
         : o.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")}"
-        : $"Rating {o.CurrentRating} to {o.TargetRating}";
+        : $"Rating {o.CurrentRating} to {o.TargetRating}"
+          + (o.GuaranteedHours is { } g ? $", within {g:0.#} hours of play or a full refund" : "");
 
     private async Task<(Order Order, BoostService Service)> Build(
         PlaceOrderRequest request, string customerName, long? buyerId, long? advertiserId)
@@ -444,6 +446,7 @@ public class OrderService(
             throw new OrderValidationException("Character link must be a web address starting with https://.");
 
         int? hours = null;
+        decimal? guaranteedHours = null;
         var target = 0;
         decimal price;
         var pilot = service.Kind == ServiceKind.Pilot;
@@ -454,7 +457,12 @@ public class OrderService(
                 throw new OrderValidationException("A pilot means a coach plays on the account. Please confirm you understand account sharing and its risks.");
             price = service.FixedPrice;
         }
-        else if (service.Kind == ServiceKind.Hourly)
+        else if (service.Kind == ServiceKind.Title)
+        {
+            if (service.FixedPrice <= 0) throw new OrderValidationException("That service isn't available.");
+            price = service.FixedPrice;
+        }
+        else if (service.Kind is ServiceKind.Hourly or ServiceKind.VodReview)
         {
             if (request.Hours is not { } h) throw new OrderValidationException("Choose how many hours.");
             hours = h;
@@ -472,6 +480,7 @@ public class OrderService(
                     $"Choose a current and target rating from {string.Join(", ", service.RatingBrackets.Select(b => b.From).Append(service.MaxRating))}.");
             target = t;
             price = RatingPricing.Price(service.RatingBrackets, request.CurrentRating, t);
+            guaranteedHours = RatingPricing.GuaranteedHours(service.RatingBrackets, request.CurrentRating, t);
         }
         price = Math.Round(price, 2);
 
@@ -498,6 +507,7 @@ public class OrderService(
             TargetRating = target,
             Hours = hours,
             IsPilot = pilot,
+            GuaranteedHours = guaranteedHours,
             AccountSharingAcceptedAt = pilot ? now : null,
             ListPrice = listPrice,
             DiscountPercent = discountPercent,
@@ -604,6 +614,7 @@ public class OrderService(
         dto.TargetRating = o.TargetRating;
         dto.Hours = o.Hours;
         dto.IsPilot = o.IsPilot;
+        dto.GuaranteedHours = o.GuaranteedHours;
         dto.CharacterUrl = o.CharacterUrl;
         dto.QuotedPrice = o.QuotedPrice;
         dto.ListPrice = o.ListPrice;
@@ -635,6 +646,7 @@ public class OrderService(
         dto.TargetRating = o.TargetRating;
         dto.Hours = o.Hours;
         dto.IsPilot = o.IsPilot;
+        dto.GuaranteedHours = o.GuaranteedHours;
         dto.CharacterUrl = o.CharacterUrl;
         dto.Notes = o.Notes;
         dto.Earning = includeEarning ? o.BoosterEarning : null;

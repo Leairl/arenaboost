@@ -16,6 +16,7 @@ public static class DisputeEvidenceText
         var o = ev.Order;
         var what = o.IsPilot ? "pilot (account sharing)"
             : o.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")} of live coaching"
+            : o.TargetRating == 0 ? "playing alongside our coaches on the customer's own character until the title is earned"
             : $"coaching from rating {o.CurrentRating} to {o.TargetRating}";
 
         var purchaseIp = ev.Events.FirstOrDefault(e => e.Kind == "checkout_started" && e.Ip is not null)?.Ip ?? ev.Agreement?.Ip;

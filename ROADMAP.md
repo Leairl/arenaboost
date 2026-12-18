@@ -3,8 +3,9 @@
 Work queued for Claude. `/roadmap` (or "continue") runs the unchecked items under **Next**, top to bottom.
 
 ## Next
-- [ ] Replace the sample services seeded in `AppDbContext` with the real catalog — SKIPPED: needs your real services and prices (add them under this item, or edit them yourself in Admin → Services)
 - [ ] set up the simple mail transfer protocol with resend instead of it being on test mode — SKIPPED: Resend leaves test mode only after you verify a domain you own; buy conquestcoaching.io first, then follow deploy/README.md → "Leave Resend's test mode" (steps written, From address in .env.example)
+- [ ] Update the ASP.NET Core Identity packages (10.0.15): the build reports security advisories, one of them high severity (GHSA-fq9x-gv3c-8fxr, GHSA-47j5-f64q-w7xc)
+- [ ] Update the season rewards in `arenaboost.client/src/benefits.ts` when PvP Season 3 starts (they list Midnight Season 2 now)
 
 ## Ideas
 Not queued. Move an item into Next to have it done.
@@ -16,6 +17,14 @@ Not queued. Move an item into Next to have it done.
 - [ ] Real artwork for service cards and the hero (screenshots or commissioned art you own the rights to)
 
 ## Done
+
+- [x] each service should have a list of benefits that the customer gets from buying this service: items from guaranteed ratings if they go from 16-1800 etc — 2026-12-17: every plan card lists what you get. The order page opened from a card's Order button features the full list: numbered, with each in-game reward as a Wowhead link with its icon and the rating that unlocks it, following the climb you pick, and every class's Elite set, which opens in 3D on a human female (Wowhead's model viewer; its files pass through our server). Road to Gladiator also explains what Gladiator takes, how it works and what you need, for customers playing their own account. Visitors see it without signing in; ordering asks them to. Ratings and ids come from Wowhead's Season 2 PvP rewards guide
+  - and those items should be linked via wowhead
+- [x] add one on one vod review hourly 30/hr — 2026-12-17: new service kind and plan card, $30 an hour: the customer gets in a call with a pro and they go through the games one on one. Order notes ask for recording links
+- [x] price comparison — 2026-12-17: done privately; nothing about it goes on the site
+- [x] we should road to glad — 2026-12-17: "Road to Gladiator" at $575.73, a new service kind: the customer plays on their own character alongside our coaches until they earn Gladiator, one fixed price. Over $500, so it's paid by bank (ACH)
+- [x] we have time guarantees for our rating guarantees — 2026-12-17: 3v3 only, with your updated hours: 0–1600 in 3, 0–1800 in 5, 0–2000 in 6, 0–2100 in 7, 0–2200 in 8, 0–2300 in 9, or a full refund. Shown on the plan card, order page, ticket, receipt and agreement, and kept on the ticket when it's sold; editable per bracket in Admin → Services. Service policy and coaching agreement have new versions. Assumed: only climbs that start at 0 and end on one of those ratings, counted in play time logged on the ticket
+- [x] Replace the sample services seeded in `AppDbContext` with the real catalog — 2026-12-17: the live site already has your services and prices, set in Admin → Services
 
 - [x] SEO so people can look the site up easily — 2026-12-17: the server writes each page's title, description, canonical address and link preview (og-image.png) into index.html (Services/SeoPages.cs), with WebSite/Organization structured data on the home page; private pages are noindex, unknown addresses are real 404s; /robots.txt and /sitemap.xml; www redirects to the bare domain; hashed bundles cached for a year. Tests: 32/32. Search Console and Bing verification are for the owner.
 
@@ -82,7 +91,6 @@ Not queued. Move an item into Next to have it done.
 - [x] guaranteed should be 0-2100 — 2026-12-06: 2v2 and 3v3 guaranteed (and the inactive Solo Shuffle) now cover 0–2100; migration GuaranteedRatingTo2100 updates existing DBs on startup. Verified: API rejects target 2200, accepts 2100. Hourly ranges unchanged.
 - [x] i want the ui to look a bit more professional, here are some examples that have solid UI as a site: — 2026-12-06: new look inspired by their layouts (own branding): sticky blurred header with "Get boosted" CTA and mobile menu, shield logo + favicon, Inter/Barlow Condensed fonts, hero with glow and grid, trust strip (real features only, no invented review counts), service cards with bracket art and prices, how-it-works steps, FAQ, closing CTA, full footer with Blizzard trademark disclaimer; split sign-in/sign-up, page headers on inner pages, order form with a sticky price summary. Typechecks and builds; not viewed in a browser here.
   - https://www.skill-capped.com/wowarticles/
-  - https://blazingboost.com/
 - [x] each user that logins in should establish a certain role and each role should have permissions depending on the role they are given (similar to IAM roles in AWS). — 2026-12-06: Buyer/Booster/Advertiser/Admin roles holding permissions (Admin → Roles grid edits them, like IAM); tickets need Discord ID + character link; hourly and guaranteed 2v2/3v3 services (Solo Shuffle off, no Blitz); advertiser referral link, tickets for off-site customers, ticket messages, 10% cut; booster board → request → admin approves → admin marks Discord group set up; earnings per ticket and totals for each role. Assumptions: one role per account, Booster/Advertiser asked for at sign-up and approved by an admin; booster gets the price minus the advertiser cut, the site keeps nothing; Discord groups are made by hand. Verified end to end through the API; pages typecheck and build but were not opened in a browser.
   - advertiser role should have the ability to:
     - communicate with the customer from the ticketing system

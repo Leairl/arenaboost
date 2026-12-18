@@ -3,13 +3,15 @@ import { Link } from "react-router";
 import type { BoostService } from "../clients/ArenaBoost";
 import { formatPrice } from "../api";
 import { MATCHMAKING_PERKS } from "../matchmaking";
-import { RATING_MILESTONES, ratingPrice, snapClimb } from "../pricing";
+import { RATING_MILESTONES, guaranteedHours, ratingPrice, snapClimb } from "../pricing";
+import { KIND_BENEFITS } from "../benefits";
+import { timeGuarantee } from "../tickets";
 import RatingSlider from "./RatingSlider";
 
 // the services as plan cards, one per kind: pick a variant (2v2/3v3, Gladiator/Rank 1) inside the card. The card you
 // pick glows in its own colour.
 
-type Accent = "blue" | "violet" | "amber" | "green";
+type Accent = "blue" | "violet" | "gold" | "amber" | "cyan" | "green";
 
 interface Plan {
   key: string;
@@ -37,6 +39,16 @@ const icons = {
       <path d="M4 17.5 3 7.5l5 4 4-6 4 6 5-4-1 10z" strokeLinejoin="round" /><path d="M5 20.5h14" strokeLinecap="round" />
     </svg>
   ),
+  sword: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M19.5 4.5 9 15M19.5 4.5h-4L7 13l4 4 8.5-8.5zM5 13l6 6M8 16l-3.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  video: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m10 9 5 3-5 3z" strokeLinejoin="round" />
+    </svg>
+  ),
   people: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" strokeLinecap="round" />
@@ -50,11 +62,13 @@ const bracketOf = (name = "") => /\d\s*v\s*\d/i.exec(name)?.[0].replace(/\s/g, "
 const titleOf = (name = "") => (/rank\s*1|\br1\b/i.test(name) ? "Rank 1" : /glad/i.test(name) ? "Gladiator" : name);
 
 function variantLabel(s: BoostService) {
-  return s.kind === "Pilot" ? titleOf(s.name) : bracketOf(s.name);
+  return s.kind === "Pilot" || s.kind === "Title" ? titleOf(s.name) : bracketOf(s.name);
 }
 
 function priceOf(s: BoostService): { amount?: number; unit: string; note: string } {
   if (s.kind === "Pilot") return { amount: s.fixedPrice, unit: "per title", note: "One fixed price; account sharing" };
+  if (s.kind === "Title") return { amount: s.fixedPrice, unit: "per title", note: "One fixed price; you play your own account" };
+  if (s.kind === "VodReview") return { amount: s.pricePerHour, unit: "per hour", note: "One-on-one on a call, for any rating" };
   return { amount: s.pricePerHour, unit: "per hour", note: `Recommended for ${s.minRating}–${s.maxRating}` };
 }
 
@@ -70,24 +84,34 @@ export default function ServicePlans({ services, matchmakingPrice }: { services:
   const plans: Plan[] = [
     {
       key: "guaranteed", title: "Guaranteed", tagline: "Best for a set rating goal", accent: "blue", icon: icons.target,
-      features: ["We play until you reach your target", "Prices vary based on rating gained", "Coordinated in a private Discord group"],
+      features: [...KIND_BENEFITS.GuaranteedRating, "Prices vary based on rating gained"],
       variants: byKind("GuaranteedRating").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
     },
     {
       key: "hourly", title: "Hourly", tagline: "Best for learning as you climb", accent: "violet", icon: icons.clock,
-      features: ["Play alongside a vetted coach", "Insightful feedback as you play", "Pick any number of hours", "Coordinated in a private Discord group"],
+      features: KIND_BENEFITS.Hourly,
       variants: byKind("Hourly").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
     },
     {
+      key: "title", title: "Road to Glad", tagline: "Best for earning Gladiator yourself", accent: "gold", icon: icons.sword,
+      features: KIND_BENEFITS.Title,
+      variants: byKind("Title").sort((a, b) => (a.fixedPrice ?? 0) - (b.fixedPrice ?? 0)),
+    },
+    {
       key: "pilot", title: "Title pilot", tagline: "Best for a Gladiator or Rank 1 title", accent: "amber", icon: icons.crown,
-      features: ["A top coach plays on your account", "Account sharing through VPN services", "Updates in a private Discord group"],
+      features: KIND_BENEFITS.Pilot,
       variants: byKind("Pilot").sort((a, b) => (a.fixedPrice ?? 0) - (b.fixedPrice ?? 0)),
+    },
+    {
+      key: "vod", title: "VOD review", tagline: "Best for learning from your games", accent: "cyan", icon: icons.video,
+      features: KIND_BENEFITS.VodReview,
+      variants: byKind("VodReview").sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
     },
   ].filter((p) => p.variants.length > 0) as Plan[];
 
   const keys = [...plans.map((p) => p.key), ...(matchmakingPrice ? ["matchmaking"] : [])];
   const [selected, setSelected] = useState(keys[0]);
-  const columns = keys.length >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-3";
+  const columns = keys.length === 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-3";
 
   return (
     <div className={`grid grid-cols-1 ${columns} gap-6 items-stretch`}>
@@ -156,6 +180,7 @@ function PlanCard({ plan: p, selected, onSelect }: { plan: Plan; selected: boole
   // guaranteed rating: the climb picked on the slider, kept when switching 2v2/3v3 and fitted to its range
   const [climb, setClimb] = useState(() => defaultClimb(s));
   const [from, to] = snapClimb(s.ratingBrackets, climb[0], climb[1]);
+  const promise = guaranteed ? timeGuarantee(guaranteedHours(s.ratingBrackets, from, to)) : null;
   const order = guaranteed ? `/order?service=${s.id}&from=${from}&to=${to}` : `/order?service=${s.id}`;
   return (
     <Shell accent={p.accent} icon={p.icon} title={p.title} tagline={p.tagline} selected={selected} onSelect={onSelect}>
@@ -176,6 +201,7 @@ function PlanCard({ plan: p, selected, onSelect }: { plan: Plan; selected: boole
             <RatingSlider service={s} from={from} to={to} onChange={(f, t) => setClimb([f, t])} />
             <Price amount={ratingPrice(s.ratingBrackets, from, to)} unit={`for ${from} → ${to}`}
               note="Drag both ends to your current and target rating" />
+            {promise && <p className="text-sm font-medium" style={{ color: "var(--plan-text)" }}>{promise}</p>}
           </>
         ) : <Price {...priceOf(s)} />}
         <Link to={order} className="plan-cta">Order {label}</Link>

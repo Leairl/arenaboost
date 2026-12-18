@@ -31,12 +31,16 @@ public class Order
     // link to the character to boost, such as an armory page
     public string CharacterUrl { get; set; } = "";
     public int CurrentRating { get; set; }
-    // 0 for hourly tickets
+    // 0 unless it's a guaranteed-rating ticket
     public int TargetRating { get; set; }
-    // null for guaranteed-rating and pilot tickets
+    // hourly and VOD review tickets only
     public int? Hours { get; set; }
     // a pilot: a coach plays on the customer's account to earn a title; fixed price, no hours or target rating
     public bool IsPilot { get; set; }
+    // the customer plays alongside our coaches until they earn a title; fixed price, no hours or target rating
+    public bool IsTitle => !IsPilot && Hours is null && TargetRating == 0;
+    // the time guarantee the ticket was sold with: the target within this many hours of play, or a full refund
+    public decimal? GuaranteedHours { get; set; }
     // when whoever opened a pilot ticket accepted that it means account sharing, and its risks
     public DateTimeOffset? AccountSharingAcceptedAt { get; set; }
     // what the customer pays, after any discount

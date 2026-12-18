@@ -44,7 +44,7 @@ export default function Privacy() {
       </LegalSection>
 
       <LegalSection title="Cookies">
-        <p>We use one cookie, to keep you signed in. Cloudflare may also set a security cookie to tell people from bots. Both are needed for the site to work, so there's nothing to opt out of. No tracking or advertising cookies.</p>
+        <p>We use one cookie, to keep you signed in. Cloudflare may also set a security cookie to tell people from bots. Both are needed for the site to work, so there's nothing to opt out of. Item icons on the order page load from Wowhead's image server, which sees your IP address when they do. The 3D armor preview loads a script library from jQuery's server in the same way. No tracking or advertising cookies.</p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">

@@ -4,7 +4,7 @@ import { Callout, Flex, Text } from "@radix-ui/themes";
 import PageHeader from "../components/PageHeader";
 
 // keep in step with ServicePolicy.Version on the server; change both whenever this text changes
-export const POLICY_VERSION = "2026-12-17";
+export const POLICY_VERSION = "2026-12-17.2";
 const updated = "December 17, 2026";
 
 const contents = [
@@ -66,14 +66,20 @@ export default function Policy() {
             The ticket sets out exactly what was agreed:
           </p>
           <ul>
-            <li>the service, such as 2v2 Hourly, 3v3 Guaranteed rating or a Gladiator pilot;</li>
-            <li>the number of hours, your starting and target rating, or for a pilot, the title;</li>
+            <li>the service, such as 2v2 Hourly, 3v3 Guaranteed rating, Road to Gladiator or a VOD review;</li>
+            <li>the number of hours, your starting and target rating, or the title you're going for;</li>
+            <li>the time guarantee, if your climb has one;</li>
             <li>the price you paid, which won't change.</li>
           </ul>
           <p>
             Guaranteed rating is priced by the rating you gain. The ladder is split into brackets (such as 1400–1600
             and 1600–1800), each with its own price, and higher brackets cost more. Your climb starts and ends on a
             bracket's edge, and its price is the total of the brackets in between. You see it before you pay.
+          </p>
+          <p>
+            Some 3v3 climbs that start from 0 come with a <strong>time guarantee</strong>: we reach your target within
+            the hours of play shown on your ticket, or you get a <a href="#refunds">full refund</a>. You see the hours
+            before you pay. They count the play time your coach logs on your ticket, not the days in between.
           </p>
           <p>
             We're bound to deliver what the ticket says. You're bound by the points under{" "}
@@ -114,7 +120,11 @@ export default function Policy() {
         <Section id="refunds" n={6} title="Cancellations and refunds">
           <ul>
             <li><strong>Before your coaching starts:</strong> cancel for a full refund.</li>
-            <li><strong>Hourly tickets:</strong> hours you haven't played yet are refunded.</li>
+            <li><strong>Hourly tickets and VOD reviews:</strong> hours you haven't used yet are refunded.</li>
+            <li>
+              <strong>Time guarantee:</strong> if your ticket has one and we don't reach your target within its hours of
+              play, you get a full refund.
+            </li>
             <li>
               <strong>Guaranteed rating:</strong> if we can't reach your target, we refund the brackets we didn't
               complete, at the prices when you ordered. A bracket we've started but not finished is refunded for the
