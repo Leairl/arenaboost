@@ -94,11 +94,6 @@ export default function Home() {
                   <Button asChild size="4" className="arena-cta"><a href="#services">See services</a></Button>
                   <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
                 </Flex>
-                <div className="mt-8 flex flex-wrap gap-2">
-                  <span className="arena-chip">Plan built around your rank</span>
-                  <span className="arena-chip">With a coach or a pilot</span>
-                  <span className="arena-chip">Updates in Discord</span>
-                </div>
               </div>
             </Container>
           ),
