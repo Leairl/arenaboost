@@ -1,10 +1,14 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace ArenaBoost.Server.Data;
 
 // The paper trail kept for every ticket, so a chargeback can be answered with records rather than memory:
 // the signed agreement, a log of everything that happened on the ticket (who, when, from which IP),
 // and the sessions the coach delivered, each one confirmable by the client.
 
-// the coaching agreement the payer signed for one ticket; written once, never changed
+// the coaching agreement the payer signed for one ticket: normally on the payment page, before paying. It counts once
+// the ticket is paid and the name matches the payment (ConfirmedAt), and never changes after that
 public class TicketAgreement
 {
     public long OrderId { get; set; }
@@ -20,6 +24,9 @@ public class TicketAgreement
     public string? Ip { get; set; }
     public string? UserAgent { get; set; }
     public DateTimeOffset SignedAt { get; set; }
+    // null while the ticket is unpaid
+    [Column("confirmed_at")]
+    public DateTimeOffset? ConfirmedAt { get; set; }
 }
 
 // one thing that happened on a ticket
@@ -47,14 +54,18 @@ public static class TicketEventKinds
     public const string PaymentFailed = "payment_failed";
     public const string Paid = "paid";
     public const string AgreementSigned = "agreement_signed";
-    public const string AgreementRefused = "agreement_name_mismatch";
+    public const string AgreementConfirmed = "agreement_confirmed";
     public const string CoachApproved = "coach_approved";
+    public const string CoachRemoved = "coach_removed";
     public const string DiscordReady = "discord_ready";
     public const string SessionLogged = "session_logged";
     public const string SessionConfirmed = "session_confirmed";
     public const string SessionQuestioned = "session_questioned";
     public const string CoachFinished = "coach_finished";
     public const string StatusChanged = "status_changed";
+    public const string Completed = "completed";
+    public const string PayoutSent = "payout_sent";
+    public const string PayoutSettled = "payout_settled";
     public const string RefundRequested = "refund_requested";
     public const string Refunded = "refunded";
     public const string RefundDeclined = "refund_declined";
@@ -68,11 +79,22 @@ public class TicketSession
     public long Id { get; set; }
     public long OrderId { get; set; }
     public long CoachId { get; set; }
+    // the other coach on the ticket at the time: in 3v3 one log covers both
+    [Column("other_coach_id")]
+    public long? OtherCoachId { get; set; }
     // when the session took place, and how long it was
     public DateTimeOffset HeldAt { get; set; }
     public int Minutes { get; set; }
     // what was covered; also rating before/after when it applies
     public string Summary { get; set; } = "";
+    // proof that it took place: a recording, a link to the session's Discord message or channel, and a pasted chat or
+    // call log. At least one is required when logging; sessions logged before 2026-12-24 may have none
+    [Column("vod_url"), MaxLength(500)]
+    public string? VodUrl { get; set; }
+    [Column("discord_url"), MaxLength(500)]
+    public string? DiscordUrl { get; set; }
+    [Column("discord_log"), MaxLength(8000)]
+    public string? DiscordLog { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
     // the client said this session didn't happen as logged, with their note

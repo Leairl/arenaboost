@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Flex, Text } from "@radix-ui/themes";
 import { formatPrice } from "../api";
+import { useFlatSections } from "./flatSections";
 
 // the building blocks of a ticket view, shared by the customer's ticket page and the admin ticket dialog
 
@@ -11,6 +12,17 @@ export function Section({ title, action, children, className }: {
   children: ReactNode;
   className?: string;
 }) {
+  if (useFlatSections()) {
+    return (
+      <section className={`border-t border-white/10 p-5 first:border-t-0 sm:px-8 sm:py-7 ${className ?? ""}`}>
+        <Flex justify="between" align="center" gap="3" mb="4">
+          <h2 className="text-base font-semibold text-white">{title}</h2>
+          {action}
+        </Flex>
+        {children}
+      </section>
+    );
+  }
   return (
     <section className={`panel p-4 ${className ?? ""}`}>
       <Flex justify="between" align="center" gap="3" mb="3">

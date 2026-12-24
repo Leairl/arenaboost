@@ -14,6 +14,7 @@ import TrackOrder from "./pages/TrackOrder";
 import MyTickets from "./pages/MyTickets";
 import Advertiser from "./pages/Advertiser";
 import Coach from "./pages/Coach";
+import Payouts from "./pages/Payouts";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 import SignIn from "./pages/SignIn";
@@ -40,7 +41,7 @@ createRoot(document.getElementById("root")!).render(
             <Route element={<Layout />}>
               <Route index element={<Home />} />
               <Route path="order" element={
-                <RequirePermission guests anyOf={[P.ticketsCreate, P.ticketsCreateForCustomer]}><PlaceOrder /></RequirePermission>} />
+                <RequirePermission guests anyOf={[P.ticketsCreate, P.ticketsCreateForCustomer, P.adminCustomTickets]}><PlaceOrder /></RequirePermission>} />
               <Route path="tickets" element={<RequirePermission anyOf={[P.ticketsViewOwn]}><MyTickets /></RequirePermission>} />
               <Route path="advertiser" element={
                 <RequirePermission anyOf={[P.ticketsViewReferred]}><Advertiser /></RequirePermission>} />
@@ -50,6 +51,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="admin/tickets/:code/evidence" element={
                 <RequirePermission anyOf={[P.adminTickets]}><TicketEvidence /></RequirePermission>} />
               <Route path="profile" element={<RequirePermission><Profile /></RequirePermission>} />
+              <Route path="payouts" element={<RequirePermission anyOf={[P.earningsView]}><Payouts /></RequirePermission>} />
               <Route path="matchmaking" element={<Matchmaking />} />
               <Route path="review/:token" element={<ReviewInvite />} />
               <Route path="apply/:role" element={<Apply />} />

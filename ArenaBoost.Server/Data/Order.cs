@@ -11,7 +11,7 @@ public enum OrderStatus
     Cancelled,
 }
 
-// a ticket: a customer's request for a boost
+// a ticket: a customer's request for a service
 public class Order
 {
     public long Id { get; set; }
@@ -26,6 +26,13 @@ public class Order
     public long? AdvertiserId { get; set; }
     // the booster an admin approved; earns BoosterEarning
     public long? BoosterId { get; set; }
+    // how many coaches the ticket needs: 2 for 3v3 hourly coaching, otherwise 1. It stays Open until it has them all
+    public int CoachCount { get; set; } = 1;
+    // the other coach on a ticket for two; each earns half of BoosterEarning (see CoachPay)
+    public long? SecondCoachId { get; set; }
+    public bool HasAllCoaches => BoosterId is not null && (CoachCount < 2 || SecondCoachId is not null);
+    public List<long> CoachIds => new[] { BoosterId, SecondCoachId }.OfType<long>().ToList();
+    public bool HasCoach(long userId) => BoosterId == userId || SecondCoachId == userId;
     public string CustomerName { get; set; } = "";
     public string DiscordId { get; set; } = "";
     // link to the character to boost, such as an armory page
@@ -38,7 +45,14 @@ public class Order
     // a pilot: a coach plays on the customer's account to earn a title; fixed price, no hours or target rating
     public bool IsPilot { get; set; }
     // the customer plays alongside our coaches until they earn a title; fixed price, no hours or target rating
-    public bool IsTitle => !IsPilot && Hours is null && TargetRating == 0;
+    public bool IsTitle => !IsCustom && !IsPilot && Hours is null && TargetRating == 0;
+    // custom tickets only: what was agreed, in the words the customer and Stripe see
+    // sold on a target rating, a title or a pilot, which we no longer sell; judged by the ticket itself, whatever its service says now
+    public bool IsRetiredSale => !IsCustom && (IsPilot || IsTitle || TargetRating > 0);
+    public string? CustomTitle { get; set; }
+    public string? CustomDescription { get; set; }
+    // an admin opened it for a customer at a price they set; that admin is its coach (BoosterId) and earns all of it
+    public bool IsCustom => CustomTitle is not null;
     // the time guarantee the ticket was sold with: the target within this many hours of play, or a full refund
     public decimal? GuaranteedHours { get; set; }
     // when whoever opened a pilot ticket accepted that it means account sharing, and its risks
@@ -50,6 +64,7 @@ public class Order
     public decimal DiscountPercent { get; set; }
     // the split of QuotedPrice, fixed when the ticket is placed
     public decimal AdvertiserEarning { get; set; }
+    // the coaches' share, all of them together
     public decimal BoosterEarning { get; set; }
     // the site's share (Earnings:SiteCutPercent when placed)
     public decimal SiteEarning { get; set; }
@@ -59,6 +74,16 @@ public class Order
     public string? StripeCheckoutSessionId { get; set; }
     public string? StripePaymentIntentId { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+    // the payment's real figures from Stripe, in cents, stored when the ticket is completed and before anyone is paid;
+    // the payouts (TicketPayout) split NetCents less PayoutRefundedCents
+    public long? GrossCents { get; set; }
+    public long? StripeFeeCents { get; set; }
+    public long? NetCents { get; set; }
+    // what the customer had been refunded when the split was made
+    public long? PayoutRefundedCents { get; set; }
+    public string? StripeChargeId { get; set; }
+    public string? StripeTransferGroup { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
     // what Stripe recorded about the payment, kept as chargeback evidence: cardholder, method, card, 3D Secure
     public string? BillingName { get; set; }
     public string? BillingEmail { get; set; }
@@ -100,6 +125,8 @@ public class Order
     // the service policy the payer agreed to at checkout (ServicePolicy.Version) and when
     public string? PolicyVersion { get; set; }
     public DateTimeOffset? PolicyAcceptedAt { get; set; }
+    // the separate box for cancellation and refunds; null on tickets paid when one box covered both
+    public DateTimeOffset? RefundTermsAcceptedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

@@ -16,6 +16,7 @@ export const P = {
   adminReviews: "admin.reviews",
   matchmakingUse: "matchmaking.use",
   adminMatchmaking: "admin.matchmaking",
+  adminCustomTickets: "admin.custom_tickets",
 } as const;
 
 export const adminPermissions = [P.adminTickets, P.adminServices, P.adminUsers, P.adminRoles, P.adminReviews, P.adminMatchmaking];

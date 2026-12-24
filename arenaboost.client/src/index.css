@@ -60,11 +60,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hero-slide { transition: none; transform: none; }
 }
-.hero-slide-journey {
-  background:
-    radial-gradient(50rem 26rem at 85% 0%, rgba(245, 180, 40, 0.22), transparent 70%),
-    radial-gradient(40rem 24rem at 0% 100%, color-mix(in srgb, var(--accent-9) 18%, transparent), transparent 70%);
-}
 .hero-dot {
   width: 8px;
   height: 8px;
@@ -120,12 +115,6 @@ body {
 .card-art-hourly {
   background: radial-gradient(18rem 9rem at 85% 0%, rgba(139, 92, 246, 0.55), transparent 70%), linear-gradient(135deg, #1b1433, #0f0d1c);
 }
-.card-art-pilot {
-  background: radial-gradient(18rem 9rem at 85% 0%, rgba(245, 180, 40, 0.5), transparent 70%), linear-gradient(135deg, #2a1d08, #120d05);
-}
-.card-art-guaranteed {
-  background: radial-gradient(18rem 9rem at 85% 0%, color-mix(in srgb, var(--accent-9) 65%, transparent), transparent 70%), linear-gradient(135deg, #0d1a33, #0a0f1c);
-}
 
 .section {
   padding-block: 4.5rem;
@@ -169,69 +158,62 @@ body {
 .review-track::-webkit-scrollbar { display: none; }
 .review-track:focus-visible { outline: 2px solid var(--accent-8); outline-offset: 4px; border-radius: 14px; }
 
-/* services as plan cards: each kind has its accent; the selected card glows in it */
-.plan-card {
+/* services as plan cards: each kind has its accent; the selected card is outlined in it, with a soft glow */
+.plan-card, .plan-accent {
   --plan: var(--blue-9); --plan-soft: var(--blue-a3); --plan-line: var(--blue-a6); --plan-text: var(--blue-11); --plan-on: #fff;
-  position: relative; display: flex; flex-direction: column; cursor: pointer;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
-  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px;
-  transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
 }
-.plan-card[data-accent="violet"] { --plan: var(--violet-9); --plan-soft: var(--violet-a3); --plan-line: var(--violet-a6); --plan-text: var(--violet-11); }
-.plan-card[data-accent="amber"] { --plan: var(--amber-9); --plan-soft: var(--amber-a3); --plan-line: var(--amber-a6); --plan-text: var(--amber-11); --plan-on: #1a1306; }
-.plan-card[data-accent="gold"] { --plan: var(--yellow-9); --plan-soft: var(--yellow-a3); --plan-line: var(--yellow-a6); --plan-text: var(--yellow-11); --plan-on: #1a1306; }
-.plan-card[data-accent="cyan"] { --plan: var(--cyan-9); --plan-soft: var(--cyan-a3); --plan-line: var(--cyan-a6); --plan-text: var(--cyan-11); --plan-on: #04161a; }
-.plan-card[data-accent="green"] { --plan: var(--green-9); --plan-soft: var(--green-a3); --plan-line: var(--green-a6); --plan-text: var(--green-11); --plan-on: #06170d; }
-.plan-card:hover { border-color: color-mix(in srgb, var(--plan) 35%, transparent); transform: translateY(-2px); }
+/* text on solid buttons, the same as on the cards */
+.plan-accent { --accent-contrast: var(--plan-on); }
+/* text fields on the booking pages: the same size as the labels, with quiet example text.
+   Phones keep 16px, because iOS zooms the page when a smaller field is tapped */
+.plan-accent :is(.rt-TextFieldInput, .rt-TextAreaInput) { font-weight: 400; letter-spacing: 0; color: #fff; }
+.plan-accent :is(.rt-TextFieldInput, .rt-TextAreaInput)::placeholder { color: rgba(255, 255, 255, 0.5); opacity: 1; }
+@media (min-width: 640px) {
+  .plan-accent :is(.rt-TextFieldRoot, .rt-TextFieldInput, .rt-TextAreaInput) { font-size: 14px; line-height: 20px; }
+}
+.plan-card {
+  position: relative; display: flex; flex-direction: column; cursor: pointer; padding: 28px;
+  background: #101218; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+:is(.plan-card, .plan-accent)[data-accent="violet"] { --plan: var(--violet-9); --plan-soft: var(--violet-a3); --plan-line: var(--violet-a6); --plan-text: var(--violet-11); }
+:is(.plan-card, .plan-accent)[data-accent="cyan"] { --plan: var(--cyan-9); --plan-soft: var(--cyan-a3); --plan-line: var(--cyan-a6); --plan-text: var(--cyan-11); --plan-on: #04161a; }
+:is(.plan-card, .plan-accent)[data-accent="green"] { --plan: var(--green-9); --plan-soft: var(--green-a3); --plan-line: var(--green-a6); --plan-text: var(--green-11); --plan-on: #06170d; }
+.plan-card:hover { border-color: rgba(255, 255, 255, 0.2); }
 .plan-card[data-selected] {
-  border-color: color-mix(in srgb, var(--plan) 75%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--plan) 35%, transparent),
-    0 0 28px -4px color-mix(in srgb, var(--plan) 45%, transparent),
-    0 0 80px -20px color-mix(in srgb, var(--plan) 55%, transparent);
+  border-color: color-mix(in srgb, var(--plan) 70%, transparent);
+  box-shadow: 0 16px 48px -24px color-mix(in srgb, var(--plan) 60%, transparent);
 }
 .plan-icon {
   flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px;
   color: var(--plan-text); background: var(--plan-soft); border: 1px solid var(--plan-line);
 }
 .plan-icon svg { width: 22px; height: 22px; }
-.plan-check { color: var(--plan-text); }
-/* an in-game reward linked to Wowhead, in its quality colour */
-.reward-link { color: #c98bff; font-weight: 600; text-underline-offset: 3px; }
-.reward-link[data-quality="rare"] { color: #4da3ff; }
-.reward-link[data-quality="achievement"] { color: #ffd36b; }
-.reward-link[data-quality="currency"] { color: #fff; }
-.reward-link:hover { text-decoration: underline; }
-.reward-link img { display: inline-block; vertical-align: -4px; margin-right: 6px; border-radius: 4px; }
-.elite-set { display: block; cursor: pointer; border-radius: 6px; border: 1px solid rgba(201, 139, 255, 0.45); transition: border-color 0.15s, box-shadow 0.15s; }
-.elite-set img { display: block; border-radius: 5px; }
-.elite-set:hover, .elite-set:focus-visible { border-color: #c98bff; box-shadow: 0 0 14px -2px rgba(201, 139, 255, 0.7); }
-.plan-toggle { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.plan-check { flex: none; width: 16px; height: 16px; margin-top: 4px; color: var(--plan-text); }
+.plan-toggle { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
 .plan-toggle > * {
-  flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid transparent;
-  font-size: 14px; font-weight: 500; text-align: center; color: rgba(255, 255, 255, 0.75);
+  padding: 5px 12px; border-radius: 6px; border: 1px solid transparent;
+  font-size: 14px; font-weight: 500; text-align: center; color: rgba(255, 255, 255, 0.7);
 }
 .plan-toggle > button { cursor: pointer; transition: background-color 0.15s, color 0.15s; }
 .plan-toggle > button:hover { color: #fff; }
-.plan-toggle > button[aria-checked="true"] { color: #fff; background: var(--plan-soft); border-color: var(--plan-line); }
+.plan-toggle > button[aria-pressed="true"] { color: #fff; background: var(--plan-soft); border-color: var(--plan-line); }
 .plan-toggle > button:focus-visible { outline: 2px solid var(--plan); outline-offset: 1px; }
-/* one-click target ratings under the guaranteed-rating slider; outside a plan card they use the accent colour */
-.rating-milestone {
-  padding: 6px 4px; border-radius: 8px; font-size: 12px; line-height: 1.35; text-align: center; cursor: pointer;
-  color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: background-color 0.15s, border-color 0.15s;
+/* three narrow columns on tablets: keep the price and its switch on one line */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .plan-card { padding: 22px; }
+  .plan-toggle > * { padding-inline: 8px; }
 }
-.rating-milestone:hover { background: rgba(255, 255, 255, 0.09); }
-.rating-milestone[aria-pressed="true"] {
-  color: #fff; background: var(--plan-soft, var(--accent-a4)); border-color: var(--plan-line, var(--accent-a7));
-}
-.rating-milestone:focus-visible { outline: 2px solid var(--plan, var(--accent-9)); outline-offset: 1px; }
+/* solid on the selected card, quiet on the others, so one action stands out at a time */
 .plan-cta {
-  display: block; text-align: center; padding: 11px 16px; border-radius: 8px; font-weight: 600; font-size: 16px;
-  color: var(--plan-on); background: var(--plan); transition: filter 0.15s;
+  display: block; text-align: center; padding: 11px 16px; border-radius: 8px; font-weight: 600; font-size: 15px;
+  color: #fff; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: background-color 0.15s, filter 0.15s;
 }
-.plan-cta:hover { filter: brightness(1.1); }
+.plan-cta:hover { background: rgba(255, 255, 255, 0.12); }
+.plan-card[data-selected] .plan-cta { color: var(--plan-on); background: var(--plan); border-color: transparent; }
+.plan-card[data-selected] .plan-cta:hover { filter: brightness(1.1); }
 .plan-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .plan-card, .plan-card:hover { transition: none; transform: none; }
+  .plan-card, .plan-cta { transition: none; }
 }

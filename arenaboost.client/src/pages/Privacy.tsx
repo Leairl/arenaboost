@@ -5,16 +5,17 @@ export default function Privacy() {
   const b = business;
   return (
     <LegalPage eyebrow="Legal" title="Privacy policy"
-      intro={<>What we collect, why, and who sees it. {b.legalName} is responsible for your data.</>}>
+      intro={<>What we collect, why, and who sees it. {b.legalName}, based in {b.location}, is responsible for your data.</>}>
       <LegalSection title="What we collect">
         <ul>
           <li><strong>Account:</strong> your email, display name, a securely hashed password (we can't read it), your role and, if you add them, your Discord ID and the advertiser who referred you.</li>
           <li><strong>Tickets:</strong> the service, rating or hours, price, your Discord ID, the link to your character, notes, messages on the ticket, and your review if you leave one.</li>
           <li><strong>Payments:</strong> Stripe handles your card or bank account. We keep the Stripe payment reference, the amount, any refund, and what Stripe tells us about the payment: the cardholder's name and email, the card brand, last four digits and country (or the bank account's last four digits), and whether 3D Secure verified it.</li>
           <li><strong>Matchmaking:</strong> if you subscribe, your subscription's status and renewal date and its Stripe references, and what you ask staff for: the bracket, your character, your notes, a link to your game recording for a VOD review, and our reply.</li>
-          <li><strong>Coaching agreement and ticket records:</strong> the agreement you sign before your first session (the text, the name you typed, when, your IP address and browser), the sessions your coach logs and whether you confirmed them, and a log of actions on your ticket (such as paying, signing and opening the ticket page) with the time, IP address and browser. We keep these to show the service was ordered and delivered if a payment is disputed.</li>
+          <li><strong>Coaching agreement and ticket records:</strong> the agreement you sign when you pay (the text, the name you typed, when, your IP address and browser), the sessions your coach logs (date, length, what was covered, and proof such as a recording link or the Discord record) and whether you confirmed them, and a log of actions on your ticket (such as paying, signing and opening the ticket page) with the time, IP address and browser. We keep these to show the service was ordered and delivered if a payment is disputed.</li>
           <li><strong>Coach and advertiser applications:</strong> if you apply to work with us, what you tell us (Rank 1 titles, peak rating, characters, experience), your Discord ID, when you accepted our rules, our decision and its note, the Freelance Services contract you sign (the name you typed and when), and who on our staff completed each onboarding step. Coaches' periodic skill tests are recorded with the date, the result and a note.</li>
           <li><strong>Identity check:</strong> to finish onboarding, coaches and advertisers show our staff a government-issued ID and a selfie. The site doesn't store those images: we record only that your identity was checked, when, by whom, and a short note on how.</li>
+          <li><strong>Payout accounts:</strong> coaches and advertisers are paid through their own Stripe account. They give Stripe their identity and bank details directly, and we never receive them. We keep the Stripe account's ID, whether Stripe can pay it, and a record of each payout (the ticket, the amount and when it was sent). When an account is created we give Stripe the person's email address.</li>
           <li><strong>Technical:</strong> a sign-in cookie, and server logs that include IP addresses, kept to run and protect the site.</li>
         </ul>
       </LegalSection>
@@ -36,7 +37,7 @@ export default function Privacy() {
           <li><strong>Our admins</strong> see tickets, accounts, Matchmaking requests and applications to run the service.</li>
           <li><strong>Your coach</strong> sees your ticket details, character link and Discord ID once approved for your ticket.</li>
           <li><strong>The advertiser</strong> who referred you or opened your ticket sees that ticket and its messages.</li>
-          <li><strong>Stripe</strong> processes payments; if you dispute a payment, we send Stripe (and through it your bank) the agreement and ticket records. <strong>Discord</strong> receives Discord IDs when our bot sets up your ticket's channel.</li>
+          <li><strong>Stripe</strong> processes payments and pays coaches and advertisers; if you dispute a payment, we send Stripe (and through it your bank) the agreement and ticket records. <strong>Discord</strong> receives Discord IDs when our bot sets up your ticket's channel.</li>
           <li><strong>Amazon Web Services</strong> hosts the site and its database in the United States. <strong>Cloudflare</strong> sits in front of the site to deliver it and protect it from attacks, so it handles every request, including your IP address. <strong>Resend</strong> delivers our emails. Each only processes data to provide that service to us.</li>
           <li>Anyone you give your ticket's tracking link to can see that ticket, so keep it private.</li>
           <li>Reviews you post are public, with your name.</li>
@@ -44,7 +45,7 @@ export default function Privacy() {
       </LegalSection>
 
       <LegalSection title="Cookies">
-        <p>We use one cookie, to keep you signed in. Cloudflare may also set a security cookie to tell people from bots. Both are needed for the site to work, so there's nothing to opt out of. Item icons on the order page load from Wowhead's image server, which sees your IP address when they do. The 3D armor preview loads a script library from jQuery's server in the same way. No tracking or advertising cookies.</p>
+        <p>We use one cookie, to keep you signed in. Cloudflare may also set a security cookie to tell people from bots. Both are needed for the site to work, so there's nothing to opt out of. No tracking or advertising cookies.</p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">
@@ -53,7 +54,7 @@ export default function Privacy() {
           email, name and Discord ID are wiped straight away, and your messages and reviews stay without your name.
           So are the details of your Matchmaking requests and what you wrote in an application; the signed name on a
           contract is replaced, while the dates of decisions, onboarding steps and skill tests are kept.
-          Tickets, payment records, signed agreements and ticket records for as long as the law requires
+          Tickets, payment and payout records, signed agreements and ticket records for as long as the law requires
           for accounting (usually several years), and at least as long as a payment can be disputed. Server logs for a short time unless needed to look into abuse.
         </p>
         <p>We keep backups of the database for up to 14 days, so deleted data is gone from them within two weeks.</p>

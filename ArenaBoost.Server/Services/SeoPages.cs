@@ -19,23 +19,23 @@ public static partial class SeoPages
     private static readonly Dictionary<string, Page> Public = new()
     {
         ["/"] = new("WoW Arena Coaching for 2v2 & 3v3 | ConquestCoaching",
-            "WoW arena coaching from AWC competitors and multi-Rank 1 players: 2v2 and 3v3 coaching, " +
-            "guaranteed rating to Duelist and Elite, and Gladiator pilots."),
+            "WoW arena coaching from AWC competitors and multi-Rank 1 players. Live 2v2 and 3v3 sessions where " +
+            "your coach plays alongside you, and one-on-one reviews of your games."),
         ["/matchmaking"] = new("WoW Arena Matchmaking: 2v2 & 3v3 Partners | ConquestCoaching",
-            "A monthly subscription for finding arena partners: we match you with players at your level, set up the session, " +
-            "and a pro reviews one of your games each month."),
+            "A monthly subscription for finding arena partners: we introduce you to players at your level, help set up the session, " +
+            "and a pro goes through your recorded games with you on a live call each month. NA accounts only."),
         ["/apply/coach"] = new("Become a WoW Arena Coach | ConquestCoaching",
             "Coach World of Warcraft arena with ConquestCoaching. Multiple Rank 1 titles required. Apply online; we reply within 1 to 3 business days."),
         ["/apply/advertiser"] = new("Become a ConquestCoaching Advertiser",
             "Bring customers to ConquestCoaching and earn a share of every ticket you open or refer. Apply online."),
         ["/policy"] = new("Service Policy | ConquestCoaching",
-            "How ConquestCoaching works: what you can expect, how guaranteed rating is priced, cancellations and refunds, and the risks to know before you buy."),
+            "How ConquestCoaching works: what each service includes, how sessions are delivered, cancellation and refunds, and account safety."),
         ["/terms"] = new("Terms of Use | ConquestCoaching", "The rules for using ConquestCoaching."),
         ["/privacy"] = new("Privacy Policy | ConquestCoaching", "What ConquestCoaching collects, why, who sees it, and how long we keep it."),
     };
 
     // every other page the app has: served, but kept out of search results
-    [GeneratedRegex(@"^/(order|tickets|advertiser|coach|admin(/tickets/[^/]+/evidence)?|profile|apply/[^/]+|review/[^/]+|track(/[^/]+)?|" +
+    [GeneratedRegex(@"^/(order|tickets|advertiser|coach|admin(/tickets/[^/]+/evidence)?|payouts|profile|apply/[^/]+|review/[^/]+|track(/[^/]+)?|" +
                     @"confirm-email|forgot-password|reset-password|delete-account|signin|signup)$", RegexOptions.IgnoreCase)]
     private static partial Regex PrivatePage();
 

@@ -11,12 +11,15 @@ import EarningsCards from "./EarningsCards";
 import PageHeader from "../components/PageHeader";
 import Paginator from "../components/Paginator";
 import { usePage } from "../hooks/usePage";
+import { useMyPayouts } from "../hooks/useMyPayouts";
+import PayoutSetupCard from "../components/PayoutSetupCard";
 
 export default function Advertiser() {
   const { can } = useAuth();
   const [data, setData] = useState<AdvertiserDashboardDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pager = usePage(data?.tickets);
+  const payouts = useMyPayouts(can(P.earningsView));
 
   useEffect(() => {
     ticketBoardClient.advertiser().then(setData).catch((e) => setError(errorMessage(e)));
@@ -33,6 +36,7 @@ export default function Advertiser() {
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       {!data && !error && <Text color="gray">Loading…</Text>}
 
+      <PayoutSetupCard payouts={payouts} />
       {data && (
         <>
           {data.earnings && <EarningsCards earnings={data.earnings} />}
@@ -86,7 +90,7 @@ export default function Advertiser() {
             <Paginator page={pager.page} pageSize={pager.pageSize} total={pager.total} onChange={pager.setPage} />
             </>
           )}
-          <Text size="1" color="gray">Open a ticket to message its customer.</Text>
+          <Text size="1" color="gray">Open a ticket to message its customer.{data.earnings && " Until a ticket is completed, what you earn is an estimate before Stripe's fee."}</Text>
         </>
       )}
     </Flex>

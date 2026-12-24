@@ -25,14 +25,15 @@ public class MatchmakingController(
     public Task<ActionResult<MatchmakingDto>> Mine() =>
         Run<MatchmakingDto>(async () => Ok(await matchmaking.Mine(MyId(), await IsStaff())), "load your matchmaking");
 
-    // starts Stripe Checkout for the monthly subscription and returns the page to send the user to
+    // starts Stripe Checkout for the monthly subscription and returns the page to send the user to;
+    // the ticked boxes: the service policy (and that the account is NA), and the cancellation and refund policy with the monthly charge
     [HttpPost("Subscribe")]
     [HasPermission(Permissions.MatchmakingUse)]
-    public Task<ActionResult<CheckoutDto>> Subscribe() =>
+    public Task<ActionResult<CheckoutDto>> Subscribe(bool acceptPolicy, bool acceptRefunds) =>
         Run<CheckoutDto>(async () =>
         {
             var me = await accounts.Get(User) ?? throw new AccountException("Please sign in again.");
-            return Ok(new CheckoutDto { Url = await membership.StartCheckout(me, $"{Request.Scheme}://{Request.Host}") });
+            return Ok(new CheckoutDto { Url = await membership.StartCheckout(me, acceptPolicy, acceptRefunds, $"{Request.Scheme}://{Request.Host}") });
         }, "start a matchmaking subscription");
 
     // back from Stripe: checks the payment, so the subscription starts even if the webhook is slow

@@ -59,7 +59,7 @@ export default function AdminMatchmakingSettings() {
             {saved && <Text size="2" color="green">Saved</Text>}
           </Flex>
           <Text as="p" size="1" color="gray" mt="2">
-            Subscribers get partners you find for them, sessions you set up, and one VOD review a month. A new price applies to new subscribers; current subscribers keep theirs until they cancel. Taking it off sale hides it from the services list and stops new subscriptions; current subscribers keep theirs.
+            Subscribers get partners you find for them, sessions you set up, and one live VOD review call a month. A new price applies to new subscribers; current subscribers keep theirs until they cancel. Taking it off sale hides it from the services list and stops new subscriptions; current subscribers keep theirs.
           </Text>
         </form>
       )}

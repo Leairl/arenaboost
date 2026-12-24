@@ -7,7 +7,7 @@ export default function AuthShell({ title, subtitle, children }: { title: string
     <div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl border border-white/10 md:grid-cols-2">
       <div className="hero-bg hidden md:flex flex-col justify-start p-10">
         <div className="relative">
-          <div className="display text-5xl text-white">Your rating,<br /><span style={{ color: "#ffd36b" }}>raised.</span></div>
+          <div className="display text-5xl text-white">Your game,<br /><span style={{ color: "#ffd36b" }}>sharpened.</span></div>
         </div>
       </div>
       <div className="bg-[#0e1016] p-8 md:p-10">

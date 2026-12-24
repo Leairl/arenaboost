@@ -1,15 +1,10 @@
-import { useEffect, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import type { ReactNode } from "react";
 import { Callout } from "@radix-ui/themes";
 import PageHeader from "./PageHeader";
 import { business } from "../legal/business";
 
 // shared layout for the terms and privacy pages
 export function LegalPage({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro: ReactNode; children: ReactNode }) {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [hash]);
   const placeholders = Object.values(business).some((v) => v.startsWith("["));
   return (
     <div className="max-w-3xl">

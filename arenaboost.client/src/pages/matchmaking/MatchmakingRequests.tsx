@@ -1,15 +1,32 @@
 import { useState, type FormEvent } from "react";
-import { Badge, Button, Callout, Flex, SegmentedControl, Text, TextArea, TextField } from "@radix-ui/themes";
-import type { ArenaBracket, MatchmakingDto, MatchmakingKind, MatchmakingRequestDto } from "../../clients/ArenaBoost";
+import { Badge, Button, Callout, Text, TextArea, TextField } from "@radix-ui/themes";
+import type { MatchmakingDto, MatchmakingKind, MatchmakingRequestDto } from "../../clients/ArenaBoost";
 import { errorMessage, matchmakingClient } from "../../api";
-import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel } from "../../matchmaking";
+import { matchmakingStatusColor, matchmakingStatusLabel, requestTitle } from "../../matchmaking";
+import { SOFT } from "../../components/bookingPanel";
+import { Row } from "../../components/bookingForm";
 import { timeAgo } from "../../timeAgo";
 
-// a subscriber asks us for partners (we set up the session) or sends a VOD for a pro to review
-export function RequestForm({ data, onChange }: { data: MatchmakingDto; onChange: (d: MatchmakingDto) => void }) {
-  const [kind, setKind] = useState<MatchmakingKind>("Session");
-  const [bracket, setBracket] = useState<ArenaBracket>("ThreeVsThree");
+// a subscription covers both, so both are here at once: partners (we set up the session) and a live VOD review with a pro
+export function RequestForms({ data, onChange }: { data: MatchmakingDto; onChange: (d: MatchmakingDto) => void }) {
+  // the same character for both, typed once
   const [character, setCharacter] = useState("");
+  const shared = { data, onChange, character, setCharacter };
+  return (
+    <>
+      <RequestForm kind="Session" {...shared} />
+      <div className="mt-8"><RequestForm kind="VodReview" {...shared} /></div>
+    </>
+  );
+}
+
+function RequestForm({ kind, data, onChange, character, setCharacter }: {
+  kind: MatchmakingKind;
+  data: MatchmakingDto;
+  onChange: (d: MatchmakingDto) => void;
+  character: string;
+  setCharacter: (v: string) => void;
+}) {
   const [details, setDetails] = useState("");
   const [vodUrl, setVodUrl] = useState("");
   const [saving, setSaving] = useState(false);
@@ -24,7 +41,7 @@ export function RequestForm({ data, onChange }: { data: MatchmakingDto; onChange
     setError(null);
     setSaving(true);
     try {
-      onChange(await matchmakingClient.sendRequest({ kind, bracket, character, details, vodUrl: vod ? vodUrl : undefined }));
+      onChange(await matchmakingClient.sendRequest({ kind, character, details, vodUrl: vod ? vodUrl : undefined }));
       setDetails("");
       setVodUrl("");
       setSent(true);
@@ -37,60 +54,49 @@ export function RequestForm({ data, onChange }: { data: MatchmakingDto; onChange
 
   return (
     <form onSubmit={submit}>
-      <Flex direction="column" gap="4">
-        <SegmentedControl.Root value={kind} onValueChange={(v) => { setKind(v as MatchmakingKind); setSent(false); setError(null); }}>
-          <SegmentedControl.Item value="Session">Find me partners</SegmentedControl.Item>
-          <SegmentedControl.Item value="VodReview">VOD review ({data.vodReviewsLeft} left)</SegmentedControl.Item>
-        </SegmentedControl.Root>
-        <Text size="2" color="gray">
+      <div className="pb-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-white">{vod ? "VOD review" : "Find partners"}</h2>
+          {vod && <span className="text-[13px] text-white/60">{data.vodReviewsLeft} left this month</span>}
+        </div>
+        <p className="mt-1 text-sm leading-6 text-white/65 text-pretty">
           {vod
-            ? <>Send a recording of your games and one of our pros reviews it. One review each month{renews && !data.exempt ? <>; your next one comes on {renews}</> : null}.</>
-            : "Tell us when you can play and what you're after. We pick partners from our player directory at your skill level and set up the session with you on Discord."}
-        </Text>
+            ? <>Go through a recording of your games with one of our pros on a live Discord call. One call each month{renews && !data.exempt ? <>; your next one comes on {renews}</> : null}.</>
+            : "We pick partners at your skill level and set up the session with you on Discord."}
+        </p>
+      </div>
+      <Row label="Character">
+        <TextField.Root {...SOFT} required minLength={3} maxLength={120} value={character} onChange={(e) => setCharacter(e.target.value)}
+          placeholder="Name-Realm, class, and rating" />
+      </Row>
+      {vod && (
+        <Row label="Recording link">
+          <TextField.Root {...SOFT} type="url" required maxLength={300} value={vodUrl} onChange={(e) => setVodUrl(e.target.value)}
+            placeholder="YouTube, Twitch, or Google Drive URL" />
+        </Row>
+      )}
+      <Row label={vod ? "Focus and availability" : "Details"}>
+        <TextArea {...SOFT} required minLength={5} maxLength={1000} rows={3} value={details} onChange={(e) => setDetails(e.target.value)}
+          placeholder={vod ? "What you want to improve, and when you're free for the call" : "Bracket, availability, goals, and preferred partner classes"} />
+      </Row>
 
-        <Flex gap="3" wrap="wrap" align="end">
-          <div className="flex flex-col gap-1">
-            <Text size="2" weight="medium">Bracket</Text>
-            <SegmentedControl.Root value={bracket} onValueChange={(v) => setBracket(v as ArenaBracket)}>
-              <SegmentedControl.Item value="TwoVsTwo">2v2</SegmentedControl.Item>
-              <SegmentedControl.Item value="ThreeVsThree">3v3</SegmentedControl.Item>
-            </SegmentedControl.Root>
-          </div>
-          <label className="flex flex-col gap-1 flex-1 min-w-64">
-            <Text size="2" weight="medium">Your character</Text>
-            <TextField.Root required minLength={3} maxLength={120} value={character} onChange={(e) => setCharacter(e.target.value)}
-              placeholder="Name-Realm, spec and class, current rating" />
-          </label>
-        </Flex>
-
-        {vod && (
-          <label className="flex flex-col gap-1">
-            <Text size="2" weight="medium">Link to your VOD</Text>
-            <TextField.Root type="url" required maxLength={300} value={vodUrl} onChange={(e) => setVodUrl(e.target.value)}
-              placeholder="https://youtube.com/…, Twitch or Google Drive" />
-          </label>
-        )}
-        <label className="flex flex-col gap-1">
-          <Text size="2" weight="medium">{vod ? "What should the pro look at?" : "When you play and what you're looking for"}</Text>
-          <TextArea required minLength={5} maxLength={1000} rows={3} value={details} onChange={(e) => setDetails(e.target.value)}
-            placeholder={vod
-              ? "Which games, what went wrong, what you want to improve…"
-              : "Weeknights after 8pm EST, pushing 2100, looking for a resto druid and a fury warrior…"} />
-        </label>
-
+      <div className="flex flex-col gap-4 border-t border-white/10 pt-5">
         {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
         {sent && <Callout.Root color="green"><Callout.Text>Sent. We'll reply here and by email.</Callout.Text></Callout.Root>}
-        <Button type="submit" size="3" className="self-start" disabled={saving || noReviewsLeft}>
-          {saving ? "Sending…" : vod ? "Send for review" : "Ask for partners"}
-        </Button>
-      </Flex>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <Button type="submit" size="3" disabled={saving || noReviewsLeft}>
+            {saving ? "Sending…" : vod ? "Request review call" : "Send request"}
+          </Button>
+          {!sent && <p className="text-[13px] leading-5 text-white/60">We reply here and by email.</p>}
+        </div>
+      </div>
     </form>
   );
 }
 
 export function RequestList({ requests, onChange }: { requests: MatchmakingRequestDto[]; onChange: (d: MatchmakingDto) => void }) {
-  if (!requests.length) return <Text size="2" color="gray">No requests yet. Your requests and our replies show here.</Text>;
-  return <Flex direction="column" gap="2">{requests.map((r) => <RequestCard key={r.id} request={r} onChange={onChange} />)}</Flex>;
+  if (!requests.length) return <Text as="p" size="2" color="gray" className="border-t border-white/10 pt-4">No requests yet. Your requests and our replies show here.</Text>;
+  return <div>{requests.map((r) => <RequestCard key={r.id} request={r} onChange={onChange} />)}</div>;
 }
 
 function RequestCard({ request: r, onChange }: { request: MatchmakingRequestDto; onChange: (d: MatchmakingDto) => void }) {
@@ -106,26 +112,24 @@ function RequestCard({ request: r, onChange }: { request: MatchmakingRequestDto;
     }
   }
   return (
-    <div className="rounded-md bg-white/5 px-4 py-3">
-      <Flex justify="between" align="center" gap="2" wrap="wrap">
-        <Flex align="center" gap="2" wrap="wrap">
-          <Badge color={matchmakingStatusColor[r.status!]}>{matchmakingStatusLabel[r.status!]}</Badge>
-          <Text size="2" weight="medium">{matchmakingKindLabel[r.kind!]} · {bracketLabel[r.bracket!]}</Text>
-          {r.character && <Text size="1" color="gray">{r.character}</Text>}
-        </Flex>
-        <Flex align="center" gap="3">
-          <Text size="1" color="gray">{timeAgo(r.createdAt)}</Text>
-          {r.status === "Open" && <Button size="1" variant="ghost" color="gray" disabled={busy} onClick={cancel}>Cancel</Button>}
-        </Flex>
-      </Flex>
-      <Text as="p" size="2" color="gray" mt="1" className="whitespace-pre-line">{r.details}</Text>
-      {r.vodUrl && <Text as="p" size="1" mt="1"><a className="underline" href={r.vodUrl} target="_blank" rel="noopener noreferrer">{r.vodUrl}</a></Text>}
+    <article className="min-w-0 border-t border-white/10 py-4 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-sm font-medium text-white">{requestTitle(r)}</h3>
+        <Badge color={matchmakingStatusColor[r.status!]}>{matchmakingStatusLabel[r.status!]}</Badge>
+        <span className="ml-auto text-xs text-white/55">{timeAgo(r.createdAt)}</span>
+      </div>
+      {r.character && <p className="mt-1 text-[13px] leading-5 text-white/55 break-words">{r.character}</p>}
+      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-white/80 break-words">{r.details}</p>
+      {r.vodUrl && <p className="mt-1 text-[13px] leading-5 break-all text-white/70"><a className="underline" href={r.vodUrl} target="_blank" rel="noopener noreferrer">{r.vodUrl}</a></p>}
       {r.staffReply && (
-        <div className="mt-2 rounded-md border border-emerald-400/25 bg-emerald-400/5 px-3 py-2">
-          <Text as="div" size="1" weight="bold" color="green" mb="1">Our reply</Text>
-          <Text as="p" size="2" className="whitespace-pre-line">{r.staffReply}</Text>
+        <div className="mt-3 border-l-2 pl-3" style={{ borderColor: "var(--accent-8)" }}>
+          <p className="text-[13px] font-medium leading-5" style={{ color: "var(--accent-11)" }}>Our reply</p>
+          <p className="mt-0.5 whitespace-pre-line text-sm leading-6 text-white/90 break-words">{r.staffReply}</p>
         </div>
       )}
-    </div>
+      {r.status === "Open" && (
+        <Button mt="3" size="1" variant="soft" color="gray" disabled={busy} onClick={cancel}>Cancel request</Button>
+      )}
+    </article>
   );
 }

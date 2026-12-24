@@ -18,6 +18,7 @@ public static class Permissions
     public const string TicketsViewAssigned = "tickets.view_assigned";
     public const string EarningsView = "earnings.view";
     public const string AdminTickets = "admin.tickets";
+    public const string AdminCustomTickets = "admin.custom_tickets";
     public const string AdminServices = "admin.services";
     public const string AdminUsers = "admin.users";
     public const string AdminRoles = "admin.roles";
@@ -37,6 +38,7 @@ public static class Permissions
         new(TicketsViewAssigned, "Coaching", "See tickets you're assigned to coach"),
         new(EarningsView, "Earnings", "See what you earn per ticket and in total"),
         new(AdminTickets, "Admin", "See every ticket, change status, approve coach requests"),
+        new(AdminCustomTickets, "Admin", "Open a custom ticket for a customer at a price you set, and earn all of it"),
         new(AdminServices, "Admin", "Add and edit services"),
         new(AdminUsers, "Admin", "Change users' roles and decide role requests"),
         new(AdminRoles, "Admin", "Change which permissions each role has"),

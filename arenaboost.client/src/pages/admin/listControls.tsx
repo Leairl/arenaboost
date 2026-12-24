@@ -8,10 +8,12 @@ export function KindFilterControl({ value, onChange }: { value: KindFilter; onCh
     <SegmentedControl.Root size="1" value={value} onValueChange={(v) => onChange(v as KindFilter)}>
       <SegmentedControl.Item value="all">All</SegmentedControl.Item>
       <SegmentedControl.Item value="Hourly">Hourly</SegmentedControl.Item>
-      <SegmentedControl.Item value="GuaranteedRating">Guaranteed</SegmentedControl.Item>
-      <SegmentedControl.Item value="Pilot">Pilot</SegmentedControl.Item>
-      <SegmentedControl.Item value="Title">Road to title</SegmentedControl.Item>
       <SegmentedControl.Item value="VodReview">VOD review</SegmentedControl.Item>
+      <SegmentedControl.Item value="Custom">Custom</SegmentedControl.Item>
+      {/* retired kinds: only old tickets and services have them */}
+      <SegmentedControl.Item value="GuaranteedRating">Guaranteed (old)</SegmentedControl.Item>
+      <SegmentedControl.Item value="Pilot">Pilot (old)</SegmentedControl.Item>
+      <SegmentedControl.Item value="Title">Title (old)</SegmentedControl.Item>
     </SegmentedControl.Root>
   );
 }

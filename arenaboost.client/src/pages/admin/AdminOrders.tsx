@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { Badge, Button, Callout, Card, Checkbox, Code, Dialog, Flex, Link, Select, Table, Text, TextArea, TextField } from "@radix-ui/themes";
-import type { AdminOrderDto, AdminOrderPageDto, AdminOrderSummaryDto, OrderStatus, TicketSort } from "../../clients/ArenaBoost";
+import type { TicketCoachDto, AdminOrderDto, AdminOrderPageDto, AdminOrderSummaryDto, OrderStatus, TicketSort } from "../../clients/ArenaBoost";
 import { adminClient, errorMessage, formatPrice } from "../../api";
 import { orderStatuses, statusColor, statusLabel } from "../../orderStatus";
-import { describeTicket, formatDate, kindLabel, timeGuarantee } from "../../tickets";
+import { useAuth } from "../../auth/context";
+import { P } from "../../permissions";
+import { describeTicket, formatDate, formatMinutes, kindLabel, timeGuarantee } from "../../tickets";
 import Paginator from "../../components/Paginator";
 import UnreadBadge from "../../components/UnreadBadge";
 import TicketMessages from "../TicketMessages";
 import { Field, Money, Section } from "../../components/TicketParts";
+import { CompletePanel, PayoutsSection } from "./TicketPayouts";
 import { KindFilterControl, PriceHeader } from "./listControls";
 import type { KindFilter, PriceSort } from "./listSort";
 
@@ -17,6 +20,7 @@ const serverSort: Record<PriceSort, TicketSort> = { none: "Newest", desc: "Price
 
 // every ticket, in one section per status; each section pages through its tickets 50 at a time on the server
 export default function AdminOrders() {
+  const { can } = useAuth();
   const [filter, setFilter] = useState<OrderStatus | "all">("all");
   const [kind, setKind] = useState<KindFilter>("all");
   const [sort, setSort] = useState<PriceSort>("none");
@@ -64,6 +68,9 @@ export default function AdminOrders() {
         </Select.Root>
         <KindFilterControl value={kind} onChange={setKind} />
         <Button variant="soft" size="1" onClick={refresh}>Refresh</Button>
+        {can(P.adminCustomTickets) && (
+          <Button asChild size="1"><RouterLink to="/order?for=customer&custom=1">New custom ticket</RouterLink></Button>
+        )}
       </Flex>
 
       {(!!summary?.pendingRefundRequests || refundsOnly) && (
@@ -90,7 +97,7 @@ export default function AdminOrders() {
             </Card>
           ))}
           <Text size="1" color="gray" className="self-end">
-            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kindLabel[kind]} only)`}.
+            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kindLabel[kind]} only)`}. Earnings are before Stripe's fees.
           </Text>
         </Flex>
       )}
@@ -208,9 +215,10 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
                 </Table.Cell>
                 <Table.Cell>
                   {o.coachFinishedAt && o.status === "InProgress" && <Badge color="blue" mb="1">Coach finished</Badge>}
-                  {o.status === "Open" && o.paidAt && !o.agreementSignedAt && <Badge color="gray" mb="1">Agreement unsigned</Badge>}
-                  {o.boosterName ?? (pending > 0
+                  {o.boosterName && <Text as="div">{o.boosterName}</Text>}
+                  {missingCoaches(o) > 0 && (pending > 0
                     ? <Badge color="amber">{pending} request{pending === 1 ? "" : "s"}</Badge>
+                    : o.boosterName ? <Badge color="gray">Needs a second coach</Badge>
                     : <Text color="gray">—</Text>)}
                 </Table.Cell>
                 <Table.Cell>
@@ -269,10 +277,13 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         </div>
         <Flex direction="column" gap="1" align="end">
           <Text size="1" color="gray" className="uppercase tracking-wider">Status</Text>
-          <Select.Root value={order.status} onValueChange={(v) => changeStatus(v as OrderStatus)} disabled={busy}>
+          <Select.Root value={order.status} onValueChange={(v) => changeStatus(v as OrderStatus)}
+            disabled={busy || (order.status === "Completed" && !!order.payouts?.length)}>
             <Select.Trigger color={order.status ? statusColor[order.status] : undefined} variant="soft" />
             <Select.Content>
-              {orderStatuses.map((s) => <Select.Item key={s} value={s}>{statusLabel[s]}</Select.Item>)}
+              {/* a ticket that pays out is completed with its own button, which sends the money */}
+              {orderStatuses.filter((s) => s !== "Completed" || !order.paysOut || order.status === s)
+                .map((s) => <Select.Item key={s} value={s}>{statusLabel[s]}</Select.Item>)}
             </Select.Content>
           </Select.Root>
         </Flex>
@@ -285,7 +296,9 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
 
       {order.disputeStatus && <DisputeBanner order={order} />}
 
-      {order.coachFinishedAt && order.status === "InProgress" && (
+      {order.paysOut && order.status === "InProgress" && <CompletePanel order={order} busy={busy} onDone={onChange} />}
+
+      {!order.paysOut && order.coachFinishedAt && order.status === "InProgress" && (
         <Callout.Root color="blue">
           <Flex align="center" justify="between" gap="3" wrap="wrap" width="100%">
             <Callout.Text>
@@ -307,9 +320,14 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           <Text size="1" color="gray" ml="2">{order.buyerName ? "has an account" : "no account"}</Text>
         </Field>
         <Field label="Discord"><Code variant="ghost" size="2">{order.discordId}</Code></Field>
-        <Field label="Character">
-          <Link href={order.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">{order.characterUrl}</Link>
-        </Field>
+        {order.customDescription && (
+          <Field label="What was sold"><span className="whitespace-pre-wrap">{order.customDescription}</span></Field>
+        )}
+        {order.characterUrl && (
+          <Field label="Character">
+            <Link href={order.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">{order.characterUrl}</Link>
+          </Field>
+        )}
         {order.notes && <Field label="Notes"><span className="whitespace-pre-wrap">{order.notes}</span></Field>}
         <Field label="Ticket page">
           <RouterLink className="underline" to={`/track/${order.trackingCode}`}>See it as the customer does</RouterLink>
@@ -326,11 +344,14 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
             </>
           )}
           <Money label="Customer pays" value={order.quotedPrice} strong />
+          {!order.money && <>
           <div className="border-t border-white/10 my-1" />
-          <Money label="Coach" value={order.boosterEarning} />
+          {order.paysOut && <Text size="1" color="gray">Estimated split, before Stripe's fee</Text>}
+          <Money label={order.isCustom ? "Whoever opened it (full price)" : order.coachCount === 2 ? "Coaches (half each)" : "Coach"} value={order.boosterEarning} />
           <Money label={order.advertiserName ? `Advertiser · ${order.advertiserName}` : "Advertiser · none (came directly)"}
             value={order.advertiserEarning} muted={!order.advertiserName} />
           {!!order.siteEarning && <Money label="Site" value={order.siteEarning} />}
+          </>}
           {!!order.refundedAmount && (
             <>
               <div className="border-t border-white/10 my-1" />
@@ -355,7 +376,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           {order.billingName && <Field label="Cardholder">{order.billingName}</Field>}
           <Field label="Policy">
             {order.policyAcceptedAt
-              ? <>Accepted {formatDate(order.policyAcceptedAt)} <Text color="gray">(version {order.policyVersion})</Text></>
+              ? <>Accepted {formatDate(order.policyAcceptedAt)} <Text color="gray">(version {order.policyVersion}{order.refundTermsAcceptedAt && ", refund terms ticked separately"})</Text></>
               : <Text color="gray">Not accepted yet</Text>}
           </Field>
         </div>
@@ -363,14 +384,9 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         {order.stripePaymentIntentId && left > 0 && <RefundPanel order={order} busy={busy} run={run} />}
       </Section>
 
+      <PayoutsSection order={order} busy={busy} run={run} />
+
       <Section title="Coach">
-        {order.paidAt && !order.agreementSignedAt && !order.boosterName && order.status === "Open" && (
-          <Callout.Root color="amber" size="1" mb="3">
-            <Callout.Text>
-              Waiting for the customer to sign the coaching agreement on their ticket page. A coach can be approved after that.
-            </Callout.Text>
-          </Callout.Root>
-        )}
         {order.agreementSignedAt && (
           <Field label="Agreement">
             <Badge color="green">Signed</Badge> <Text size="2" color="gray">by {order.agreementSignedName}, {formatDate(order.agreementSignedAt)}</Text>
@@ -378,9 +394,8 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         )}
         {order.boosterName ? (
           <Flex direction="column" gap="2">
-            <Field label="Coach">{order.boosterName}</Field>
-            <Field label="Discord"><Code variant="ghost" size="2">{order.boosterDiscordId ?? "not set"}</Code></Field>
-            <Field label="Discord group">
+            {order.coaches?.map((c) => <CoachOnTicket key={c.coachId} order={order} coach={c} busy={busy} run={run} />)}
+            {missingCoaches(order) === 0 && <Field label="Discord group">
               {order.discordGroupReadyAt ? (
                 <Badge color="green">Set up {formatDate(order.discordGroupReadyAt)}</Badge>
               ) : (
@@ -396,14 +411,25 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
                   </Button>
                 </Flex>
               )}
-            </Field>
+            </Field>}
             {order.discordChannelUrl && (
               <Field label="Channel">
                 <Link href={order.discordChannelUrl} target="_blank" rel="noopener noreferrer" size="2">Open in Discord ↗</Link>
               </Field>
             )}
           </Flex>
-        ) : order.requests?.length ? (
+        ) : null}
+        {order.formerCoaches?.map((c) => (
+          <Text key={c.name} as="p" size="2" color="gray" mt="2">
+            {c.name} was taken off on {formatDate(c.removedAt)}{!!c.minutes && ` after ${formatMinutes(c.minutes)}`} and earned {formatPrice(c.amount ?? 0)}.
+          </Text>
+        ))}
+        {order.status === "Open" && order.coachCount === 2 && (
+          <Text as="p" size="2" color="amber" my="2">
+            3v3 takes two coaches. Approve {order.boosterName ? "one more" : "both"} to start the ticket.
+          </Text>
+        )}
+        {missingCoaches(order) === 0 ? null : order.requests?.length ? (
           <Table.Root size="1">
             <Table.Header>
               <Table.Row>
@@ -422,8 +448,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
                   <Table.Cell justify="end">
                     {r.status === "Pending" ? (
                       <Flex gap="2" justify="end">
-                        <Button size="1" disabled={busy || order.status !== "Open" || !order.agreementSignedAt}
-                          title={order.agreementSignedAt ? undefined : "The customer hasn't signed the coaching agreement yet"}
+                        <Button size="1" disabled={busy || order.status !== "Open"}
                           onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: true }))}>Approve</Button>
                         <Button size="1" variant="soft" color="gray" disabled={busy}
                           onClick={() => run(() => adminClient.decideRequest({ requestId: r.id, approve: false }))}>Decline</Button>
@@ -451,6 +476,85 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
       </div>
 
       <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>
+    </Flex>
+  );
+}
+
+// coaches still to be approved: 3v3 takes two
+const missingCoaches = (o: AdminOrderDto) => (o.coachCount ?? 1) - (o.coaches?.length ?? 0);
+
+// one coach on the ticket, what they earn from it, and taking them off
+function CoachOnTicket({ order, coach, busy, run }: {
+  order: AdminOrderDto;
+  coach: TicketCoachDto;
+  busy: boolean;
+  run: (action: () => Promise<AdminOrderDto>) => Promise<void>;
+}) {
+  return (
+    <div className="border-b border-white/10 pb-3">
+      <Field label="Coach">{coach.name}</Field>
+      <Field label="Discord"><Code variant="ghost" size="2">{coach.discordId ?? "not set"}</Code></Field>
+      <Field label="Earns">
+        {formatPrice(coach.share ?? 0)}{order.paysOut && !order.money && <Text color="gray"> before Stripe's fee</Text>}
+        {!!coach.minutesHeld && <Text color="gray"> · {formatMinutes(coach.minutesHeld)} logged so far</Text>}
+      </Field>
+      {order.paysOut && order.status !== "Completed" && order.status !== "Cancelled" && !coach.payoutsReady && (
+        <Field label="Payouts"><Badge color="amber">Stripe setup not finished</Badge></Field>
+      )}
+      {(order.status === "Open" || order.status === "InProgress") && !order.isCustom && (
+        <ChangeCoach order={order} coach={coach} busy={busy} run={run} />
+      )}
+    </div>
+  );
+}
+
+// the customer needs another coach: take this one off, and the ticket goes back to the coaches' board
+function ChangeCoach({ order, coach, busy, run }: {
+  order: AdminOrderDto;
+  coach: TicketCoachDto;
+  busy: boolean;
+  run: (action: () => Promise<AdminOrderDto>) => Promise<void>;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  // only asked for when it can't be worked out from the hours
+  const [amount, setAmount] = useState("");
+  const byHour = coach.completedPay != null;
+  const left = coach.share ?? 0;
+  const amountOk = byHour || (amount !== "" && Number(amount) >= 0 && Number(amount) <= left);
+
+  if (!asking) {
+    return <Button size="1" variant="soft" color="gray" className="self-start" mt="2" onClick={() => setAsking(true)}>Change coach…</Button>;
+  }
+  return (
+    <Flex direction="column" gap="2" mt="2" pt="3" className="border-t border-white/10">
+      <Text size="2" weight="bold">Take {coach.name} off this ticket?</Text>
+      <Text size="2" color="gray" className="text-pretty">
+        The ticket goes back to the coaches' board, and you approve the next coach here. Anyone else who had asked for it is
+        waiting again. Logged sessions stay on record, and the customer and {coach.name} are emailed.
+      </Text>
+      <Text size="2" color="amber" className="text-pretty">
+        {byHour
+          ? <>{coach.name} gets {formatPrice(coach.completedPay ?? 0)} for {formatMinutes(coach.minutesHeld ?? 0)} logged, and
+              the next coach gets the other {formatPrice(left - (coach.completedPay ?? 0))}. Make sure all their sessions are
+              logged first: they can't log any afterwards. Sessions the customer said didn't happen don't count.</>
+          : <>This ticket isn't sold by the hour, so enter what {coach.name} gets for the work they did, up to {formatPrice(left)}. The next coach gets the rest.</>}
+      </Text>
+      {!byHour && (
+        <TextField.Root type="number" min={0} max={left} step="0.01" value={amount} className="w-32" aria-label="What they get"
+          onChange={(e) => setAmount(e.target.value)}><TextField.Slot>$</TextField.Slot></TextField.Root>
+      )}
+      <TextField.Root value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)}
+        aria-label="Reason" placeholder="Reason, for the ticket's record (not shown to the customer)" />
+      <Flex gap="2">
+        <Button size="1" color="red" disabled={busy || reason.trim().length < 3 || !amountOk}
+          onClick={() => run(() => adminClient.removeCoach({
+            trackingCode: order.trackingCode, coachId: coach.coachId, reason: reason.trim(), amount: byHour ? undefined : Number(amount),
+          }))}>
+          Take off the ticket
+        </Button>
+        <Button size="1" variant="soft" color="gray" onClick={() => setAsking(false)}>Keep {coach.name}</Button>
+      </Flex>
     </Flex>
   );
 }
@@ -522,6 +626,8 @@ function RefundPanel({ order, busy, run }: {
   const [amount, setAmount] = useState(left.toFixed(2));
   const [cancel, setCancel] = useState(order.status !== "Cancelled");
 
+  const sent = (order.payouts ?? []).filter((p) => p.status !== "Pending").reduce((n, p) => n + (p.amount ?? 0), 0);
+
   if (left <= 0) {
     return <Text size="2" color="gray">{order.refundedAmount ? "Fully refunded." : "Nothing to refund."}</Text>;
   }
@@ -529,7 +635,7 @@ function RefundPanel({ order, busy, run }: {
   function submit() {
     const value = Number(amount);
     if (!(value > 0) || value > left) return;
-    if (!confirm(`Refund ${formatPrice(value)} to the customer's card through Stripe${cancel ? " and cancel the ticket" : ""}? This can't be undone.`)) return;
+    if (!confirm(`Refund ${formatPrice(value)} to the customer's card through Stripe${cancel ? " and cancel the ticket" : ""}?${sent > 0 ? ` The ${formatPrice(sent)} already paid out isn't taken back.` : ""} This can't be undone.`)) return;
     run(() => adminClient.refundOrder({ trackingCode: order.trackingCode, amount: value, cancel }));
   }
 
@@ -540,6 +646,12 @@ function RefundPanel({ order, busy, run }: {
         Up to {formatPrice(left)} can go back to the customer's card. Refund part of it for unused hours or rating points
         not reached.
       </Text>
+      {sent > 0 && (
+        <Text size="2" color="amber" className="text-pretty">
+          {formatPrice(sent)} was already paid to the coaches or advertiser. A refund doesn't take that back, so it comes out
+          of the site's balance. To get it back, reverse the transfers in Stripe.
+        </Text>
+      )}
       <Flex gap="3" align="center" wrap="wrap">
         <TextField.Root type="number" min={0.01} max={left} step="0.01" value={amount} className="w-32"
           onChange={(e) => setAmount(e.target.value)}>

@@ -80,7 +80,7 @@ export default function ReviewInvite() {
               <label className="flex flex-col gap-1">
                 <Text size="2" weight="medium">Your review</Text>
                 <TextArea maxLength={1000} minLength={10} required rows={5} value={body}
-                  onChange={(e) => setBody(e.target.value)} placeholder="What was your coach like? Did you reach your goal?" />
+                  onChange={(e) => setBody(e.target.value)} placeholder="What was your coach like? What did you learn?" />
               </label>
               <label className="flex flex-col gap-1">
                 <Text size="2" weight="medium">Name shown on the review</Text>

@@ -1,8 +1,11 @@
 using ArenaBoost.Server.Data;
+using ArenaBoost.Server.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace ArenaBoost.Server.Tests.Infrastructure;
@@ -11,6 +14,11 @@ namespace ArenaBoost.Server.Tests.Infrastructure;
 // emails only logged and Stripe and Discord off
 public class AppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string ConnectWebhookSecret = "whsec_test_connect";
+
+    // stands in for Stripe Connect; off until a test turns it on
+    public FakeConnectGateway Stripe { get; } = new();
+
     private readonly string connectionString;
     private readonly string database = $"arenaboost_test_{Guid.NewGuid():N}";
 
@@ -27,9 +35,17 @@ public class AppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // nothing leaves the machine: emails go to the log, no payments, no Discord, no admin by email
         builder.UseSetting("Email:Host", "");
         builder.UseSetting("Stripe:SecretKey", "");
+        builder.UseSetting("Stripe:ConnectWebhookSecret", ConnectWebhookSecret);
+        builder.ConfigureTestServices(s =>
+        {
+            s.RemoveAll<IConnectGateway>();
+            s.AddSingleton<IConnectGateway>(Stripe);
+        });
         builder.UseSetting("Discord:BotToken", "");
         builder.UseSetting("Admin:Email", "");
         builder.UseSetting("App:PublicUrl", "");
+        // the site takes a cut of normal tickets, so tests can tell when one is exempt
+        builder.UseSetting("Earnings:SiteCutPercent", "15");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
     }
 
@@ -76,6 +92,19 @@ public class AppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<AppUser>>();
         var user = await users.FindByIdAsync((await UserId(player)).ToString());
         await users.AddToRoleAsync(user!, RoleNames.Admin);
+    }
+
+    // swaps a buyer's role for this one and signs them in again
+    public async Task GiveRole(TestPlayer player, string role)
+    {
+        using (var scope = Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<AppUser>>();
+            var user = (await users.FindByIdAsync((await UserId(player)).ToString()))!;
+            await users.RemoveFromRolesAsync(user, await users.GetRolesAsync(user));
+            await users.AddToRoleAsync(user, role);
+        }
+        await player.SignInAgain();
     }
 
     async Task IAsyncLifetime.DisposeAsync()

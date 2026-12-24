@@ -5,7 +5,7 @@ export interface HeroSlide {
   id: string;
   // a short name for the dots, read by screen readers
   label: string;
-  // extra background class for the slide, such as "hero-slide-journey"
+  // extra background class for the slide
   className?: string;
   content: ReactNode;
 }

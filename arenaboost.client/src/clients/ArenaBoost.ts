@@ -731,6 +731,117 @@ export class AdminClient {
         return Promise.resolve<AdminOrderDto>(null as any);
     }
 
+    completeOrder(request: TicketActionRequest): Promise<AdminOrderDto> {
+        let url_ = this.baseUrl + "/api/Admin/CompleteOrder";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCompleteOrder(_response);
+        });
+    }
+
+    protected processCompleteOrder(response: Response): Promise<AdminOrderDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminOrderDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminOrderDto>(null as any);
+    }
+
+    retryPayouts(request: TicketActionRequest): Promise<AdminOrderDto> {
+        let url_ = this.baseUrl + "/api/Admin/RetryPayouts";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRetryPayouts(_response);
+        });
+    }
+
+    protected processRetryPayouts(response: Response): Promise<AdminOrderDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminOrderDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminOrderDto>(null as any);
+    }
+
+    settlePayout(request: SettlePayoutRequest): Promise<AdminOrderDto> {
+        let url_ = this.baseUrl + "/api/Admin/SettlePayout";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSettlePayout(_response);
+        });
+    }
+
+    protected processSettlePayout(response: Response): Promise<AdminOrderDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminOrderDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminOrderDto>(null as any);
+    }
+
     refundOrder(request: RefundOrderRequest): Promise<AdminOrderDto> {
         let url_ = this.baseUrl + "/api/Admin/RefundOrder";
         url_ = url_.replace(/[?&]$/, "");
@@ -826,6 +937,43 @@ export class AdminClient {
     }
 
     protected processDecideRequest(response: Response): Promise<AdminOrderDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdminOrderDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdminOrderDto>(null as any);
+    }
+
+    removeCoach(request: RemoveCoachRequest): Promise<AdminOrderDto> {
+        let url_ = this.baseUrl + "/api/Admin/RemoveCoach";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRemoveCoach(_response);
+        });
+    }
+
+    protected processRemoveCoach(response: Response): Promise<AdminOrderDto> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
@@ -1686,8 +1834,16 @@ export class MatchmakingClient {
         return Promise.resolve<MatchmakingDto>(null as any);
     }
 
-    subscribe(): Promise<CheckoutDto> {
-        let url_ = this.baseUrl + "/api/Matchmaking/Subscribe";
+    subscribe(acceptPolicy: boolean | undefined, acceptRefunds: boolean | undefined): Promise<CheckoutDto> {
+        let url_ = this.baseUrl + "/api/Matchmaking/Subscribe?";
+        if (acceptPolicy === null)
+            throw new globalThis.Error("The parameter 'acceptPolicy' cannot be null.");
+        else if (acceptPolicy !== undefined)
+            url_ += "acceptPolicy=" + encodeURIComponent("" + acceptPolicy) + "&";
+        if (acceptRefunds === null)
+            throw new globalThis.Error("The parameter 'acceptRefunds' cannot be null.");
+        else if (acceptRefunds !== undefined)
+            url_ += "acceptRefunds=" + encodeURIComponent("" + acceptRefunds) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -2121,6 +2277,43 @@ export class OrderClient {
         return Promise.resolve<AdvertisedTicketDto>(null as any);
     }
 
+    placeCustom(request: PlaceCustomOrderRequest): Promise<AdvertisedTicketDto> {
+        let url_ = this.baseUrl + "/api/Order/PlaceCustom";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processPlaceCustom(_response);
+        });
+    }
+
+    protected processPlaceCustom(response: Response): Promise<AdvertisedTicketDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AdvertisedTicketDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AdvertisedTicketDto>(null as any);
+    }
+
     myDiscount(): Promise<DiscountDto> {
         let url_ = this.baseUrl + "/api/Order/MyDiscount";
         url_ = url_.replace(/[?&]$/, "");
@@ -2261,8 +2454,8 @@ export class OrderClient {
         return Promise.resolve<AgreementDto>(null as any);
     }
 
-    signAgreement(request: SignAgreementRequest): Promise<AgreementDto> {
-        let url_ = this.baseUrl + "/api/Order/SignAgreement";
+    previewAgreement(request: AgreementPreviewRequest): Promise<AgreementDto> {
+        let url_ = this.baseUrl + "/api/Order/PreviewAgreement";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(request);
@@ -2277,11 +2470,11 @@ export class OrderClient {
         };
 
         return this.http.fetch(url_, options_).then((_response: Response) => {
-            return this.processSignAgreement(_response);
+            return this.processPreviewAgreement(_response);
         });
     }
 
-    protected processSignAgreement(response: Response): Promise<AgreementDto> {
+    protected processPreviewAgreement(response: Response): Promise<AgreementDto> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
@@ -2494,21 +2687,17 @@ export class PaymentClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    startCheckout(trackingCode: string | undefined, acceptPolicy: boolean | undefined): Promise<CheckoutDto> {
-        let url_ = this.baseUrl + "/api/Payment/StartCheckout?";
-        if (trackingCode === null)
-            throw new globalThis.Error("The parameter 'trackingCode' cannot be null.");
-        else if (trackingCode !== undefined)
-            url_ += "trackingCode=" + encodeURIComponent("" + trackingCode) + "&";
-        if (acceptPolicy === null)
-            throw new globalThis.Error("The parameter 'acceptPolicy' cannot be null.");
-        else if (acceptPolicy !== undefined)
-            url_ += "acceptPolicy=" + encodeURIComponent("" + acceptPolicy) + "&";
+    startCheckout(request: StartCheckoutRequest): Promise<CheckoutDto> {
+        let url_ = this.baseUrl + "/api/Payment/StartCheckout";
         url_ = url_.replace(/[?&]$/, "");
 
+        const content_ = JSON.stringify(request);
+
         let options_: RequestInit = {
+            body: content_,
             method: "POST",
             headers: {
+                "Content-Type": "application/json",
                 "Accept": "application/json"
             }
         };
@@ -2570,6 +2759,149 @@ export class PaymentClient {
             });
         }
         return Promise.resolve<OrderStatusDto>(null as any);
+    }
+}
+
+export class PayoutClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    mine(): Promise<PayoutsDto> {
+        let url_ = this.baseUrl + "/api/Payout/Mine";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processMine(_response);
+        });
+    }
+
+    protected processMine(response: Response): Promise<PayoutsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PayoutsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<PayoutsDto>(null as any);
+    }
+
+    refresh(): Promise<PayoutsDto> {
+        let url_ = this.baseUrl + "/api/Payout/Refresh";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRefresh(_response);
+        });
+    }
+
+    protected processRefresh(response: Response): Promise<PayoutsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PayoutsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<PayoutsDto>(null as any);
+    }
+
+    setupLink(): Promise<StripeLinkDto> {
+        let url_ = this.baseUrl + "/api/Payout/SetupLink";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSetupLink(_response);
+        });
+    }
+
+    protected processSetupLink(response: Response): Promise<StripeLinkDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as StripeLinkDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<StripeLinkDto>(null as any);
+    }
+
+    dashboardLink(): Promise<StripeLinkDto> {
+        let url_ = this.baseUrl + "/api/Payout/DashboardLink";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDashboardLink(_response);
+        });
+    }
+
+    protected processDashboardLink(response: Response): Promise<StripeLinkDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as StripeLinkDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<StripeLinkDto>(null as any);
     }
 }
 
@@ -3166,7 +3498,7 @@ export interface BoostService {
     createdAt?: string;
 }
 
-export type ServiceKind = "Hourly" | "GuaranteedRating" | "Pilot" | "Title" | "VodReview";
+export type ServiceKind = "Hourly" | "GuaranteedRating" | "Pilot" | "Title" | "VodReview" | "Custom";
 
 export interface RatingBracket {
     from?: number;
@@ -3205,6 +3537,9 @@ export interface OrderStatusDto {
     targetRating?: number;
     hours?: number | undefined;
     isPilot?: boolean;
+    isCustom?: boolean;
+    customTitle?: string | undefined;
+    customDescription?: string | undefined;
     guaranteedHours?: number | undefined;
     characterUrl?: string;
     quotedPrice?: number;
@@ -3221,6 +3556,7 @@ export interface OrderStatusDto {
     refundRequestReply?: string | undefined;
     policyVersion?: string | undefined;
     policyAcceptedAt?: string | undefined;
+    refundTermsAcceptedAt?: string | undefined;
     paymentProcessing?: boolean;
     payByBank?: boolean;
     createdAt?: string;
@@ -3245,6 +3581,9 @@ export interface AdminOrderDto extends OrderStatusDto {
     discordChannelUrl?: string | undefined;
     coachFinishedAt?: string | undefined;
     requests?: TicketRequestDto[];
+    coachCount?: number;
+    coaches?: TicketCoachDto[];
+    formerCoaches?: FormerCoachDto[];
     agreementSignedAt?: string | undefined;
     agreementSignedName?: string | undefined;
     billingName?: string | undefined;
@@ -3260,6 +3599,10 @@ export interface AdminOrderDto extends OrderStatusDto {
     disputedAt?: string | undefined;
     disputeEvidenceDueBy?: string | undefined;
     disputeUrl?: string | undefined;
+    paysOut?: boolean;
+    completeBlocker?: string | undefined;
+    money?: TicketMoneyDto | undefined;
+    payouts?: AdminPayoutDto[];
 }
 
 export interface TicketRequestDto {
@@ -3271,6 +3614,46 @@ export interface TicketRequestDto {
 }
 
 export type TicketRequestStatus = "Pending" | "Approved" | "Declined";
+
+export interface TicketCoachDto {
+    coachId?: number;
+    name?: string;
+    discordId?: string | undefined;
+    share?: number;
+    minutesHeld?: number;
+    completedPay?: number | undefined;
+    payoutsReady?: boolean;
+}
+
+export interface FormerCoachDto {
+    name?: string;
+    minutes?: number;
+    amount?: number;
+    removedAt?: string;
+}
+
+export interface TicketMoneyDto {
+    gross?: number;
+    stripeFee?: number;
+    net?: number;
+    refunded?: number;
+}
+
+export interface AdminPayoutDto {
+    id?: number;
+    recipientName?: string;
+    role?: PayoutRole;
+    amount?: number;
+    status?: PayoutStatus;
+    recipientReady?: boolean;
+    note?: string | undefined;
+    stripeTransferId?: string | undefined;
+    paidAt?: string | undefined;
+}
+
+export type PayoutRole = "Coach" | "FormerCoach" | "Referrer";
+
+export type PayoutStatus = "Pending" | "Processing" | "Paid" | "PaidOutside";
 
 export type OrderStatus = "AwaitingPayment" | "Open" | "InProgress" | "Completed" | "Cancelled";
 
@@ -3293,6 +3676,14 @@ export interface SetOrderStatusRequest {
     status?: OrderStatus;
 }
 
+export interface TicketActionRequest {
+    trackingCode?: string;
+}
+
+export interface SettlePayoutRequest {
+    payoutId?: number;
+}
+
 export interface RefundOrderRequest {
     trackingCode?: string;
     amount?: number;
@@ -3309,8 +3700,11 @@ export interface DecideRequestRequest {
     approve?: boolean;
 }
 
-export interface TicketActionRequest {
+export interface RemoveCoachRequest {
     trackingCode?: string;
+    coachId?: number;
+    amount?: number | undefined;
+    reason: string;
 }
 
 export interface TicketEvidenceDto {
@@ -3340,6 +3734,9 @@ export interface TicketSessionDto {
     heldAt?: string;
     minutes?: number;
     summary?: string;
+    vodUrl?: string | undefined;
+    discordUrl?: string | undefined;
+    discordLog?: string | undefined;
     createdAt?: string;
     confirmedAt?: string | undefined;
     questionedAt?: string | undefined;
@@ -3554,7 +3951,7 @@ export interface MatchmakingDto {
 export interface MatchmakingRequestDto {
     id?: number;
     kind?: MatchmakingKind;
-    bracket?: ArenaBracket;
+    bracket?: ArenaBracket | undefined;
     character?: string;
     details?: string;
     vodUrl?: string | undefined;
@@ -3576,7 +3973,7 @@ export interface CheckoutDto {
 
 export interface CreateMatchmakingRequest {
     kind?: MatchmakingKind;
-    bracket?: ArenaBracket;
+    bracket?: ArenaBracket | undefined;
     character: string;
     details: string;
     vodUrl?: string | undefined;
@@ -3610,8 +4007,6 @@ export interface PlaceOrderRequest {
     serviceId?: number;
     hours?: number | undefined;
     currentRating?: number;
-    targetRating?: number | undefined;
-    acceptAccountSharing?: boolean;
     discordId: string;
     characterUrl: string;
     customerName?: string | undefined;
@@ -3625,6 +4020,16 @@ export interface AdvertisedTicketDto extends OrderStatusDto {
     earning?: number | undefined;
 }
 
+export interface PlaceCustomOrderRequest {
+    customerName: string;
+    discordId: string;
+    characterUrl?: string | undefined;
+    title: string;
+    description: string;
+    price?: number;
+    notes?: string | undefined;
+}
+
 export interface DiscountDto {
     percent?: number;
 }
@@ -3632,17 +4037,15 @@ export interface DiscountDto {
 export interface AgreementDto {
     version?: string;
     text?: string;
-    canSign?: boolean;
-    billingNameHint?: string | undefined;
     signedName?: string | undefined;
     signedAt?: string | undefined;
     textSha256?: string | undefined;
 }
 
-export interface SignAgreementRequest {
-    trackingCode?: string;
-    fullName: string;
-    agree?: boolean;
+export interface AgreementPreviewRequest {
+    serviceId?: number;
+    hours?: number;
+    characterUrl?: string | undefined;
 }
 
 export interface TicketSessionsDto {
@@ -3664,6 +4067,38 @@ export interface PostMessageRequest {
 export interface RequestRefundRequest {
     trackingCode?: string;
     reason: string;
+}
+
+export interface StartCheckoutRequest {
+    trackingCode?: string;
+    acceptPolicy?: boolean;
+    acceptRefunds?: boolean;
+    signedName?: string | undefined;
+    agreementSha256?: string | undefined;
+}
+
+export interface PayoutsDto {
+    enabled?: boolean;
+    setup?: PayoutSetup;
+    inReview?: boolean;
+    requiredToClaim?: boolean;
+    payouts?: MyPayoutDto[];
+}
+
+export type PayoutSetup = "NotStarted" | "Incomplete" | "Ready";
+
+export interface MyPayoutDto {
+    reference?: string;
+    serviceName?: string;
+    role?: PayoutRole;
+    amount?: number;
+    status?: PayoutStatus;
+    createdAt?: string;
+    paidAt?: string | undefined;
+}
+
+export interface StripeLinkDto {
+    url?: string;
 }
 
 export interface ReviewSummaryDto {
@@ -3714,11 +4149,16 @@ export interface BoardTicketDto {
     targetRating?: number;
     hours?: number | undefined;
     isPilot?: boolean;
+    isCustom?: boolean;
+    customTitle?: string | undefined;
+    customDescription?: string | undefined;
     guaranteedHours?: number | undefined;
     characterUrl?: string;
     notes?: string | undefined;
     earning?: number | undefined;
     paidAt?: string | undefined;
+    coachCount?: number;
+    minutesHeld?: number;
     myRequest?: TicketRequestStatus | undefined;
 }
 
@@ -3728,6 +4168,7 @@ export interface RequestTicketRequest {
 
 export interface BoosterJobsDto {
     jobs?: BoosterJobDto[];
+    pastJobs?: PastJobDto[] | undefined;
     earnings?: EarningsDto | undefined;
 }
 
@@ -3738,11 +4179,22 @@ export interface BoosterJobDto extends BoardTicketDto {
     unreadMessages?: number;
 }
 
+export interface PastJobDto {
+    reference?: string;
+    serviceName?: string;
+    minutes?: number;
+    amount?: number;
+    removedAt?: string;
+}
+
 export interface LogSessionRequest {
     reference: string;
     heldAt?: string;
     minutes?: number;
     summary: string;
+    vodUrl?: string | undefined;
+    discordUrl?: string | undefined;
+    discordLog?: string | undefined;
 }
 
 export interface PostJobMessageRequest {
