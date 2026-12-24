@@ -13,25 +13,26 @@ public static partial class SeoPages
     public const string SiteName = "ConquestCoaching";
     private const string ContactEmail = "support@conquestcoaching.io";
 
-    private record Page(string Title, string Description);
+    // Heading is the page's visible heading, as the app shows it
+    private record Page(string Title, string Heading, string Description);
 
     // the pages search engines should list; also the sitemap
     private static readonly Dictionary<string, Page> Public = new()
     {
-        ["/"] = new("WoW Arena Coaching for 2v2 & 3v3 | ConquestCoaching",
+        ["/"] = new("WoW Arena Coaching for 2v2 & 3v3 | ConquestCoaching", "Master the arena",
             "Live 2v2 and 3v3 World of Warcraft arena coaching with AWC competitors and Rank 1 players. " +
             "Book by the hour, or get a one-on-one review of your games."),
-        ["/matchmaking"] = new("WoW Arena Matchmaking: 2v2 & 3v3 Partners | ConquestCoaching",
+        ["/matchmaking"] = new("WoW Arena Matchmaking: 2v2 & 3v3 Partners | ConquestCoaching", "Matchmaking",
             "Meet arena partners at your level. A monthly subscription with staff introductions, scheduling help " +
             "and a live VOD review every month. NA accounts only."),
-        ["/apply/coach"] = new("Become a WoW Arena Coach | ConquestCoaching",
+        ["/apply/coach"] = new("Become a WoW Arena Coach | ConquestCoaching", "Become a coach",
             "Coach World of Warcraft arena with ConquestCoaching. Multiple Rank 1 titles required. Apply online and hear back in 1 to 3 business days."),
-        ["/apply/advertiser"] = new("Become a ConquestCoaching Advertiser",
+        ["/apply/advertiser"] = new("Become a ConquestCoaching Advertiser", "Become an advertiser",
             "Refer players to ConquestCoaching for arena coaching and earn a share of every ticket you bring in. Apply online."),
-        ["/policy"] = new("Service Policy | ConquestCoaching",
+        ["/policy"] = new("Service Policy | ConquestCoaching", "Our promise to you",
             "What each coaching service includes, how sessions are delivered, how cancellations and refunds work, and how we keep your account safe."),
-        ["/terms"] = new("Terms of Use | ConquestCoaching", "The terms for booking coaching, subscribing to Matchmaking and using the ConquestCoaching website."),
-        ["/privacy"] = new("Privacy Policy | ConquestCoaching", "What ConquestCoaching collects, why, who sees it, and how long we keep it."),
+        ["/terms"] = new("Terms of Use | ConquestCoaching", "Terms of use", "The terms for booking coaching, subscribing to Matchmaking and using the ConquestCoaching website."),
+        ["/privacy"] = new("Privacy Policy | ConquestCoaching", "Privacy policy", "What ConquestCoaching collects, why, who sees it, and how long we keep it."),
     };
 
     // every other page the app has: served, but kept out of search results
@@ -83,14 +84,29 @@ public static partial class SeoPages
         {
             var known = PrivatePage().IsMatch(path);
             if (!known) status = StatusCodes.Status404NotFound;
-            head = Tags(new(known ? SiteName : $"Page not found | {SiteName}", Public["/"].Description), canonical: null, index: false);
+            head = Tags(new(known ? SiteName : $"Page not found | {SiteName}", "", Public["/"].Description), canonical: null, index: false);
         }
         // index.html carries the home page's tags between these markers for the dev server
-        return (status, SeoBlock().Replace(indexHtml, $"<!--seo-->\n{head}    <!--/seo-->", 1));
+        var html = SeoBlock().Replace(indexHtml, _ => $"<!--seo-->\n{head}    <!--/seo-->", 1);
+        if (page is not null) html = html.Replace("<div id=\"root\"></div>", $"<div id=\"root\">{Body(page)}</div>");
+        return (status, html);
     }
 
     [GeneratedRegex(@"<!--seo-->.*?<!--/seo-->", RegexOptions.Singleline)]
     private static partial Regex SeoBlock();
+
+    // the heading, summary and links of a public page, for search engines that don't run the app. Visitors see it for
+    // a moment at most: the app replaces everything in #root when it starts
+    private static string Body(Page page)
+    {
+        var e = (string s) => WebUtility.HtmlEncode(s);
+        var links = string.Join(" ", Public.Select(p =>
+            $"<a href=\"{p.Key}\" style=\"color:inherit;margin-right:16px\">{e(p.Key == "/" ? "Home" : p.Value.Heading)}</a>"));
+        return "<main style=\"max-width:1280px;margin:0 auto;padding:96px 16px;color:#fff;font-family:'Inter Variable',system-ui,sans-serif\">" +
+               $"<h1 style=\"font-size:48px;font-weight:700;line-height:1.1\">{e(page.Heading)}</h1>" +
+               $"<p style=\"max-width:576px;margin-top:20px;font-size:18px;opacity:.8\">{e(page.Description)}</p>" +
+               $"<nav style=\"margin-top:28px;font-size:14px;opacity:.6\">{links}</nav></main>";
+    }
 
     private static string Tags(Page page, string? canonical, bool index)
     {
