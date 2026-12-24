@@ -4,6 +4,8 @@ import classNames from "classnames";
 import { useAuth } from "./auth/context";
 import Logo from "./components/Logo";
 import { adminPermissions, P } from "./permissions";
+import { business } from "./legal/business";
+import ScrollOnNavigate from "./components/ScrollOnNavigate";
 
 interface NavItem {
   to: string;
@@ -33,6 +35,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <ScrollOnNavigate />
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0a0b10]/80 backdrop-blur-md">
         <Container size="4" px="4">
           <Flex align="center" justify="between" py="3" gap="4">
@@ -73,6 +76,7 @@ export default function Layout() {
                       <Flex gap="2" align="center">{user.email} <Badge size="1">{user.role}</Badge></Flex>
                     </DropdownMenu.Label>
                     <DropdownMenu.Item onSelect={() => navigate("/profile")}>Profile</DropdownMenu.Item>
+                    {can(P.earningsView) && <DropdownMenu.Item onSelect={() => navigate("/payouts")}>Payouts</DropdownMenu.Item>}
                     {can(P.matchmakingUse) && <DropdownMenu.Item onSelect={() => navigate("/matchmaking")}>Matchmaking</DropdownMenu.Item>}
                     <DropdownMenu.Separator />
                     <DropdownMenu.Item onSelect={async () => { await signOut(); navigate("/"); }}>Sign out</DropdownMenu.Item>
@@ -120,7 +124,7 @@ function Footer() {
     { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/matchmaking", label: "Matchmaking" }, { to: "/track", label: "Track a ticket" }] },
     { title: "Account", links: [{ to: "/signin", label: "Sign in" }, { to: "/signup", label: "Create an account" }, { to: "/profile", label: "Profile" }] },
     { title: "Work with us", links: [{ to: "/apply/coach", label: "Become a coach" }, { to: "/apply/advertiser", label: "Become an advertiser" }] },
-    { title: "Legal", links: [{ to: "/policy", label: "Service policy" }, { to: "/terms", label: "Terms of use" }, { to: "/privacy", label: "Privacy policy" }] },
+    { title: "Legal", links: [{ to: "/policy", label: "Service policy" }, { to: "/policy#refunds", label: "Cancellation and refunds" }, { to: "/terms", label: "Terms of use" }, { to: "/privacy", label: "Privacy policy" }] },
   ];
   return (
     <footer className="border-t border-white/10 bg-[#08090d]">
@@ -128,6 +132,11 @@ function Footer() {
         <Grid columns={{ initial: "1", sm: "2", md: "5" }} gap="6">
           <Flex direction="column" gap="3">
             <Logo />
+            <a href={`mailto:${business.contactEmail}`} className="text-sm text-white/55 hover:text-white transition-colors break-all">
+              {business.contactEmail}
+            </a>
+            <Text size="1" color="gray">{business.location}</Text>
+            <Text size="1" color="gray">Prices in US dollars (USD). Secure payment through Stripe.</Text>
           </Flex>
           {columns.map((c) => (
             <Flex key={c.title} direction="column" gap="2">

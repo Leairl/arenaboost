@@ -38,7 +38,7 @@ public class ReviewService(AppDbContext db, OrderService orders, CatalogService 
             AuthorName = order.CustomerName,
             Rating = request.Rating,
             Body = request.Body.Trim(),
-            CoachId = order.BoosterId,
+            CoachId = order.BoosterId ?? order.SecondCoachId,
             CreatedAt = DateTimeOffset.UtcNow,
         };
         db.Reviews.Add(review);
@@ -116,7 +116,11 @@ public class ReviewService(AppDbContext db, OrderService orders, CatalogService 
         {
             var invite = r.InviteId is { } inv ? invites.GetValueOrDefault(inv) : null;
             var order = r.OrderId is { } oid ? byId.GetValueOrDefault(oid) : null;
-            var service = order is not null && services.TryGetValue(order.ServiceId, out var s) ? s.Name : invite?.ServiceName ?? "";
+            // public: a custom ticket's title is between us and the customer, and services we stopped selling aren't advertised
+            var service = order is null ? invite?.ServiceName ?? ""
+                : order.IsCustom ? "Custom coaching"
+                : order.IsRetiredSale ? "Past service"
+                : OrderService.NameOf(order, services.GetValueOrDefault(order.ServiceId));
             var coach = r.CoachId is { } c && names.TryGetValue(c, out var n) ? n.Name : invite?.CoachName;
             return new ReviewDto
             {

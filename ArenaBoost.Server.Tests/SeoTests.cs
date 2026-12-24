@@ -31,6 +31,9 @@ public class SeoTests(AppFactory app)
 
         var (_, home) = SeoPages.Render(Index, "/", Origin);
         Assert.Contains("WoW Arena Coaching", home);
+        // only what the site sells
+        Assert.DoesNotContain("guaranteed", home, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("pilot", home, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("<link rel=\"canonical\" href=\"https://conquestcoaching.io/\" />", home);
         Assert.Contains("\"@type\":\"Organization\"", home);
     }

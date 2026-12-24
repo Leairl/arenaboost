@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Callout, Flex, Text, TextArea } from "@radix-ui/themes";
 import { Section } from "../components/TicketParts";
+import { SOFT } from "../components/bookingPanel";
 import type { ReviewDto } from "../clients/ArenaBoost";
 import { errorMessage, reviewClient } from "../api";
 import Stars from "../components/Stars";
@@ -48,13 +49,13 @@ export default function TicketReview({ trackingCode }: { trackingCode: string })
         <form onSubmit={submit}>
           <Flex direction="column" gap="3">
             <Text size="2" color="gray">
-              Your ticket is complete. Leave a review: it's shown on our site with your name, the service and your coach.
+              Leave a review. It's shown on our site with your name, the service and your coach.
             </Text>
             <Stars value={rating} onChange={setRating} size="text-3xl" />
-            <TextArea maxLength={1000} minLength={10} required rows={4} value={body}
-              onChange={(e) => setBody(e.target.value)} placeholder="What was your coach like? Did you reach your goal?" />
+            <TextArea {...SOFT} aria-label="Your review" maxLength={1000} minLength={10} required rows={4} value={body}
+              onChange={(e) => setBody(e.target.value)} placeholder="What was your coach like? What did you learn?" />
             {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-            <Button type="submit" disabled={saving} className="self-start">{saving ? "Posting…" : "Post review"}</Button>
+            <Button type="submit" disabled={saving} className="!self-start">{saving ? "Posting…" : "Post review"}</Button>
           </Flex>
         </form>
       )}

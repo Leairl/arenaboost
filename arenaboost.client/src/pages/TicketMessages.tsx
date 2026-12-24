@@ -5,6 +5,8 @@ import type { TicketMessageDto } from "../clients/ArenaBoost";
 import { errorMessage, orderClient, ticketBoardClient } from "../api";
 import { formatDate } from "../tickets";
 import { Section } from "../components/TicketParts";
+import { useFlatSections } from "../components/flatSections";
+import { SOFT } from "../components/bookingPanel";
 
 // how often an open ticket checks for new messages
 const POLL_MS = 3000;
@@ -21,6 +23,7 @@ export default function TicketMessages({ trackingCode, reference, closed, hint }
 }) {
   const [messages, setMessages] = useState<TicketMessageDto[] | null>(null);
   const [body, setBody] = useState("");
+  const flat = useFlatSections();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,12 +85,12 @@ export default function TicketMessages({ trackingCode, reference, closed, hint }
       <Text as="p" size="1" color="gray" mb="3">
         {hint ?? "Talk with your coach and our admins here. New messages show up on their own."}
       </Text>
-      <div ref={thread} className="flex flex-col gap-2 overflow-y-auto min-h-48 max-h-[min(60vh,560px)] -mx-1 px-1 py-1">
+      <div ref={thread} className={`flex flex-col gap-2 overflow-y-auto ${flat ? "min-h-32" : "min-h-48"} max-h-[min(60vh,560px)] -mx-1 px-1 py-1`}>
         {messages === null && !error && <Text color="gray" size="2">Loading messages…</Text>}
         {messages?.length === 0 && (
           <Flex direction="column" align="center" justify="center" className="flex-1 py-10 text-center">
             <Text size="2" color="gray">No messages yet.</Text>
-            {!closed && <Text size="1" color="gray">Questions about your ticket? Start the conversation below.</Text>}
+            {!closed && <Text size="1" color="gray">Questions or scheduling? Write to us below.</Text>}
           </Flex>
         )}
         {messages?.map((m, i) => (
@@ -108,7 +111,7 @@ export default function TicketMessages({ trackingCode, reference, closed, hint }
       ) : (
         <form onSubmit={send} className="border-t border-white/10 mt-3 pt-3">
           <Flex direction="column" gap="2">
-            <TextArea maxLength={2000} rows={3} placeholder="Write a message…" value={body} aria-label="Message"
+            <TextArea {...(flat ? SOFT : {})} maxLength={2000} rows={3} placeholder="Write a message…" value={body} aria-label="Message"
               onChange={(e) => setBody(e.target.value)} required
               onKeyDown={(e) => {
                 // Enter sends, Shift+Enter starts a new line

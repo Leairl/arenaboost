@@ -7,9 +7,10 @@ namespace ArenaBoost.Server.Services;
 // the only class that reads and writes the services table
 public class CatalogService(AppDbContext db)
 {
+    // what customers can order: retired kinds stay off even if a row is still active, and custom work is opened by admins
     public Task<List<BoostService>> GetActive() =>
         db.Services.AsNoTracking()
-            .Where(s => s.IsActive)
+            .Where(s => s.IsActive && (s.Kind == ServiceKind.Hourly || s.Kind == ServiceKind.VodReview))
             .OrderBy(s => s.Game).ThenBy(s => s.Name)
             .ToListAsync();
 
@@ -38,6 +39,11 @@ public class CatalogService(AppDbContext db)
         Validate(input);
         var service = await db.Services.FirstOrDefaultAsync(s => s.Id == id);
         if (service is null) return null;
+        if (service.Kind == ServiceKind.Custom)
+            throw new OrderValidationException("The custom service can't be edited. Its title, description and price are set on each ticket.");
+        // turning one into an hourly service would put its old name and unpaid tickets back on sale
+        if (ServiceKinds.IsRetired(service.Kind) && input.Kind != service.Kind)
+            throw new OrderValidationException("This service is no longer sold and can't be changed into another kind. Add a new service instead.");
         Apply(service, input);
         await db.SaveChangesAsync();
         return service;
@@ -45,6 +51,12 @@ public class CatalogService(AppDbContext db)
 
     private static void Validate(ServiceInput input)
     {
+        if (input.Kind == ServiceKind.Custom)
+            throw new OrderValidationException("Custom work isn't a listed service. Open a custom ticket for the customer instead.");
+        if (input.IsActive && ServiceKinds.IsRetired(input.Kind))
+            throw new OrderValidationException("Guaranteed-rating, pilot and title services are no longer sold, so they can't be put on sale.");
+        if (!ServiceKinds.IsRetired(input.Kind) && SalesWording.Problem(input.Name, input.Description) is { } wording)
+            throw new OrderValidationException(wording);
         if (input.Kind is ServiceKind.Pilot or ServiceKind.Title)
         {
             // one fixed price for the title; ratings don't apply

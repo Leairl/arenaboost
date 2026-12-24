@@ -13,7 +13,7 @@ public class MatchmakingRequestDto
 {
     public long Id { get; set; }
     public MatchmakingKind Kind { get; set; }
-    public ArenaBracket Bracket { get; set; }
+    public ArenaBracket? Bracket { get; set; }
     public string Character { get; set; } = "";
     public string Details { get; set; } = "";
     public string? VodUrl { get; set; }
@@ -42,7 +42,7 @@ public class MatchmakingDto
 public class CreateMatchmakingRequest
 {
     public MatchmakingKind Kind { get; set; }
-    public ArenaBracket Bracket { get; set; }
+    public ArenaBracket? Bracket { get; set; }
 
     [Required, StringLength(120, MinimumLength = 3, ErrorMessage = "Add your character: name and realm, class and spec, and current rating.")]
     public string Character { get; set; } = "";

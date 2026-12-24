@@ -4,6 +4,7 @@ import type { OrderStatusDto } from "../clients/ArenaBoost";
 import { errorMessage, formatPrice, orderClient } from "../api";
 import { formatDate } from "../tickets";
 import { Section } from "../components/TicketParts";
+import { SOFT } from "../components/bookingPanel";
 
 // the customer asks for their money back on a paid ticket; an admin refunds through Stripe or replies with a no
 export default function TicketRefundRequest({ order, onChange }: {
@@ -44,7 +45,7 @@ export default function TicketRefundRequest({ order, onChange }: {
           <Callout.Root color="amber">
             <Callout.Text>
               You asked for a refund on {formatDate(order.refundRequestedAt)}. An admin will look at it and answer
-              here. If you have an account, we'll email you too.
+              here. If you opened this ticket from your account, we'll email you too.
               <Text as="div" size="2" mt="2" className="whitespace-pre-wrap opacity-80">“{order.refundRequestReason}”</Text>
             </Callout.Text>
           </Callout.Root>
@@ -53,7 +54,7 @@ export default function TicketRefundRequest({ order, onChange }: {
           <Callout.Root color="green">
             <Callout.Text>
               Your refund request was answered on {formatDate(order.refundRequestDecidedAt)}: we've refunded{" "}
-              {formatPrice(order.refundedAmount)} in total to your card. Card refunds usually show within 5–10 business days.
+              {formatPrice(order.refundedAmount)} in total to your original payment method. Refunds usually show within 5–10 business days.
             </Callout.Text>
           </Callout.Root>
         )}
@@ -67,13 +68,14 @@ export default function TicketRefundRequest({ order, onChange }: {
         )}
 
         {canAsk && !open && (
-          <Flex direction="column" gap="2">
+          <Flex direction="column" gap="4">
             <Text size="2" color="gray">
               Not happy, or can't continue? You can ask for a refund under our{" "}
               <a href="/policy#refunds" className="underline">refund policy</a>: a full refund before your coaching starts,
-              and unused hours or unreached rating points after that.
+              and {order.isCustom ? "the part we haven't delivered" : "unused hours"} after that. Delivered sessions aren't
+              refundable, unless one wasn't delivered as described.
             </Text>
-            <Button variant="soft" color="amber" className="self-start" onClick={() => setOpen(true)}>
+            <Button variant="soft" color="gray" className="!self-start" onClick={() => setOpen(true)}>
               {status ? "Ask for a refund again" : "Request a refund"}
             </Button>
           </Flex>
@@ -83,7 +85,7 @@ export default function TicketRefundRequest({ order, onChange }: {
           <form onSubmit={submit}>
             <Flex direction="column" gap="2">
               <Text as="label" size="2" weight="medium" htmlFor="refund-reason">Why would you like a refund?</Text>
-              <TextArea id="refund-reason" minLength={10} maxLength={1000} rows={4} required value={reason}
+              <TextArea {...SOFT} id="refund-reason" minLength={10} maxLength={1000} rows={4} required value={reason}
                 placeholder="For example: my coach couldn't make our sessions, or I only used 2 of my 4 hours."
                 onChange={(e) => setReason(e.target.value)} />
               <Text size="1" color="gray">

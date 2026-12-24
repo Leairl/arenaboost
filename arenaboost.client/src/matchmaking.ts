@@ -1,20 +1,25 @@
 import { useEffect, useState } from "react";
-import type { ArenaBracket, MatchmakingKind, MatchmakingStatus } from "./clients/ArenaBoost";
+import type { ArenaBracket, MatchmakingKind, MatchmakingRequestDto, MatchmakingStatus } from "./clients/ArenaBoost";
 import { matchmakingClient } from "./api";
 
 // Matchmaking: the monthly subscription listed with the services
 
 // what the subscription includes; shown wherever it's offered
 export const MATCHMAKING_PERKS = [
-  "Partners from our player directory, matched to your skill level",
-  "Ask for partners any time and we set up the session for you",
-  "One VOD review from one of our pros every month",
+  "Introductions to arena partners at your skill level",
+  "Session scheduling handled by our staff",
+  "One live VOD review with a pro every month",
 ];
 
-export const bracketLabel: Record<ArenaBracket, string> = { TwoVsTwo: "2v2", ThreeVsThree: "3v3" };
+const bracketLabel: Record<ArenaBracket, string> = { TwoVsTwo: "2v2", ThreeVsThree: "3v3" };
+
+// "Partners", or "Partners · 3v3" on older requests, which had a bracket
+export const requestTitle = (r: MatchmakingRequestDto) =>
+  matchmakingKindLabel[r.kind!] + (r.bracket ? ` · ${bracketLabel[r.bracket]}` : "");
+
 export const matchmakingStatusLabel: Record<MatchmakingStatus, string> = { Open: "Waiting", InProgress: "In progress", Done: "Done", Cancelled: "Cancelled" };
 export const matchmakingStatusColor: Record<MatchmakingStatus, "amber" | "blue" | "green" | "gray"> = { Open: "amber", InProgress: "blue", Done: "green", Cancelled: "gray" };
-export const matchmakingKindLabel: Record<MatchmakingKind, string> = { Session: "Partners", VodReview: "VOD review" };
+const matchmakingKindLabel: Record<MatchmakingKind, string> = { Session: "Partners", VodReview: "VOD review" };
 
 // the monthly price for the services list, 0 when it isn't on sale; null while loading or when it fails
 export function useMatchmakingPrice(): number | null {

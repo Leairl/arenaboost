@@ -65,10 +65,4 @@
 
 .mte-bio { margin: 0; font-size: 15px; line-height: 1.65; color: #A7B3C6; }
 
-.mte-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; border-top: 1px solid #1C2638; padding-top: 32px; }
-.mte-value { display: flex; gap: 14px; align-items: center; }
-.mte-value svg { flex-shrink: 0; }
-.mte-value > div { display: flex; flex-direction: column; gap: 4px; }
-.mte-value-title { font-weight: 600; font-size: 15px; color: #fff; }
-
 @media (max-width: 520px) { .mte-h { font-size: 48px; } }

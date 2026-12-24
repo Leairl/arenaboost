@@ -40,7 +40,7 @@ const coaches: Record<"dopamine" | "awaken", Coach> = {
       { value: "3516", label: "Peak rating" },
       { value: "[0]+ yrs", label: "Coaching" }, // TODO: fill in
     ],
-    bio: "A 10× Rank 1 Mage and AWC competitor who has helped many clients earn the PvP rewards they were chasing. Specializes in [setups, kiting, crowd-control chains].", // TODO: fill in specialties
+    bio: "A 10× Rank 1 Mage and AWC competitor who has coached many clients. Specializes in [setups, kiting, crowd-control chains].", // TODO: fill in specialties
   },
   awaken: {
     name: "Awaken",
@@ -192,7 +192,7 @@ export default function MeetTheElite() {
             <h2 id="mte-heading" className="mte-h">Meet the elite</h2>
             <p className="mte-lede">
               Every lead coach has competed in the Arena World Championship and holds multiple Rank 1 titles.
-              We hold every session to that standard, so you get started faster and reach your goal sooner.
+              They bring that experience to how we coach.
             </p>
           </div>
           <div className="mte-totals">
@@ -214,21 +214,6 @@ export default function MeetTheElite() {
             <AwakenMedia />
             <CoachBody c={coaches.awaken} />
           </article>
-        </div>
-
-        <div className="mte-values">
-          <div className="mte-value">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6FA8FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z" /></svg>
-            <div><span className="mte-value-title">Respectful, every session</span></div>
-          </div>
-          <div className="mte-value">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6FA8FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6" /></svg>
-            <div><span className="mte-value-title">Feedback that sticks</span></div>
-          </div>
-          <div className="mte-value">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6FA8FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-            <div><span className="mte-value-title">Current-patch knowledge</span></div>
-          </div>
         </div>
       </div>
     </section>

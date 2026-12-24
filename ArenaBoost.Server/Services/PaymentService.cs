@@ -15,6 +15,10 @@ public class StripeOptions
     // 3D Secure on card payments (tickets and Matchmaking subscriptions): "any" asks the bank to authenticate whenever the card
     // supports it, which moves "I didn't authorize this" chargebacks to the bank; "automatic" leaves it to Stripe Radar
     public string RequestThreeDSecure { get; set; } = "any";
+    // whsec_... of the second webhook endpoint, the one for connected accounts (/api/Payment/ConnectWebhook)
+    public string ConnectWebhookSecret { get; set; } = "";
+    // coaches must finish Stripe setup before they can ask for tickets; they can never be paid without it
+    public bool RequireSetupToClaim { get; set; } = true;
     // tickets costing this much or more (in Currency) are paid by bank instead of card; 0 offers card for everything
     public decimal LargeOrderAmount { get; set; } = 500m;
     // the payment methods for those, comma-separated Stripe types; each must be turned on in the Stripe dashboard
@@ -30,6 +34,8 @@ public class PaymentService(
     MembershipService membership,
     TicketEvidenceService evidence,
     NotificationService notify,
+    TicketRequestService requests,
+    TicketAgreementService agreements,
     ILogger<PaymentService> logger)
 {
     private readonly StripeOptions opt = options.Value;
@@ -39,19 +45,26 @@ public class PaymentService(
     private StripeClient Client => new(opt.SecretKey);
 
     // returns the URL of a Stripe Checkout page for an order that still needs paying
-    public async Task<string> StartCheckout(Guid trackingCode, bool acceptPolicy, string requestOrigin)
+    public async Task<string> StartCheckout(StartCheckoutRequest request, string requestOrigin)
     {
         if (!Enabled) throw new PaymentUnavailableException();
 
-        var order = await orders.Find(trackingCode)
+        var order = await orders.Find(request.TrackingCode)
             ?? throw new OrderNotFoundException();
         if (order.Status != OrderStatus.AwaitingPayment)
             throw new OrderValidationException("This order doesn't need paying.");
         if (order.PaymentProcessingAt is not null)
             throw new OrderValidationException("Your bank payment is still clearing. That takes up to 4 business days; this page updates when it's done.");
+        var service = await catalog.Get(order.ServiceId);
+        // unpaid tickets from before these were taken off sale
+        if (order.IsRetiredSale || (service is not null && ServiceKinds.IsRetired(service.Kind)))
+            throw new OrderValidationException("We no longer offer this service, so this ticket can't be paid. Message us on the ticket, or open a new one for hourly coaching.");
         // paying makes the ticket a binding agreement, so the payer has to accept the policy first
-        if (!acceptPolicy)
+        if (!request.AcceptPolicy)
             throw new OrderValidationException("Please read and accept the service policy before paying.");
+        if (!request.AcceptRefunds)
+            throw new OrderValidationException("Please read and accept the cancellation and refund policy before paying.");
+        await agreements.SignBeforePaying(order, request.SignedName, request.AgreementSha256);
         await orders.RecordPolicyAcceptance(order.Id);
 
         var sessions = new SessionService(Client);
@@ -75,7 +88,6 @@ public class PaymentService(
         var amount = (long)Math.Round(order.QuotedPrice * 100m);
         if (amount < 50) throw new OrderValidationException("Orders under $0.50 can't be paid by card.");
 
-        var service = await catalog.Get(order.ServiceId);
         var origin = (config["App:PublicUrl"] ?? requestOrigin).TrimEnd('/');
         var code = order.TrackingCode.ToString();
         var byBank = orders.PayByBank(order);
@@ -88,7 +100,9 @@ public class PaymentService(
             // on the payment itself too, so a chargeback (which names only the payment) leads back to the ticket
             PaymentIntentData = new SessionPaymentIntentDataOptions
             {
-                Description = $"ConquestCoaching ticket {order.Reference}",
+                // ties the payment to the transfers made from it
+                TransferGroup = $"ticket_{order.Reference}",
+                Description = $"ConquestCoaching ticket {order.Reference}{(order.CustomTitle is { } title ? $": {title}" : "")}",
                 Metadata = new Dictionary<string, string> { ["tracking_code"] = code, ["ticket"] = order.Reference },
             },
             // big tickets: bank only (bank debits can't be charged back like cards); otherwise every method the
@@ -109,10 +123,11 @@ public class PaymentService(
                         UnitAmount = amount,
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
-                            Name = service is null ? "Coaching" : $"{service.Game}: {service.Name}",
-                            Description = order.DiscountPercent > 0
-                                ? $"{OrderService.Describe(order)}, {order.DiscountPercent:0.##}% returning-customer discount (ticket {order.Reference})"
-                                : $"{OrderService.Describe(order)} (ticket {order.Reference})",
+                            Name = order.CustomTitle ?? (service is null ? "Coaching" : $"{service.Game}: {service.Name}"),
+                            Description = order.IsCustom ? $"{order.CustomDescription} (ticket {order.Reference})"
+                                : order.DiscountPercent > 0
+                                ? $"{OrderService.Describe(order, service?.Kind)}, {order.DiscountPercent:0.##}% returning-customer discount (ticket {order.Reference})"
+                                : $"{OrderService.Describe(order, service?.Kind)} (ticket {order.Reference})",
                         },
                     },
                 },
@@ -133,7 +148,7 @@ public class PaymentService(
         }
         await orders.SetCheckoutSession(order.Id, session.Id);
         await evidence.Record(order.Id, TicketEventKinds.CheckoutStarted,
-            $"Accepted the service policy (version {ServicePolicy.Version}) and opened Stripe Checkout {session.Id} for {order.QuotedPrice:0.00} {opt.Currency.ToUpperInvariant()}, " +
+            $"Ticked two boxes, accepting the service policy and the cancellation and refund policy (version {ServicePolicy.Version}), and opened Stripe Checkout {session.Id} for {order.QuotedPrice:0.00} {opt.Currency.ToUpperInvariant()}, " +
             (byBank ? $"bank payment only ({string.Join(", ", bankMethods)})" : $"card with 3D Secure ({opt.RequestThreeDSecure})"),
             TicketEvidenceService.CustomerRole);
         return session.Url;
@@ -268,7 +283,13 @@ public class PaymentService(
             var details = await ReadPaymentDetails(session);
             await orders.RecordPaymentDetails(order.Id, details);
             await evidence.Record(order.Id, TicketEventKinds.Paid, DescribePayment(session, details), TicketEvidenceService.StripeRole);
-            await notify.SignAgreement(order);
+            await agreements.ConfirmAfterPayment(order.Id);
+            await notify.PaymentReceived(order);
+            if (order.IsCustom)
+            {
+                await notify.CustomTicketPaid(order);
+                await requests.OpenChannelForCustomTicket(order);
+            }
         }
         else if (order.Status != OrderStatus.AwaitingPayment && order.StripeCheckoutSessionId != session.Id)
             // a second session was paid for an order that was already paid; needs a refund in Stripe
@@ -330,6 +351,9 @@ public class PaymentService(
         if (order is null)
         {
             logger.LogWarning("Stripe dispute {DisputeId} is for a payment that isn't a ticket ({PaymentIntentId})", dispute.Id, dispute.PaymentIntentId);
+            // most likely a Matchmaking subscription: there's no ticket to show it on, so the email is all admins get
+            if (opened) await notify.OtherDisputeOpened(dispute.Id, dispute.Reason, dispute.Amount / 100m,
+                dispute.EvidenceDetails?.DueBy is { } by2 ? new DateTimeOffset(DateTime.SpecifyKind(by2, DateTimeKind.Utc)) : null);
             return;
         }
         var amount = dispute.Amount / 100m;

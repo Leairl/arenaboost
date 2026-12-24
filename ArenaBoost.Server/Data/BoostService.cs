@@ -14,11 +14,23 @@ public enum ServiceKind
     Title,
     // a one-on-one call with a pro, going through the buyer's recorded games; paid by the hour
     VodReview,
+    // agreed one-off work: an admin opens the ticket with its own title, description and price (Order.CustomTitle)
+    Custom,
 }
 
-// a boost the site sells, such as "2v2 Hourly" for one game
+public static class ServiceKinds
+{
+    // no longer sold: rating guarantees, titles and playing on a customer's account. Tickets already sold keep working.
+    public static bool IsRetired(ServiceKind kind) =>
+        kind is ServiceKind.GuaranteedRating or ServiceKind.Pilot or ServiceKind.Title;
+}
+
+// a service the site sells, such as "2v2 Hourly" for one game
 public class BoostService
 {
+    // the seeded service every custom ticket points at; it isn't listed or edited
+    public const long CustomId = 10;
+
     public long Id { get; set; }
     public string Game { get; set; } = "";
     public string Name { get; set; } = "";

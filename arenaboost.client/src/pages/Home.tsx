@@ -10,29 +10,24 @@ import HeroCarousel from "../components/HeroCarousel";
 import MeetTheElite from "../components/MeetTheElite";
 import "../components/hero-arena.css";
 
-// things the site actually does; no invented review counts or stats
-const trust = [
-  { title: "Secure checkout", text: "Card payments through Stripe. We never see your card." },
-  { title: "Your choice of how you play", text: "Play alongside your coach, or choose account sharing, where coaches connect through VPN services." },
-  { title: "Approved coaches", text: "Every coach is approved by our admins before they take a ticket." },
-  { title: "Private Discord group", text: "You, your coach and an admin in one chat for the whole session." },
-];
-
 const steps = [
-  { title: "Pick a service", text: "Hourly play, a guaranteed rating, Road to Gladiator or a VOD review. Add your Discord ID and a link to your character." },
-  { title: "Pay securely", text: "Checkout runs on Stripe. Your ticket opens for coaches the moment it's paid." },
+  { title: "Pick a service", text: "Hourly 2v2 or 3v3 coaching, or a VOD review. Add your Discord ID and a link to your character." },
+  { title: "Pay securely", text: "Sign a short coaching agreement, then check out through Stripe." },
   { title: "Get matched", text: "Coaches request your ticket and an admin approves the right one for it." },
-  { title: "Climb together", text: "We set up a private Discord group with you and your coach, and you start playing." },
+  { title: "Play and learn", text: "We set up a private Discord group, you agree on times, and your coach joins you in game or on a call." },
 ];
 
-// what every coaching session should feel like
 const faqs = [
-  { q: "Do I have to share my account?", a: "No. You can play alongside your coach on your own character. Account sharing is also available if you'd rather your coach play on your account. It carries more risk, so our coaches connect through VPN services to keep it as safe as possible. If you share, change your password once your service is finished." },
-  { q: "What's the difference between hourly and guaranteed?", a: "Hourly buys play time with a coach at a rate per hour; the rating range is a recommendation. Guaranteed rating is priced by the rating you gain, and higher ratings cost more per point; we play until you reach your target. Some 3v3 climbs from 0 also have a time guarantee: we get there within the hours shown, or you get a full refund." },
-  { q: "What's a VOD review?", a: "You get in a call with a pro and talk through your games one on one. Send links to your recordings with your ticket, or share your screen on the call. It's paid by the hour." },
+  { q: "What happens in an hourly session?", a: "You play your own character in 2v2 or 3v3, and your coach plays in your group with you. They call plays as the game goes, explain why, and go over what to change between games, with voice on Discord. In 3v3, two coaches play with you." },
+  { q: "Which regions do you cover?", a: "Live coaching, where a coach plays with you, is only available for North American (NA) World of Warcraft accounts for now, and so is Matchmaking. VOD reviews you book on their own are open to every region." },
+  { q: "Do I have to share my account?", a: "No, and please don't. You play your own character in every session, and our coaches never log in to a customer's account. If anyone asks for your password and says they're from ConquestCoaching, don't give it to them, and tell us." },
+  { q: "Do you promise a rating or a title?", a: "No. You pay for a coach's time and teaching. Your results depend on your own play and the games you get, so we don't promise a rating, title or reward. The rating range on hourly coaching only shows who it suits best." },
+  { q: "What's a VOD review?", a: "A one-on-one call with a coach, going through your recorded games. Send links to your recordings with your ticket, or share your screen on the call. It's paid by the hour." },
+  { q: "What's Matchmaking?", a: "A monthly subscription for finding people to play with. Our staff introduce you to partners at your level and help set up a time, and you get one live VOD review call with a pro each month. It's for North American (NA) accounts only. It renews each month until you cancel, and you can cancel any time." },
   { q: "How do I talk to my coach?", a: "Once an admin approves a coach for your ticket, they set up a private Discord group with you, the coach and the admin. You can also message us on the ticket page at any time." },
-  { q: "When does my coaching start?", a: "Your ticket opens to coaches as soon as it's paid. Start times depend on coach availability; your ticket page shows where things are." },
-  { q: "Can my account get banned?", a: "It's possible, and we'd rather you hear it from us. Blizzard can act against accounts involved in real-money trading (RMT), up to a ban. Account sharing adds to that risk; if you choose it, our coaches connect through VPN services to keep your account as safe as possible. No client has been recorded as banned from using our services; that's our record, not a guarantee. Our service policy explains more." },
+  { q: "When does my coaching start?", a: "Once you've paid, we approve a coach for you. Start times depend on coach availability; your ticket page shows where things are." },
+  { q: "Can I cancel and get a refund?", a: "Yes. Cancel before your first session for a full refund. After that, we refund the hours you haven't used. Ask on your ticket page; our service policy has the details." },
+  { q: "Are you affiliated with Blizzard?", a: "No. We're an independent coaching service, not affiliated with, endorsed by or sponsored by Blizzard Entertainment. Blizzard sets its own rules for World of Warcraft accounts and makes its own decisions about them, which we don't control. Our terms of use explain more." },
   { q: "Can I check on my order without an account?", a: "Yes. Every ticket has a private tracking link. Anyone with the link can see the ticket and message on it, so keep it to yourself." },
 ];
 
@@ -47,7 +42,6 @@ export default function Home() {
     reviewClient.public().then(setReviews).catch(() => setReviews(null));
   }, []);
 
-  const sells = (kind: BoostService["kind"]) => !!services?.some((s) => s.kind === kind);
   const matchmakingPrice = useMatchmakingPrice();
 
   return (
@@ -62,9 +56,13 @@ export default function Home() {
                 <div className="pt-24 pb-28 md:pt-36 md:pb-40 max-w-3xl">
                   <div className="eyebrow mb-4" style={{ color: "#ffd36b" }}>World of Warcraft arena coaching</div>
                   <h1 className="arena-title display text-6xl md:text-8xl lg:text-9xl text-white">
-                    Climb the <span className="arena-gold arena-gold-shine">arena</span> ladder
+                    Master the <span className="arena-gold arena-gold-shine">arena</span>
                   </h1>
-                  <Flex gap="3" mt="8" wrap="wrap">
+                  <Text as="p" size="4" mt="5" className="max-w-xl text-white/80">
+                    Live 2v2 and 3v3 coaching. You play your own character, and your coach plays alongside you and
+                    explains every decision.
+                  </Text>
+                  <Flex gap="3" mt="7" wrap="wrap">
                     <Button asChild size="4" className="arena-cta"><a href="#services">See services</a></Button>
                     <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
                   </Flex>
@@ -77,56 +75,12 @@ export default function Home() {
             </>
           ),
         },
-        {
-          id: "pvp-journey",
-          label: "PvP Journey",
-          className: "hero-slide-journey",
-          content: (
-            <Container size="4" px="4" className="relative">
-              <div className="pt-24 pb-28 md:pt-36 md:pb-40 max-w-3xl">
-                <div className="eyebrow mb-4" style={{ color: "#ffd36b" }}>New in Midnight Season 3</div>
-                <h2 className="arena-title display text-6xl md:text-8xl lg:text-9xl text-white">
-                  Fast-track the <span className="arena-gold arena-gold-shine">PvP Journey</span>
-                </h2>
-                <Text as="p" size="4" mt="5" className="max-w-xl text-white/80">
-                  Earn the Elite tokens for past Elite PvP sets without the grind.
-                </Text>
-                <Flex gap="3" mt="7" wrap="wrap">
-                  <Button asChild size="4" className="arena-cta"><a href="#services">See services</a></Button>
-                  <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
-                </Flex>
-              </div>
-            </Container>
-          ),
-        },
       ]} />
-
-      <section className="border-b border-white/10 bg-[#0c0d13]">
-        <Container size="4" px="4">
-          <Grid columns={{ initial: "1", sm: "2", md: "4" }} gap="5" py="6">
-            {trust.map((t) => (
-              <Flex key={t.title} gap="3" align="start">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--accent-9)" }} />
-                <div>
-                  <Text as="div" size="2" weight="bold">{t.title}</Text>
-                  <Text as="div" size="2" color="gray">{t.text}</Text>
-                </div>
-              </Flex>
-            ))}
-          </Grid>
-        </Container>
-      </section>
 
       <section id="services" className="section scroll-mt-16">
         <Container size="4" px="4">
           <SectionTitle eyebrow="Services" title="Choose your coaching">
-            Pay for time with a coach or for a guaranteed rating
-            {sells("Title") ? ", play your way to Gladiator alongside our coaches" : ""}
-            {sells("Pilot") ? ", have a top coach pilot your account to Gladiator or Rank 1" : ""}
-            {sells("VodReview") ? ", or go through your games one on one with a pro" : ""}. Guaranteed rating
-            prices vary based on the rating you gain: the higher you climb, the more each point costs. Every ticket is
-            covered by our <Link to="/policy" className="underline">service policy</Link>.
-            {matchmakingPrice ? " Looking for partners instead? Matchmaking is a monthly subscription." : ""}
+            Play with a coach, review your games one on one{matchmakingPrice ? ", or find arena partners" : ""}.
           </SectionTitle>
           {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
           {!services && !error && <Text color="gray">Loading services…</Text>}
@@ -150,7 +104,7 @@ export default function Home() {
 
       <section className="section border-y border-white/10 bg-[#0c0d13]">
         <Container size="4" px="4">
-          <SectionTitle eyebrow="How it works" title="From ticket to rating in four steps" />
+          <SectionTitle eyebrow="How it works" title="From ticket to first session in four steps" />
           <Grid columns={{ initial: "1", sm: "2", md: "4" }} gap="4">
             {steps.map((s, i) => (
               <div key={s.title} className="panel p-6">
@@ -160,21 +114,6 @@ export default function Home() {
               </div>
             ))}
           </Grid>
-        </Container>
-      </section>
-
-      <section className="section pb-0">
-        <Container size="4" px="4">
-          <div className="panel p-6 md:p-8 flex flex-col md:flex-row gap-6 md:items-center justify-between"
-            style={{ borderColor: "color-mix(in srgb, var(--amber-9) 45%, transparent)" }}>
-            <div className="max-w-2xl">
-              <div className="eyebrow mb-2" style={{ color: "var(--amber-11)" }}>Transparency</div>
-              <h2 className="display text-3xl md:text-4xl text-white">Know the risks before you buy</h2>
-            </div>
-            <Button asChild size="3" variant="soft" color="amber" className="shrink-0">
-              <Link to="/policy#risks">Read our risk policy</Link>
-            </Button>
-          </div>
         </Container>
       </section>
 
@@ -199,7 +138,7 @@ export default function Home() {
         <Container size="4" px="4" className="relative">
           <Flex direction={{ initial: "column", md: "row" }} align={{ md: "center" }} justify="between" gap="5" py="9">
             <div>
-              <h2 className="display text-4xl md:text-5xl text-white">Ready to climb?</h2>
+              <h2 className="display text-4xl md:text-5xl text-white">Ready to play with a coach?</h2>
               <Text as="p" color="gray" size="3" mt="2">Open a ticket in a couple of minutes. Coaches see it as soon as it's paid.</Text>
             </div>
             <Flex gap="3">

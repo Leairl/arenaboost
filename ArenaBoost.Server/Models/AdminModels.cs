@@ -47,6 +47,7 @@ public class AdminOrderDto : OrderStatusDto
     public string? StripePaymentUrl { get; set; }
     public string? BuyerName { get; set; }
     public string? AdvertiserName { get; set; }
+    // both names on a ticket with two coaches ("A & B")
     public string? BoosterName { get; set; }
     public string? BoosterDiscordId { get; set; }
     public decimal AdvertiserEarning { get; set; }
@@ -58,6 +59,10 @@ public class AdminOrderDto : OrderStatusDto
     // the coach marked the job finished and it's waiting for an admin to complete it
     public DateTimeOffset? CoachFinishedAt { get; set; }
     public List<TicketRequestDto> Requests { get; set; } = [];
+    // how many coaches it needs, who's on it, and who was taken off it
+    public int CoachCount { get; set; } = 1;
+    public List<TicketCoachDto> Coaches { get; set; } = [];
+    public List<FormerCoachDto> FormerCoaches { get; set; } = [];
     // the coaching agreement: a coach can only be approved once it's signed
     public DateTimeOffset? AgreementSignedAt { get; set; }
     public string? AgreementSignedName { get; set; }
@@ -76,6 +81,37 @@ public class AdminOrderDto : OrderStatusDto
     public DateTimeOffset? DisputedAt { get; set; }
     public DateTimeOffset? DisputeEvidenceDueBy { get; set; }
     public string? DisputeUrl { get; set; }
+    // paid through Stripe, so completing it pays the coaches (CompleteOrder); otherwise it's completed by its status
+    public bool PaysOut { get; set; }
+    // what has to happen before it can be completed; null when it's ready (or nothing to complete)
+    public string? CompleteBlocker { get; set; }
+    // the split, once completed
+    public TicketMoneyDto? Money { get; set; }
+    public List<AdminPayoutDto> Payouts { get; set; } = [];
+}
+
+// a coach on a ticket, and what they earn from it
+public class TicketCoachDto
+{
+    public long CoachId { get; set; }
+    public string Name { get; set; } = "";
+    public string? DiscordId { get; set; }
+    // when they finish the ticket
+    public decimal Share { get; set; }
+    // logged so far, without sessions the customer said didn't happen
+    public int MinutesHeld { get; set; }
+    // what those minutes are worth, which is what they get if they're taken off now; null when it isn't sold by the hour
+    public decimal? CompletedPay { get; set; }
+    // whether Stripe can pay them
+    public bool PayoutsReady { get; set; }
+}
+
+public class FormerCoachDto
+{
+    public string Name { get; set; } = "";
+    public int Minutes { get; set; }
+    public decimal Amount { get; set; }
+    public DateTimeOffset RemovedAt { get; set; }
 }
 
 public class TicketRequestDto
@@ -96,6 +132,18 @@ public class SetOrderStatusRequest
 public class TicketActionRequest
 {
     public Guid TrackingCode { get; set; }
+}
+
+public class RemoveCoachRequest
+{
+    public Guid TrackingCode { get; set; }
+    public long CoachId { get; set; }
+    // what they get for the work they did; only for tickets that aren't sold by the hour, where it can't be worked out
+    [Range(0, 100000)]
+    public decimal? Amount { get; set; }
+    // kept on the ticket's record; the customer and the coach aren't shown it
+    [Required, StringLength(300, MinimumLength = 3)]
+    public string Reason { get; set; } = "";
 }
 
 public class DecideRequestRequest

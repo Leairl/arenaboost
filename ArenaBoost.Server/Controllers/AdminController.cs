@@ -20,7 +20,9 @@ public class AdminController(
     NotificationService notify,
     TicketMessageService messages,
     TicketEvidenceService evidence,
+    TicketAgreementService agreements,
     TicketEvidenceReport evidenceReport,
+    PayoutService payouts,
     ILogger<AdminController> logger) : AppControllerBase(logger)
 {
     // services
@@ -28,7 +30,7 @@ public class AdminController(
     [HttpGet("GetServices")]
     [HasPermission(Permissions.AdminServices)]
     public Task<ActionResult<List<BoostService>>> GetServices() =>
-        Run<List<BoostService>>(async () => Ok(await catalog.GetAll()), "load services");
+        Run<List<BoostService>>(async () => Ok((await catalog.GetAll()).Where(s => s.Kind != ServiceKind.Custom).ToList()), "load services");
 
     [HttpPost("CreateService")]
     [HasPermission(Permissions.AdminServices)]
@@ -69,8 +71,30 @@ public class AdminController(
             if (before != o.Status)
                 await evidence.Record(o.Id, TicketEventKinds.StatusChanged,
                     $"Changed the status from {before} to {o.Status}", TicketEvidenceService.AdminRole, MyId());
+            // paid outside Stripe: a signature from the payment page counts from now
+            if (before == OrderStatus.AwaitingPayment) await agreements.ConfirmAfterPayment(o.Id);
             return Ok(await requests.AdminOne(o));
         }, "change an order's status");
+
+    // the coaching was delivered: completes the ticket and pays its coaches and referrer through Stripe
+    [HttpPost("CompleteOrder")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> CompleteOrder(TicketActionRequest request) =>
+        Run<AdminOrderDto>(async () => Ok(await requests.AdminOne(await payouts.Complete(request.TrackingCode, MyId()))),
+            "complete a ticket");
+
+    [HttpPost("RetryPayouts")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> RetryPayouts(TicketActionRequest request) =>
+        Run<AdminOrderDto>(async () => Ok(await requests.AdminOne(await payouts.Retry(request.TrackingCode, MyId()))),
+            "retry a ticket's payouts");
+
+    // paid some other way, so Stripe must not send it
+    [HttpPost("SettlePayout")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> SettlePayout(SettlePayoutRequest request) =>
+        Run<AdminOrderDto>(async () => Ok(await requests.AdminOne(await payouts.Settle(request.PayoutId, MyId()))),
+            "mark a payout paid outside Stripe");
 
     [HttpPost("RefundOrder")]
     [HasPermission(Permissions.AdminTickets)]
@@ -101,6 +125,13 @@ public class AdminController(
     public Task<ActionResult<AdminOrderDto>> DecideRequest(DecideRequestRequest request) =>
         Run<AdminOrderDto>(async () => Ok(await requests.Decide(request.RequestId, request.Approve, MyId())),
             "decide a booster request");
+
+    // the customer needs another coach: takes the current one off, and the ticket goes back to the coaches' board
+    [HttpPost("RemoveCoach")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> RemoveCoach(RemoveCoachRequest request) =>
+        Run<AdminOrderDto>(async () => Ok(await requests.RemoveCoach(request, MyId())),
+            "take a coach off a ticket");
 
     [HttpPost("MarkDiscordGroupReady")]
     [HasPermission(Permissions.AdminTickets)]

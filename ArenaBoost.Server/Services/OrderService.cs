@@ -30,7 +30,7 @@ public class OrderService(
 {
     // tickets someone is still part of: paid and not finished, as the buyer or the coach
     public Task<List<string>> ActiveTicketsOf(long userId) => db.Orders.AsNoTracking()
-        .Where(o => (o.BuyerId == userId || o.BoosterId == userId)
+        .Where(o => (o.BuyerId == userId || o.BoosterId == userId || o.SecondCoachId == userId)
             && (o.Status == OrderStatus.Open || o.Status == OrderStatus.InProgress))
         .OrderBy(o => o.Id)
         .Select(o => o.Reference)
@@ -48,6 +48,19 @@ public class OrderService(
         var returning = await db.Orders.AnyAsync(o =>
             o.BuyerId == buyerId && o.PaidAt != null && o.Status != OrderStatus.Cancelled);
         return returning ? Math.Min(percent, 100) : 0;
+    }
+
+    // the ticket this order would make, without saving it, so its agreement can be read before paying
+    public async Task<Order> Draft(AgreementPreviewRequest request, AppUser buyer)
+    {
+        // the link may still be half typed; it's checked when the ticket is placed
+        var hasLink = Uri.TryCreate(request.CharacterUrl?.Trim(), UriKind.Absolute, out var link) && link.Scheme is "http" or "https";
+        var (order, _) = await Build(new PlaceOrderRequest
+        {
+            ServiceId = request.ServiceId, Hours = request.Hours, CharacterUrl = hasLink ? link!.ToString() : "https://example.com",
+        }, buyer.DisplayName, buyer.Id, advertiserId: null);
+        if (!hasLink) order.CharacterUrl = "";
+        return order;
     }
 
     // a buyer opening a ticket for themselves; a buyer an advertiser referred is credited to that advertiser
@@ -71,6 +84,53 @@ public class OrderService(
         db.Orders.Add(order);
         await db.SaveChangesAsync();
         var dto = ToAdvertised(order, service, includeEarning: true);
+        dto.PayByBank = PayByBank(order);
+        return dto;
+    }
+
+    // an admin opening a ticket for agreed work at their own price. They do the work, so they're its coach from the
+    // start and earn the whole price: no site or advertiser share, and it never goes on the coach board
+    public async Task<AdvertisedTicketDto> PlaceCustom(PlaceCustomOrderRequest request, AppUser admin)
+    {
+        var customer = request.CustomerName.Trim();
+        var discordId = request.DiscordId.Trim();
+        var title = request.Title.Trim();
+        var description = request.Description.Trim();
+        if (customer.Length == 0) throw new OrderValidationException("Enter the customer's name.");
+        if (discordId.Length < 2) throw new OrderValidationException("Enter the customer's Discord ID.");
+        if (title.Length < 3) throw new OrderValidationException("Give the service a title of at least 3 characters.");
+        if (description.Length < 20)
+            throw new OrderValidationException("Describe what the customer is buying in at least 20 characters. They see it before paying.");
+        if (SalesWording.Problem(title, description) is { } wording) throw new OrderValidationException(wording);
+        var price = Math.Round(request.Price, 2, MidpointRounding.AwayFromZero);
+        var service = await catalog.Get(BoostService.CustomId)
+            ?? throw new InvalidOperationException("The seeded custom service is missing.");
+
+        var now = DateTimeOffset.UtcNow;
+        var order = new Order
+        {
+            TrackingCode = Guid.NewGuid(),
+            Reference = AccountService.RandomCode(8),
+            ServiceId = service.Id,
+            BoosterId = admin.Id,
+            CustomerName = customer,
+            DiscordId = discordId,
+            CharacterUrl = string.IsNullOrWhiteSpace(request.CharacterUrl) ? "" : CheckCharacterUrl(request.CharacterUrl),
+            CustomTitle = title,
+            CustomDescription = description,
+            ListPrice = price,
+            QuotedPrice = price,
+            BoosterEarning = price,
+            Status = OrderStatus.AwaitingPayment,
+            Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        var dto = ToAdvertised(order, service, includeEarning: true);
+        dto.OpenedByAdvertiser = false;
+        dto.Earning = order.BoosterEarning;
         dto.PayByBank = PayByBank(order);
         return dto;
     }
@@ -121,30 +181,85 @@ public class OrderService(
     public async Task<(List<AdvertisedTicketDto> Tickets, EarningsDto Earnings)> ListAdvertised(long advertiserId, bool includeEarnings)
     {
         var (list, services) = await Load(db.Orders.Where(o => o.AdvertiserId == advertiserId));
-        var tickets = list.Select(o => ToAdvertised(o, services.GetValueOrDefault(o.ServiceId), includeEarnings)).ToList();
-        return (tickets, Sum(list, o => o.AdvertiserEarning));
+        var paid = await PaidOut(advertiserId);
+        decimal Mine(Order o) => o.NetCents is null ? o.AdvertiserEarning : paid.GetValueOrDefault((o.Id, PayoutRole.Referrer));
+        var tickets = list.Select(o =>
+        {
+            var dto = ToAdvertised(o, services.GetValueOrDefault(o.ServiceId), includeEarnings);
+            if (includeEarnings) dto.Earning = Mine(o);
+            return dto;
+        }).ToList();
+        return (tickets, Sum(list, Mine));
     }
 
-    // paid tickets no booster has yet, oldest first
-    public async Task<List<(Order Order, BoardTicketDto Dto)>> ListOpen(bool includeEarnings)
+    // what someone really gets from their completed tickets, after Stripe's fee; before completion there's only the
+    // share of the price to go by
+    private async Task<Dictionary<(long OrderId, PayoutRole Role), decimal>> PaidOut(long userId) =>
+        (await db.TicketPayouts.AsNoTracking().Where(p => p.RecipientId == userId).ToListAsync())
+        .GroupBy(p => (p.OrderId, p.Role)).ToDictionary(g => g.Key, g => g.Sum(p => p.AmountCents) / 100m);
+
+    // paid tickets still missing a coach, oldest first, without the ones this coach is already on
+    public async Task<List<(Order Order, BoardTicketDto Dto)>> ListOpen(long coachId, bool includeEarnings)
     {
-        var (list, services) = await Load(
-            db.Orders.Where(o => o.Status == OrderStatus.Open && o.BoosterId == null), newestFirst: false);
-        return list.Select(o => (o, FillBoard(new BoardTicketDto(), o, services.GetValueOrDefault(o.ServiceId), includeEarnings))).ToList();
+        var (list, services) = await Load(db.Orders.Where(o => o.Status == OrderStatus.Open
+            && (o.BoosterId == null || (o.CoachCount == 2 && o.SecondCoachId == null))
+            && (o.BoosterId == null || o.BoosterId != coachId) && (o.SecondCoachId == null || o.SecondCoachId != coachId)), newestFirst: false);
+        var ids = list.Select(o => o.Id).ToList();
+        var payouts = await Payouts(ids);
+        var held = await db.TicketSessions.Where(s => ids.Contains(s.OrderId) && s.QuestionedAt == null)
+            .GroupBy(s => s.OrderId).Select(g => new { g.Key, Minutes = g.Sum(s => s.Minutes) }).ToDictionaryAsync(x => x.Key, x => x.Minutes);
+        return list.Select(o =>
+        {
+            var dto = FillBoard(new BoardTicketDto(), o, services.GetValueOrDefault(o.ServiceId),
+                includeEarnings ? CoachPay.Left(o, o.BoosterId is null ? 1 : 2, payouts) : null);
+            dto.MinutesHeld = held.GetValueOrDefault(o.Id);
+            return (o, dto);
+        }).ToList();
     }
 
-    public async Task<(List<BoosterJobDto> Jobs, EarningsDto Earnings)> ListAssigned(long boosterId, bool includeEarnings)
+    private Task<List<TicketCoachPayout>> Payouts(List<long> orderIds) =>
+        db.TicketCoachPayouts.AsNoTracking().Where(p => orderIds.Contains(p.OrderId)).OrderBy(p => p.RemovedAt).ToListAsync();
+
+    // minutes logged per ticket and coach; a session logged by one of two coaches counts for both
+    private async Task<Dictionary<(long OrderId, long CoachId), int>> MinutesHeld(List<long> orderIds) =>
+        (await db.TicketSessions.AsNoTracking().Where(s => orderIds.Contains(s.OrderId) && s.QuestionedAt == null)
+            .Select(s => new { s.OrderId, s.CoachId, s.OtherCoachId, s.Minutes }).ToListAsync())
+        .SelectMany(s => new[] { (s.OrderId, Coach: (long?)s.CoachId, s.Minutes), (s.OrderId, Coach: s.OtherCoachId, s.Minutes) })
+        .Where(x => x.Coach is not null)
+        .GroupBy(x => (x.OrderId, x.Coach!.Value))
+        .ToDictionary(g => g.Key, g => g.Sum(x => x.Minutes));
+
+    private static int SlotOf(Order o, long coachId) => o.SecondCoachId == coachId ? 2 : 1;
+
+    public async Task<(List<BoosterJobDto> Jobs, List<PastJobDto> Past, EarningsDto Earnings)> ListAssigned(long boosterId, bool includeEarnings)
     {
-        var (list, services) = await Load(db.Orders.Where(o => o.BoosterId == boosterId));
+        var (list, services) = await Load(db.Orders.Where(o => o.BoosterId == boosterId || o.SecondCoachId == boosterId));
+        var payouts = await Payouts(list.Select(o => o.Id).ToList());
+        var paid = await PaidOut(boosterId);
+        decimal Mine(Order o) => o.NetCents is null ? CoachPay.Left(o, SlotOf(o, boosterId), payouts)
+            : paid.GetValueOrDefault((o.Id, PayoutRole.Coach));
+        var past = await db.TicketCoachPayouts.AsNoTracking().Where(p => p.CoachId == boosterId && p.Amount > 0)
+            .Join(db.Orders, p => p.OrderId, o => o.Id, (p, o) => new { p, o }).OrderByDescending(x => x.p.RemovedAt).ToListAsync();
+        var pastJobs = past.Select(x => new PastJobDto
+        {
+            Reference = x.o.Reference,
+            ServiceName = NameOf(x.o, services.GetValueOrDefault(x.o.ServiceId)),
+            Minutes = x.p.Minutes,
+            Amount = x.o.NetCents is null ? x.p.Amount : paid.GetValueOrDefault((x.o.Id, PayoutRole.FormerCoach)),
+            RemovedAt = x.p.RemovedAt,
+        }).ToList();
         var jobs = list.Select(o =>
         {
-            var dto = FillBoard(new BoosterJobDto(), o, services.GetValueOrDefault(o.ServiceId), includeEarnings);
+            var dto = FillBoard(new BoosterJobDto(), o, services.GetValueOrDefault(o.ServiceId), includeEarnings ? Mine(o) : null);
             dto.Status = o.Status;
             dto.DiscordGroupReadyAt = o.DiscordGroupReadyAt;
             dto.CoachFinishedAt = o.CoachFinishedAt;
             return dto;
         }).ToList();
-        return (jobs, Sum(list, o => o.BoosterEarning));
+        var earnings = Sum(list, Mine);
+        // work done on tickets they left is theirs already
+        earnings.Earned += pastJobs.Sum(p => p.Amount);
+        return (jobs, pastJobs, earnings);
     }
 
     public const int MaxPageSize = 100;
@@ -165,8 +280,10 @@ public class OrderService(
         page = Math.Max(page, 1);
         var list = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
         var services = (await catalog.GetAll()).ToDictionary(s => s.Id);
-        var names = await accounts.Names(list.SelectMany(o => new[] { o.BuyerId, o.AdvertiserId, o.BoosterId }));
-        return (list.Select(o => (o, ToAdminDto(o, services.GetValueOrDefault(o.ServiceId), names))).ToList(), total);
+        var names = await accounts.Names(list.SelectMany(o => new[] { o.BuyerId, o.AdvertiserId, o.BoosterId, o.SecondCoachId }));
+        var dtos = list.Select(o => (o, ToAdminDto(o, services.GetValueOrDefault(o.ServiceId), names))).ToList();
+        await FillCoaches(dtos);
+        return (dtos, total);
     }
 
     // ticket counts per status and money totals, over every ticket of that kind
@@ -210,8 +327,48 @@ public class OrderService(
 
     public async Task<AdminOrderDto> ToAdminDto(Order order)
     {
-        var names = await accounts.Names([order.BuyerId, order.AdvertiserId, order.BoosterId]);
-        return ToAdminDto(order, await catalog.Get(order.ServiceId), names);
+        var names = await accounts.Names([order.BuyerId, order.AdvertiserId, order.BoosterId, order.SecondCoachId]);
+        var dto = ToAdminDto(order, await catalog.Get(order.ServiceId), names);
+        await FillCoaches([(order, dto)]);
+        return dto;
+    }
+
+    // who's on each ticket and who was, with what each has earned
+    private async Task FillCoaches(List<(Order Order, AdminOrderDto Dto)> items)
+    {
+        var ids = items.Select(x => x.Order.Id).ToList();
+        var payouts = await Payouts(ids);
+        var minutes = await MinutesHeld(ids);
+        var coachIds = items.SelectMany(x => x.Order.CoachIds).Distinct().ToList();
+        var ready = (await db.Users.Where(u => coachIds.Contains(u.Id) && u.StripeAccountId != null && u.StripePayoutsEnabled && u.StripeTransfersActive)
+            .Select(u => u.Id).ToListAsync()).ToHashSet();
+        var names = await accounts.Names(items.SelectMany(x => x.Order.CoachIds).Concat(payouts.Select(p => p.CoachId)).Select(id => (long?)id));
+        foreach (var (order, dto) in items)
+        {
+            dto.CoachCount = order.CoachCount;
+            dto.Coaches = order.CoachIds.Select(id =>
+            {
+                var slot = SlotOf(order, id);
+                var held = minutes.GetValueOrDefault((order.Id, id));
+                return new TicketCoachDto
+                {
+                    CoachId = id,
+                    Name = names.GetValueOrDefault(id).Name ?? "Coach",
+                    DiscordId = names.GetValueOrDefault(id).DiscordId,
+                    Share = CoachPay.Left(order, slot, payouts),
+                    MinutesHeld = held,
+                    CompletedPay = CoachPay.Completed(order, slot, held, payouts),
+                    PayoutsReady = ready.Contains(id),
+                };
+            }).ToList();
+            dto.FormerCoaches = payouts.Where(p => p.OrderId == order.Id).Select(p => new FormerCoachDto
+            {
+                Name = names.GetValueOrDefault(p.CoachId).Name ?? "Coach",
+                Minutes = p.Minutes,
+                Amount = p.Amount,
+                RemovedAt = p.RemovedAt,
+            }).ToList();
+        }
     }
 
     // an admin moving a ticket along; moving an unpaid one forward records it as paid outside Stripe
@@ -219,32 +376,82 @@ public class OrderService(
     {
         var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
         if (order is null) return null;
+        // an unpaid ticket for something we stopped selling can only be cancelled
+        if (order.PaidAt is null && order.IsRetiredSale && status is OrderStatus.Open or OrderStatus.InProgress or OrderStatus.Completed)
+            throw new OrderValidationException("We no longer sell this service, so an unpaid ticket for it can only be cancelled.");
+        if (status != order.Status)
+        {
+            // completing one of these pays people, so it has its own step (PayoutService.Complete)
+            if (status == OrderStatus.Completed && order.StripePaymentIntentId is not null)
+                throw new OrderValidationException("This ticket was paid through Stripe. Use the complete button, which also pays its coaches.");
+            if (await db.TicketPayouts.AnyAsync(p => p.OrderId == order.Id))
+                throw new OrderValidationException("This ticket's payouts are already set up, so its status can't change any more.");
+        }
         var now = DateTimeOffset.UtcNow;
         if (order.PaidAt is null && status is OrderStatus.Open or OrderStatus.InProgress or OrderStatus.Completed)
             order.PaidAt = now;
+        // a custom ticket already has its coach, so there's nothing to wait for on the board
+        if (order.IsCustom && status == OrderStatus.Open) status = OrderStatus.InProgress;
+        if (status != order.Status) order.CompletedAt = status == OrderStatus.Completed ? now : null;
         order.Status = status;
         order.UpdatedAt = now;
         await db.SaveChangesAsync();
         return order;
     }
 
-    // gives an open ticket to a booster; false when it's no longer open or already taken
+    // gives a place on an open ticket to a coach, and starts it once every place is taken; false when it's no longer
+    // open or already has its coaches. Call it in a transaction.
     public async Task<bool> AssignBooster(long orderId, long boosterId)
     {
         var now = DateTimeOffset.UtcNow;
+        var open = db.Orders.Where(o => o.Id == orderId && o.Status == OrderStatus.Open);
+        var updated = await open.Where(o => o.BoosterId == null && (o.SecondCoachId == null || o.SecondCoachId != boosterId))
+            .ExecuteUpdateAsync(u => u.SetProperty(o => o.BoosterId, boosterId).SetProperty(o => o.UpdatedAt, now));
+        if (updated == 0)
+            updated = await open.Where(o => o.CoachCount == 2 && o.SecondCoachId == null && o.BoosterId != boosterId)
+                .ExecuteUpdateAsync(u => u.SetProperty(o => o.SecondCoachId, boosterId).SetProperty(o => o.UpdatedAt, now));
+        if (updated == 0) return false;
+        await open.Where(o => o.BoosterId != null && (o.CoachCount < 2 || o.SecondCoachId != null))
+            .ExecuteUpdateAsync(u => u.SetProperty(o => o.Status, OrderStatus.InProgress));
+        return true;
+    }
+
+    // takes a coach off a ticket, pays them for the minutes they did and puts the ticket back on the board; null when
+    // someone changed it first. `amount` is only for tickets that aren't sold by the hour. Call it in a transaction.
+    public async Task<TicketCoachPayout?> UnassignCoach(Order order, long coachId, decimal? amount)
+    {
+        var slot = SlotOf(order, coachId);
         var updated = await db.Orders
-            .Where(o => o.Id == orderId && o.Status == OrderStatus.Open && o.BoosterId == null)
+            .Where(o => o.Id == order.Id && (o.Status == OrderStatus.InProgress || o.Status == OrderStatus.Open)
+                && (slot == 1 ? o.BoosterId : o.SecondCoachId) == coachId && o.CustomTitle == null)
             .ExecuteUpdateAsync(u => u
-                .SetProperty(o => o.BoosterId, boosterId)
-                .SetProperty(o => o.Status, OrderStatus.InProgress)
-                .SetProperty(o => o.UpdatedAt, now));
-        return updated > 0;
+                .SetProperty(o => o.BoosterId, o => slot == 1 ? null : o.BoosterId)
+                .SetProperty(o => o.SecondCoachId, o => slot == 2 ? null : o.SecondCoachId)
+                .SetProperty(o => o.Status, OrderStatus.Open)
+                .SetProperty(o => o.CoachFinishedAt, (DateTimeOffset?)null)
+                // the group has to be set up again with the next coach
+                .SetProperty(o => o.DiscordGroupReadyAt, (DateTimeOffset?)null)
+                .SetProperty(o => o.UpdatedAt, DateTimeOffset.UtcNow));
+        if (updated == 0) return null;
+        var payouts = await Payouts([order.Id]);
+        var minutes = (await MinutesHeld([order.Id])).GetValueOrDefault((order.Id, coachId));
+        var left = CoachPay.Left(order, slot, payouts);
+        var pay = CoachPay.Completed(order, slot, minutes, payouts) ?? amount
+            ?? throw new OrderValidationException("This ticket isn't sold by the hour, so say what the coach gets for the work they did.");
+        if (pay > left) throw new OrderValidationException($"This coach's share of the ticket is {left:0.00}, so they can't get more than that.");
+        var payout = new TicketCoachPayout
+        {
+            OrderId = order.Id, CoachId = coachId, Slot = slot, Minutes = minutes, Amount = Math.Round(pay, 2), RemovedAt = DateTimeOffset.UtcNow,
+        };
+        db.TicketCoachPayouts.Add(payout);
+        await db.SaveChangesAsync();
+        return payout;
     }
 
     // the assigned coach says the job is done; admins see it and confirm by completing the ticket
     public async Task<Order> MarkFinishedByCoach(string reference, long coachId)
     {
-        var order = await db.Orders.FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper() && o.BoosterId == coachId)
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper() && (o.BoosterId == coachId || o.SecondCoachId == coachId))
             ?? throw new OrderValidationException("That isn't one of your tickets.");
         if (order.Status != OrderStatus.InProgress)
             throw new OrderValidationException("Only a ticket in progress can be marked finished.");
@@ -258,8 +465,8 @@ public class OrderService(
     {
         var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode);
         if (order is null) return null;
-        if (order.BoosterId is null)
-            throw new OrderValidationException("Approve a coach for this ticket first.");
+        if (!order.HasAllCoaches)
+            throw new OrderValidationException(order.CoachCount > 1 ? "Approve both coaches for this ticket first." : "Approve a coach for this ticket first.");
         order.DiscordGroupReadyAt ??= DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
@@ -294,7 +501,7 @@ public class OrderService(
         if (order.PaidAt is null || order.StripePaymentIntentId is null)
             throw new OrderValidationException("This ticket hasn't been paid online, so there's nothing to refund.");
         if (order.Status == OrderStatus.Cancelled)
-            throw new OrderValidationException("This ticket is cancelled. Message us on the ticket if something's wrong with your refund.");
+            throw new OrderValidationException("This ticket is cancelled. Email support@conquestcoaching.io if something's wrong with your refund.");
         if (order.RefundedAmount >= order.QuotedPrice)
             throw new OrderValidationException("This ticket is already fully refunded.");
         if (order.RefundRequestStatus == RefundRequestStatus.Pending)
@@ -360,24 +567,27 @@ public class OrderService(
         await db.SaveChangesAsync();
     }
 
-    // the payer agreed to the current service policy; called before every checkout
+    // the payer ticked both boxes (service policy; cancellation and refunds); called before every checkout
     public async Task RecordPolicyAcceptance(long orderId)
     {
         var now = DateTimeOffset.UtcNow;
         await db.Orders.Where(o => o.Id == orderId).ExecuteUpdateAsync(u => u
             .SetProperty(o => o.PolicyVersion, ServicePolicy.Version)
             .SetProperty(o => o.PolicyAcceptedAt, now)
+            .SetProperty(o => o.RefundTermsAcceptedAt, now)
             .SetProperty(o => o.UpdatedAt, now));
     }
 
-    // moves a ticket from AwaitingPayment to Open; safe to call more than once for the same payment
+    // moves a ticket from AwaitingPayment to Open, or to InProgress when it's custom (it has its coach already); safe to call more than once for the same payment
     public async Task<bool> MarkPaid(Guid trackingCode, string? sessionId, string? paymentIntentId)
     {
         var now = DateTimeOffset.UtcNow;
+        var custom = await db.Orders.AnyAsync(o => o.TrackingCode == trackingCode && o.CustomTitle != null);
+        var next = custom ? OrderStatus.InProgress : OrderStatus.Open;
         var updated = await db.Orders
             .Where(o => o.TrackingCode == trackingCode && o.Status == OrderStatus.AwaitingPayment)
             .ExecuteUpdateAsync(u => u
-                .SetProperty(o => o.Status, OrderStatus.Open)
+                .SetProperty(o => o.Status, next)
                 .SetProperty(o => o.PaidAt, now)
                 .SetProperty(o => o.PaymentProcessingAt, (DateTimeOffset?)null)
                 .SetProperty(o => o.StripeCheckoutSessionId, o => sessionId ?? o.StripeCheckoutSessionId)
@@ -426,11 +636,18 @@ public class OrderService(
     private static string? Cut(string? text, int max) =>
         string.IsNullOrWhiteSpace(text) ? null : text.Length <= max ? text : text[..max];
 
-    // "Rating 1500 to 1800", "3 hours" or what a title ticket is, for receipts
-    public static string Describe(Order o) =>
-        o.IsPilot ? "Pilot (account sharing)"
+    // "3 hours of live coaching, playing together", a custom ticket's title, or what a ticket of a retired kind was, for
+    // receipts and emails. The ticket itself doesn't say hourly from VOD review, so pass the service's kind when it's known
+    public static string Describe(Order o, ServiceKind? kind = null) =>
+        o.CustomTitle is { } custom ? custom
+        : o.IsPilot ? "Pilot (account sharing)"
         : o.IsTitle ? "Playing alongside our coaches until the title is earned"
-        : o.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")}"
+        : o.Hours is { } h ? $"{h} hour{(h == 1 ? "" : "s")} of " + kind switch
+        {
+            ServiceKind.Hourly => "live coaching, playing together",
+            ServiceKind.VodReview => "one-on-one review of your recorded games",
+            _ => "live coaching",
+        }
         : $"Rating {o.CurrentRating} to {o.TargetRating}"
           + (o.GuaranteedHours is { } g ? $", within {g:0.#} hours of play or a full refund" : "");
 
@@ -438,50 +655,14 @@ public class OrderService(
         PlaceOrderRequest request, string customerName, long? buyerId, long? advertiserId)
     {
         var service = await catalog.Get(request.ServiceId);
-        if (service is null || !service.IsActive)
+        if (service is null || !service.IsActive || service.Kind is not (ServiceKind.Hourly or ServiceKind.VodReview))
             throw new OrderValidationException("That service isn't available.");
 
-        if (!Uri.TryCreate(request.CharacterUrl.Trim(), UriKind.Absolute, out var characterUrl)
-            || characterUrl.Scheme is not ("http" or "https"))
-            throw new OrderValidationException("Character link must be a web address starting with https://.");
+        var characterUrl = CheckCharacterUrl(request.CharacterUrl);
 
-        int? hours = null;
-        decimal? guaranteedHours = null;
-        var target = 0;
-        decimal price;
-        var pilot = service.Kind == ServiceKind.Pilot;
-        if (pilot)
-        {
-            if (service.FixedPrice <= 0) throw new OrderValidationException("That service isn't available.");
-            if (!request.AcceptAccountSharing)
-                throw new OrderValidationException("A pilot means a coach plays on the account. Please confirm you understand account sharing and its risks.");
-            price = service.FixedPrice;
-        }
-        else if (service.Kind == ServiceKind.Title)
-        {
-            if (service.FixedPrice <= 0) throw new OrderValidationException("That service isn't available.");
-            price = service.FixedPrice;
-        }
-        else if (service.Kind is ServiceKind.Hourly or ServiceKind.VodReview)
-        {
-            if (request.Hours is not { } h) throw new OrderValidationException("Choose how many hours.");
-            hours = h;
-            price = h * service.PricePerHour;
-        }
-        else
-        {
-            if (request.TargetRating is not { } t || t <= request.CurrentRating)
-                throw new OrderValidationException("Target rating must be higher than current rating.");
-            if (request.CurrentRating < service.MinRating || t > service.MaxRating)
-                throw new OrderValidationException($"{service.Name} covers ratings {service.MinRating} to {service.MaxRating}.");
-            // a climb starts and ends on the price brackets' edges, so it's always priced in whole brackets
-            if (!RatingPricing.IsEdge(service.RatingBrackets, request.CurrentRating) || !RatingPricing.IsEdge(service.RatingBrackets, t))
-                throw new OrderValidationException(
-                    $"Choose a current and target rating from {string.Join(", ", service.RatingBrackets.Select(b => b.From).Append(service.MaxRating))}.");
-            target = t;
-            price = RatingPricing.Price(service.RatingBrackets, request.CurrentRating, t);
-            guaranteedHours = RatingPricing.GuaranteedHours(service.RatingBrackets, request.CurrentRating, t);
-        }
+        // Hourly and VodReview are the only kinds customers can order, both paid by the hour
+        if (request.Hours is not { } hours) throw new OrderValidationException("Choose how many hours.");
+        var price = hours * service.PricePerHour;
         price = Math.Round(price, 2);
 
         // returning customers pay less; everyone's earnings come from what is actually paid
@@ -502,19 +683,16 @@ public class OrderService(
             AdvertiserId = advertiserId,
             CustomerName = customerName.Trim(),
             DiscordId = request.DiscordId.Trim(),
-            CharacterUrl = characterUrl.ToString(),
+            CharacterUrl = characterUrl,
             CurrentRating = request.CurrentRating,
-            TargetRating = target,
             Hours = hours,
-            IsPilot = pilot,
-            GuaranteedHours = guaranteedHours,
-            AccountSharingAcceptedAt = pilot ? now : null,
             ListPrice = listPrice,
             DiscountPercent = discountPercent,
             QuotedPrice = price,
             AdvertiserEarning = advertiserEarning,
             SiteEarning = siteEarning,
             BoosterEarning = coachEarning,
+            CoachCount = service.Kind == ServiceKind.Hourly && CoachingAgreement.IsThrees(service.Name) ? 2 : 1,
             Status = OrderStatus.AwaitingPayment,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
             CreatedAt = now,
@@ -522,6 +700,14 @@ public class OrderService(
         };
         return (order, service);
     }
+
+    private static string CheckCharacterUrl(string url) =>
+        Uri.TryCreate(url.Trim(), UriKind.Absolute, out var parsed) && parsed.Scheme is "http" or "https"
+            ? parsed.ToString()
+            : throw new OrderValidationException("Character link must be a web address starting with https://.");
+
+    // what the ticket is called: a custom ticket has its own title
+    public static string NameOf(Order o, BoostService? s) => o.CustomTitle ?? s?.Name ?? "";
 
     // who gets what from a ticket's price: advertiser (if any) and site take their percentages, the coach the rest
     private (decimal Advertiser, decimal Site, decimal Coach) Split(decimal price, bool hasAdvertiser)
@@ -575,10 +761,11 @@ public class OrderService(
                 : $"https://dashboard.stripe.com/payments/{pi}";
         dto.BuyerName = o.BuyerId is { } b ? names.GetValueOrDefault(b).Name : null;
         dto.AdvertiserName = o.AdvertiserId is { } a ? names.GetValueOrDefault(a).Name : null;
-        if (o.BoosterId is { } booster && names.TryGetValue(booster, out var bn))
+        var coaches = o.CoachIds.Where(names.ContainsKey).Select(id => names[id]).ToList();
+        if (coaches.Count > 0)
         {
-            dto.BoosterName = bn.Name;
-            dto.BoosterDiscordId = bn.DiscordId;
+            dto.BoosterName = string.Join(" & ", coaches.Select(c => c.Name));
+            dto.BoosterDiscordId = coaches.All(c => c.DiscordId is null) ? null : string.Join(" & ", coaches.Select(c => c.DiscordId ?? c.Name));
         }
         dto.AdvertiserEarning = o.AdvertiserEarning;
         dto.BoosterEarning = o.BoosterEarning;
@@ -607,13 +794,16 @@ public class OrderService(
     {
         dto.TrackingCode = o.TrackingCode;
         dto.Reference = o.Reference;
-        dto.ServiceName = s?.Name ?? "";
+        dto.ServiceName = NameOf(o, s);
         dto.Game = s?.Game ?? "";
         dto.ServiceKind = s?.Kind ?? ServiceKind.GuaranteedRating;
         dto.CurrentRating = o.CurrentRating;
         dto.TargetRating = o.TargetRating;
         dto.Hours = o.Hours;
         dto.IsPilot = o.IsPilot;
+        dto.IsCustom = o.IsCustom;
+        dto.CustomTitle = o.CustomTitle;
+        dto.CustomDescription = o.CustomDescription;
         dto.GuaranteedHours = o.GuaranteedHours;
         dto.CharacterUrl = o.CharacterUrl;
         dto.QuotedPrice = o.QuotedPrice;
@@ -630,26 +820,31 @@ public class OrderService(
         dto.RefundRequestReply = o.RefundRequestReply;
         dto.PolicyVersion = o.PolicyVersion;
         dto.PolicyAcceptedAt = o.PolicyAcceptedAt;
+        dto.RefundTermsAcceptedAt = o.RefundTermsAcceptedAt;
         dto.PaymentProcessing = o.PaymentProcessingAt is not null && o.Status == OrderStatus.AwaitingPayment;
         dto.CreatedAt = o.CreatedAt;
         dto.UpdatedAt = o.UpdatedAt;
         return dto;
     }
 
-    private static T FillBoard<T>(T dto, Order o, BoostService? s, bool includeEarning) where T : BoardTicketDto
+    private static T FillBoard<T>(T dto, Order o, BoostService? s, decimal? earning) where T : BoardTicketDto
     {
         dto.Reference = o.Reference;
-        dto.ServiceName = s?.Name ?? "";
+        dto.ServiceName = NameOf(o, s);
         dto.Game = s?.Game ?? "";
         dto.ServiceKind = s?.Kind ?? ServiceKind.GuaranteedRating;
         dto.CurrentRating = o.CurrentRating;
         dto.TargetRating = o.TargetRating;
         dto.Hours = o.Hours;
         dto.IsPilot = o.IsPilot;
+        dto.IsCustom = o.IsCustom;
+        dto.CustomTitle = o.CustomTitle;
+        dto.CustomDescription = o.CustomDescription;
         dto.GuaranteedHours = o.GuaranteedHours;
         dto.CharacterUrl = o.CharacterUrl;
         dto.Notes = o.Notes;
-        dto.Earning = includeEarning ? o.BoosterEarning : null;
+        dto.CoachCount = o.CoachCount;
+        dto.Earning = earning;
         dto.PaidAt = o.PaidAt;
         return dto;
     }

@@ -6,7 +6,7 @@ import { errorMessage, formatPrice, ticketBoardClient } from "../api";
 import { useAuth } from "../auth/context";
 import { statusColor, statusLabel } from "../orderStatus";
 import { P } from "../permissions";
-import { describeLabel, describeTicket, formatDate, kindLabel, timeGuarantee } from "../tickets";
+import { describeLabel, describeTicket, formatDate, formatMinutes, kindLabel, timeGuarantee } from "../tickets";
 import EarningsCards from "./EarningsCards";
 import PageHeader from "../components/PageHeader";
 import UnreadBadge from "../components/UnreadBadge";
@@ -15,11 +15,15 @@ import TicketMessages from "./TicketMessages";
 import TicketSessions from "../components/TicketSessions";
 import Paginator from "../components/Paginator";
 import { usePage } from "../hooks/usePage";
+import { useMyPayouts } from "../hooks/useMyPayouts";
+import PayoutSetupCard from "../components/PayoutSetupCard";
 
 export default function Coach() {
   const { user, can } = useAuth();
   const showBoard = can(P.ticketsViewOpen);
   const showJobs = can(P.ticketsViewAssigned);
+  const payouts = useMyPayouts(can(P.earningsView));
+  const needsPayouts = !!payouts?.enabled && !!payouts.requiredToClaim && payouts.setup !== "Ready";
 
   return (
     <Flex direction="column" gap="4">
@@ -32,19 +36,21 @@ export default function Coach() {
           </Callout.Text>
         </Callout.Root>
       )}
+      <PayoutSetupCard payouts={payouts} />
       <Tabs.Root defaultValue={showBoard ? "open" : "jobs"}>
         <Tabs.List>
           {showBoard && <Tabs.Trigger value="open">Open tickets</Tabs.Trigger>}
           {showJobs && <Tabs.Trigger value="jobs">My jobs</Tabs.Trigger>}
         </Tabs.List>
-        {showBoard && <Tabs.Content value="open" className="pt-4"><OpenTickets canRequest={can(P.ticketsRequest)} /></Tabs.Content>}
+        {showBoard && <Tabs.Content value="open" className="pt-4"><OpenTickets canRequest={can(P.ticketsRequest)} needsPayouts={needsPayouts} /></Tabs.Content>}
         {showJobs && <Tabs.Content value="jobs" className="pt-4"><MyJobs /></Tabs.Content>}
       </Tabs.Root>
     </Flex>
   );
 }
 
-function OpenTickets({ canRequest }: { canRequest: boolean }) {
+// needsPayouts: they have to finish Stripe setup before asking for tickets
+function OpenTickets({ canRequest, needsPayouts }: { canRequest: boolean; needsPayouts: boolean }) {
   const [tickets, setTickets] = useState<BoardTicketDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -73,7 +79,7 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
     <Flex direction="column" gap="3">
       <Text size="2" color="gray">
         Paid tickets waiting for a coach. Request one, and an admin decides who gets it. Once you're approved, admins add you
-        to a Discord group with the customer.
+        to a Discord group with the customer.{showEarning && " What you earn is an estimate before Stripe's fee."}
       </Text>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       {!tickets && !error && <Text color="gray">Loading…</Text>}
@@ -100,20 +106,25 @@ function OpenTickets({ canRequest }: { canRequest: boolean }) {
                 <Table.Cell>
                   <Text as="div">{t.serviceName}, {describeTicket(t)}</Text>
                   {t.serviceKind && <Text as="div" size="1" color="gray">{kindLabel[t.serviceKind]}</Text>}
+                  {t.coachCount === 2 && <Text as="div" size="1" color="gray">Two coaches, half of the coaches' share each</Text>}
+                  {!!t.minutesHeld && <Text as="div" size="1" color="amber">{formatMinutes(t.minutesHeld)} already held with another coach</Text>}
                   {!!t.guaranteedHours && <Text as="div" size="1" color="amber">Time guarantee: {t.guaranteedHours} hours of play</Text>}
                   {t.notes && <Text as="div" size="1" color="gray">{t.notes}</Text>}
                 </Table.Cell>
                 <Table.Cell>
-                  <Link href={t.characterUrl} target="_blank" rel="noopener noreferrer" size="2">View character</Link>
+                  {t.characterUrl && <Link href={t.characterUrl} target="_blank" rel="noopener noreferrer" size="2">View character</Link>}
                 </Table.Cell>
                 {showEarning && <Table.Cell><Text weight="bold">{formatPrice(t.earning ?? 0)}</Text></Table.Cell>}
                 <Table.Cell>
                   {t.myRequest === "Pending" ? <Badge color="amber">Requested</Badge>
                     : t.myRequest === "Declined" ? <Badge color="gray">Declined</Badge>
                     : canRequest && (
-                      <Button size="1" disabled={busy === t.reference} onClick={() => request(t.reference!)}>
-                        {busy === t.reference ? "Requesting…" : "Request"}
-                      </Button>
+                      <>
+                        <Button size="1" disabled={needsPayouts || busy === t.reference} onClick={() => request(t.reference!)}>
+                          {busy === t.reference ? "Requesting…" : "Request"}
+                        </Button>
+                        {needsPayouts && <Text as="div" size="1" color="gray" mt="1">Set up payouts first</Text>}
+                      </>
                     )}
                 </Table.Cell>
               </Table.Row>
@@ -137,12 +148,13 @@ function MyJobs() {
 
   // opening a conversation reads it, so its badge goes away
   function openChat(job: BoosterJobDto) {
+    setError(null);
     setChat(job);
     setData((d) => d && { ...d, jobs: d.jobs?.map((j) => (j.reference === job.reference ? { ...j, unreadMessages: 0 } : j)) } as BoosterJobsDto);
   }
 
   async function finish(reference: string) {
-    if (!confirm(`Mark ticket ${reference} as finished? An admin will check with the customer and complete it.`)) return;
+    if (!confirm(`Mark ticket ${reference} as finished? You need at least one session logged. An admin will check with the customer and complete it.`)) return;
     setError(null);
     setBusy(reference);
     try {
@@ -189,11 +201,11 @@ function MyJobs() {
                 </Table.Cell>
                 <Table.Cell>
                   <Text as="div">{j.serviceName}, {describeTicket(j)}</Text>
-                  <Link href={j.characterUrl} target="_blank" rel="noopener noreferrer" size="1"
-                    onClick={(e) => e.stopPropagation()}>View character</Link>
+                  {j.characterUrl && <Link href={j.characterUrl} target="_blank" rel="noopener noreferrer" size="1"
+                    onClick={(e) => e.stopPropagation()}>View character</Link>}
                 </Table.Cell>
                 <Table.Cell>
-                  {j.discordGroupReadyAt
+                  {j.status === "Open" ? <Badge color="gray">Waiting for a second coach</Badge> : j.discordGroupReadyAt
                     ? <Badge color="green">Set up {formatDate(j.discordGroupReadyAt)}</Badge>
                     : <Badge color="amber">Admins are setting it up</Badge>}
                 </Table.Cell>
@@ -217,10 +229,23 @@ function MyJobs() {
         </>
       )}
 
+      {!!data?.pastJobs?.length && (
+        <Section title="Tickets you left partway">
+          <Flex direction="column" gap="1">
+            {data.pastJobs.map((p) => (
+              <Text key={p.reference} as="div" size="2">
+                <span className="font-mono">{p.reference}</span> · {p.serviceName} ·{" "}
+                {!!p.minutes && <>{formatMinutes(p.minutes)} held · </>}<strong>{formatPrice(p.amount ?? 0)}</strong> earned
+              </Text>
+            ))}
+          </Flex>
+        </Section>
+      )}
+
       <Dialog.Root open={chat !== null} onOpenChange={(open) => { if (!open) setChat(null); }}>
         <Dialog.Content maxWidth="1040px">
           {chat && <JobTicket job={data?.jobs?.find((j) => j.reference === chat.reference) ?? chat}
-            showEarning={!!data?.earnings} busy={busy === chat.reference} onFinish={() => finish(chat.reference!)} />}
+            showEarning={!!data?.earnings} error={error} busy={busy === chat.reference} onFinish={() => finish(chat.reference!)} />}
         </Dialog.Content>
       </Dialog.Root>
     </Flex>
@@ -228,12 +253,15 @@ function MyJobs() {
 }
 
 // one job opened from the list: what the coach needs to know on the left, the conversation on the right
-function JobTicket({ job, showEarning, busy, onFinish }: {
+function JobTicket({ job, showEarning, error, busy, onFinish }: {
   job: BoosterJobDto;
   showEarning: boolean;
+  error: string | null;
   busy: boolean;
   onFinish: () => void;
 }) {
+  // null until the sessions have loaded
+  const [logged, setLogged] = useState<number | null>(null);
   return (
     <Flex direction="column" gap="4">
       <Flex justify="between" align="start" gap="4" wrap="wrap" pr="1">
@@ -255,16 +283,26 @@ function JobTicket({ job, showEarning, busy, onFinish }: {
             <Field label="Service">{job.serviceName}{job.serviceKind && <Text color="gray"> ({kindLabel[job.serviceKind]})</Text>}</Field>
             <Field label={describeLabel(job)}>{describeTicket(job)}</Field>
             {!!job.guaranteedHours && <Field label="Time guarantee">{timeGuarantee(job.guaranteedHours)}</Field>}
-            <Field label="Character">
-              <Link href={job.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">{job.characterUrl}</Link>
-            </Field>
+            {job.customDescription && (
+              <Field label="What was sold"><span className="whitespace-pre-wrap">{job.customDescription}</span></Field>
+            )}
+            {job.characterUrl && (
+              <Field label="Character">
+                <Link href={job.characterUrl} target="_blank" rel="noopener noreferrer" size="2" className="break-all">{job.characterUrl}</Link>
+              </Field>
+            )}
             {job.notes && <Field label="Notes"><span className="whitespace-pre-wrap">{job.notes}</span></Field>}
-            {showEarning && <Field label="You earn"><Text weight="bold">{formatPrice(job.earning ?? 0)}</Text></Field>}
+            {showEarning && (
+              <Field label="You earn">
+                <Text weight="bold">{formatPrice(job.earning ?? 0)}</Text>
+                {job.status !== "Completed" && <Text size="1" color="gray"> estimate, before Stripe's fee</Text>}
+              </Field>
+            )}
           </Section>
 
           <Section title="Progress">
             <Field label="Discord group">
-              {job.discordGroupReadyAt
+              {job.status === "Open" ? <Badge color="gray">Waiting for a second coach</Badge> : job.discordGroupReadyAt
                 ? <Badge color="green">Set up {formatDate(job.discordGroupReadyAt)}</Badge>
                 : <Badge color="amber">Admins are setting it up</Badge>}
             </Field>
@@ -272,13 +310,19 @@ function JobTicket({ job, showEarning, busy, onFinish }: {
               <Field label="Finished">
                 {job.coachFinishedAt
                   ? <Badge color="blue">Marked {formatDate(job.coachFinishedAt)}, waiting for admin</Badge>
-                  : <Button size="1" disabled={busy} onClick={onFinish}>Mark finished</Button>}
+                  : (
+                    <Flex direction="column" gap="1" align="start">
+                      <Button size="1" disabled={busy || !logged} onClick={onFinish}>Mark finished</Button>
+                      {logged === 0 && <Text size="1" color="gray">Log at least one session below first.</Text>}
+                    </Flex>
+                  )}
               </Field>
             )}
+            {error && <Text as="p" size="1" color="red" mt="2">{error}</Text>}
           </Section>
 
           <TicketSessions mode="coach" reference={job.reference!}
-            canLog={job.status === "InProgress" || job.status === "Completed"} />
+            canLog={job.status === "Open" || job.status === "InProgress" || job.status === "Completed"} onCount={setLogged} />
         </Flex>
 
         <div className="min-w-0 md:sticky md:top-0">

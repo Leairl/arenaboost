@@ -18,7 +18,6 @@ public class MatchmakingTests(AppFactory app)
         p.Http.PostAsJsonAsync("/api/Matchmaking/Request", new CreateMatchmakingRequest
         {
             Kind = kind,
-            Bracket = ArenaBracket.ThreeVsThree,
             Character = character,
             Details = details,
             VodUrl = vod,
@@ -49,7 +48,9 @@ public class MatchmakingTests(AppFactory app)
         var mine = await Mine(player);
         Assert.True(mine.Member);
         Assert.Equal(1, mine.VodReviewsLeft);
-        await TestPlayer.Read<MatchmakingDto>(await Ask(player, MatchmakingKind.Session));
+        // no bracket to pick: it isn't recorded as one they never chose
+        var sent = await TestPlayer.Read<MatchmakingDto>(await Ask(player, MatchmakingKind.Session));
+        Assert.Null(Assert.Single(sent.Requests).Bracket);
     }
 
     [Fact]
@@ -197,6 +198,19 @@ public class MatchmakingTests(AppFactory app)
         {
             await app.SetOnSale(true);
         }
+    }
+
+    // Stripe is off in tests, so agreeing gets as far as "payments unavailable"
+    [Fact]
+    public async Task Subscribing_needs_the_policy_box_ticked()
+    {
+        var player = await TestPlayer.Create(app);
+        Assert.Contains("service policy", await Problem(await player.Http.PostAsync("/api/Matchmaking/Subscribe", null)));
+        Assert.Contains("service policy", await Problem(await player.Http.PostAsync("/api/Matchmaking/Subscribe?acceptPolicy=false", null)));
+        // the cancellation and refund policy has a box of its own
+        Assert.Contains("cancellation and refund policy", await Problem(await player.Http.PostAsync("/api/Matchmaking/Subscribe?acceptPolicy=true", null)));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await player.Http.PostAsync("/api/Matchmaking/Subscribe?acceptPolicy=true&acceptRefunds=true", null)).StatusCode);
+        Assert.False((await Mine(player)).Member);
     }
 
     // staff answer requests without a subscription of their own

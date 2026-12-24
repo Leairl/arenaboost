@@ -29,6 +29,7 @@ line App__PublicUrl "${PUBLIC_URL:-https://conquestcoaching.io}"
 optional Admin__Email "${ADMIN_EMAIL:-}"
 optional Stripe__SecretKey "${STRIPE_SECRET_KEY:-}"
 optional Stripe__WebhookSecret "${STRIPE_WEBHOOK_SECRET:-}"
+optional Stripe__ConnectWebhookSecret "${STRIPE_CONNECT_WEBHOOK_SECRET:-}"
 
 # Resend over SMTP; without a key, emails are only written to the log
 if [ -n "${RESEND_API_KEY:-}" ]; then

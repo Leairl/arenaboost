@@ -40,6 +40,19 @@ public class OrderController(
             return Ok(placed);
         }, "place an order for a customer");
 
+    // an admin opens a ticket for agreed work at their own price, and sends the customer its link to pay
+    [HttpPost("PlaceCustom")]
+    [HasPermission(Permissions.AdminCustomTickets)]
+    public Task<ActionResult<AdvertisedTicketDto>> PlaceCustom(PlaceCustomOrderRequest request) =>
+        Run<AdvertisedTicketDto>(async () =>
+        {
+            var placed = await orders.PlaceCustom(request, await Me());
+            await Log(placed.TrackingCode, TicketEventKinds.Placed,
+                $"Opened a custom ticket for customer {placed.CustomerName}: {placed.ServiceName}, {placed.QuotedPrice:0.00}. {placed.CustomDescription}",
+                TicketEvidenceService.AdminRole);
+            return Ok(placed);
+        }, "place a custom order");
+
     [HttpGet("MyDiscount")]
     [HasPermission(Permissions.TicketsCreate)]
     public Task<ActionResult<DiscountDto>> MyDiscount() =>
@@ -69,14 +82,17 @@ public class OrderController(
             return Ok(await orders.GetByTrackingCode(trackingCode));
         }, "load an order");
 
-    // the coaching agreement the payer signs before the first session
+    // the coaching agreement the payer signs to pay an unpaid ticket
     [HttpGet("Agreement")]
     public Task<ActionResult<AgreementDto>> Agreement(Guid trackingCode) =>
         Run<AgreementDto>(async () => Ok(await agreements.Get(trackingCode)), "load the agreement");
 
-    [HttpPost("SignAgreement")]
-    public Task<ActionResult<AgreementDto>> SignAgreement(SignAgreementRequest request) =>
-        Run<AgreementDto>(async () => Ok(await agreements.Sign(request)), "sign the agreement");
+    // the agreement for an order that isn't placed yet, to read and sign on the payment page
+    [HttpPost("PreviewAgreement")]
+    [HasPermission(Permissions.TicketsCreate)]
+    public Task<ActionResult<AgreementDto>> PreviewAgreement(AgreementPreviewRequest request) =>
+        Run<AgreementDto>(async () => Ok(await agreements.Preview(request, await Me())), "load the agreement");
+
 
     // the sessions the coach logged, for the customer to confirm
     [HttpGet("Sessions")]

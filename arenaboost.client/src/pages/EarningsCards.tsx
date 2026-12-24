@@ -13,7 +13,7 @@ export default function EarningsCards({ earnings }: { earnings: EarningsDto }) {
       <Card size="2" className="min-w-48">
         <Text as="div" size="2" color="gray">Pending</Text>
         <Text as="div" size="6" weight="bold">{formatPrice(earnings.pending)}</Text>
-        <Text as="div" size="1" color="gray">paid tickets not completed yet</Text>
+        <Text as="div" size="1" color="gray">paid tickets not completed yet, before Stripe's fee</Text>
       </Card>
     </Flex>
   );

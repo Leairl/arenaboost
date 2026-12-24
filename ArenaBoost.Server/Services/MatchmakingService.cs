@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ArenaBoost.Server.Services;
 
 // the only class that reads and writes matchmaking_requests. Subscribers ask staff to find them partners from the
-// player directory and set up a session, and get one VOD review from a pro each billing month. Staff answer each
+// player directory and set up a session, and get one live VOD review call with a pro each billing month. Staff answer each
 // request by hand on Admin → Matchmaking.
 public class MatchmakingService(
     AppDbContext db,
@@ -126,7 +126,7 @@ public class MatchmakingService(
             ?? throw new MatchmakingException("That request doesn't exist.");
         var reply = string.IsNullOrWhiteSpace(request.StaffReply) ? null : request.StaffReply.Trim();
         if (request.Status == MatchmakingStatus.Done && reply is null)
-            throw new MatchmakingException("Write the member a reply before marking it done: the session's time and players, or the review.");
+            throw new MatchmakingException("Write the member a reply before marking it done: the session's time and players, or what the review call covered.");
 
         var changed = row.Status != request.Status || row.StaffReply != reply;
         if (!changed) return;

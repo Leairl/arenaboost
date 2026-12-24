@@ -14,24 +14,43 @@ public class PlaceOrderRequest
     [Range(0, 10000)]
     public int CurrentRating { get; set; }
 
-    // guaranteed-rating services: the rating to reach
-    [Range(0, 10000)]
-    public int? TargetRating { get; set; }
-
-    // pilot services: whoever opens the ticket confirms it means account sharing, with its risks
-    public bool AcceptAccountSharing { get; set; }
-
-    // so admins can add the customer to a Discord group with the booster
+    // so admins can add the customer to a Discord group with the coach
     [Required, StringLength(120, MinimumLength = 2)]
     public string DiscordId { get; set; } = "";
 
-    // link to the character to boost, such as its armory page; account logins are never stored on the site
+    // link to the customer's character, such as its armory page; account logins are never stored on the site
     [Required, StringLength(300)]
     public string CharacterUrl { get; set; } = "";
 
     // only for tickets an advertiser opens for a customer; buyers' tickets use their display name
     [StringLength(80)]
     public string? CustomerName { get; set; }
+
+    [StringLength(1000)]
+    public string? Notes { get; set; }
+}
+
+// an admin opening a ticket for work agreed with a customer, at a price they set
+public class PlaceCustomOrderRequest
+{
+    [Required, StringLength(80, MinimumLength = 1)]
+    public string CustomerName { get; set; } = "";
+
+    [Required, StringLength(120, MinimumLength = 2)]
+    public string DiscordId { get; set; } = "";
+
+    [StringLength(300)]
+    public string? CharacterUrl { get; set; }
+
+    // what the customer is buying: shown on the ticket, in Stripe Checkout and on the receipt
+    [Required, StringLength(100, MinimumLength = 3)]
+    public string Title { get; set; } = "";
+
+    [Required, StringLength(500, MinimumLength = 20)]
+    public string Description { get; set; } = "";
+
+    [Range(1, 10000)]
+    public decimal Price { get; set; }
 
     [StringLength(1000)]
     public string? Notes { get; set; }
@@ -49,6 +68,10 @@ public class OrderStatusDto
     public int TargetRating { get; set; }
     public int? Hours { get; set; }
     public bool IsPilot { get; set; }
+    // a custom ticket: ServiceName is its title, and this is what was agreed
+    public bool IsCustom { get; set; }
+    public string? CustomTitle { get; set; }
+    public string? CustomDescription { get; set; }
     // the target within this many hours of play, or a full refund; null without a time guarantee
     public decimal? GuaranteedHours { get; set; }
     public string CharacterUrl { get; set; } = "";
@@ -70,6 +93,7 @@ public class OrderStatusDto
     // the service policy version agreed to at checkout, and when
     public string? PolicyVersion { get; set; }
     public DateTimeOffset? PolicyAcceptedAt { get; set; }
+    public DateTimeOffset? RefundTermsAcceptedAt { get; set; }
     // a bank payment is clearing (it takes a few business days); don't offer to pay again meanwhile
     public bool PaymentProcessing { get; set; }
     // the price is at or over Stripe:LargeOrderAmount, so it's paid by bank (non-card) rather than by card
@@ -102,6 +126,10 @@ public class BoardTicketDto
     public int TargetRating { get; set; }
     public int? Hours { get; set; }
     public bool IsPilot { get; set; }
+    // a custom ticket: ServiceName is its title, and this is what was agreed
+    public bool IsCustom { get; set; }
+    public string? CustomTitle { get; set; }
+    public string? CustomDescription { get; set; }
     // the target within this many hours of play, or a full refund; null without a time guarantee
     public decimal? GuaranteedHours { get; set; }
     public string CharacterUrl { get; set; } = "";
@@ -109,6 +137,10 @@ public class BoardTicketDto
     // null without the earnings.view permission
     public decimal? Earning { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+    // 2 when it takes two coaches
+    public int CoachCount { get; set; } = 1;
+    // sessions already held with a coach who left it (open tickets only)
+    public int MinutesHeld { get; set; }
     // this booster's request for it, if any
     public TicketRequestStatus? MyRequest { get; set; }
 }
@@ -140,9 +172,20 @@ public class AdvertiserDashboardDto
     public EarningsDto? Earnings { get; set; }
 }
 
+public class PastJobDto
+{
+    public string Reference { get; set; } = "";
+    public string ServiceName { get; set; } = "";
+    public int Minutes { get; set; }
+    public decimal Amount { get; set; }
+    public DateTimeOffset RemovedAt { get; set; }
+}
+
 public class BoosterJobsDto
 {
     public List<BoosterJobDto> Jobs { get; set; } = [];
+    // tickets they were taken off partway, paid for the hours they did; null without the earnings.view permission
+    public List<PastJobDto>? PastJobs { get; set; }
     public EarningsDto? Earnings { get; set; }
 }
 
@@ -186,6 +229,21 @@ public class RequestTicketRequest
 {
     [Required, StringLength(12)]
     public string Reference { get; set; } = "";
+}
+
+public class StartCheckoutRequest
+{
+    public Guid TrackingCode { get; set; }
+
+    // the two ticked boxes: the service policy, and the cancellation and refund policy
+    public bool AcceptPolicy { get; set; }
+    public bool AcceptRefunds { get; set; }
+
+    // the coaching agreement: the full name typed to sign it, and the SHA-256 of the text that was shown
+    [StringLength(200)]
+    public string? SignedName { get; set; }
+    [StringLength(64)]
+    public string? AgreementSha256 { get; set; }
 }
 
 public class CheckoutDto

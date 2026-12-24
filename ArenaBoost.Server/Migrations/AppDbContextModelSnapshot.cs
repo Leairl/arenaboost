@@ -17,7 +17,7 @@ namespace ArenaBoost.Server.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -174,6 +174,23 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("text")
                         .HasColumnName("security_stamp");
 
+                    b.Property<string>("StripeAccountId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stripe_account_id");
+
+                    b.Property<bool>("StripeDetailsSubmitted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stripe_details_submitted");
+
+                    b.Property<bool>("StripePayoutsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stripe_payouts_enabled");
+
+                    b.Property<bool>("StripeTransfersActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stripe_transfers_active");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("two_factor_enabled");
@@ -196,6 +213,9 @@ namespace ArenaBoost.Server.Migrations
                         .IsUnique();
 
                     b.HasIndex("ReferredById");
+
+                    b.HasIndex("StripeAccountId")
+                        .IsUnique();
 
                     b.ToTable("users", (string)null);
                 });
@@ -279,7 +299,7 @@ namespace ArenaBoost.Server.Migrations
                             Description = "We get you to the target rating in the 2v2 bracket.",
                             FixedPrice = 0m,
                             Game = "World of Warcraft",
-                            IsActive = true,
+                            IsActive = false,
                             Kind = "GuaranteedRating",
                             MaxRating = 2300,
                             MinRating = 0,
@@ -294,7 +314,7 @@ namespace ArenaBoost.Server.Migrations
                             Description = "We get you to the target rating in the 3v3 bracket.",
                             FixedPrice = 0m,
                             Game = "World of Warcraft",
-                            IsActive = true,
+                            IsActive = false,
                             Kind = "GuaranteedRating",
                             MaxRating = 2300,
                             MinRating = 0,
@@ -321,7 +341,7 @@ namespace ArenaBoost.Server.Migrations
                         {
                             Id = 4L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Play 2v2 with a coach, paid by the hour.",
+                            Description = "Live 2v2 coaching by the hour. You play your own character with your coach in the group, and get instruction as you play. You pay for coaching time; no rating is promised.",
                             FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = true,
@@ -336,7 +356,7 @@ namespace ArenaBoost.Server.Migrations
                         {
                             Id = 5L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Play 3v3 with coaches, paid by the hour.",
+                            Description = "Live 3v3 coaching by the hour. You play your own character with your coaches in the group, and get instruction as you play. You pay for coaching time; no rating is promised.",
                             FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = true,
@@ -384,7 +404,7 @@ namespace ArenaBoost.Server.Migrations
                             Description = "Earn Gladiator on your own account. You play 3v3 alongside our coaches: first to 2300 rating, then the 50 wins that finish it.",
                             FixedPrice = 575.73m,
                             Game = "World of Warcraft",
-                            IsActive = true,
+                            IsActive = false,
                             Kind = "Title",
                             MaxRating = 0,
                             MinRating = 0,
@@ -396,7 +416,7 @@ namespace ArenaBoost.Server.Migrations
                         {
                             Id = 9L,
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Get in a call with a pro and go through your games together, one on one.",
+                            Description = "A one-on-one call where a coach goes through recordings of your games with you and explains what to work on. Paid by the hour; no rating is promised.",
                             FixedPrice = 0m,
                             Game = "World of Warcraft",
                             IsActive = true,
@@ -405,6 +425,21 @@ namespace ArenaBoost.Server.Migrations
                             MinRating = 0,
                             Name = "VOD review",
                             PricePerHour = 30m,
+                            RatingBrackets = "[]"
+                        },
+                        new
+                        {
+                            Id = 10L,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 6, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "",
+                            FixedPrice = 0m,
+                            Game = "World of Warcraft",
+                            IsActive = true,
+                            Kind = "Custom",
+                            MaxRating = 0,
+                            MinRating = 0,
+                            Name = "Custom service",
+                            PricePerHour = 0m,
                             RatingBrackets = "[]"
                         });
                 });
@@ -419,7 +454,6 @@ namespace ArenaBoost.Server.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Bracket")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("bracket");
@@ -539,6 +573,24 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("last_checkout_session_id");
 
+                    b.Property<DateTimeOffset?>("PolicyAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("policy_accepted_at");
+
+                    b.Property<string>("PolicyAcceptedIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("policy_accepted_ip");
+
+                    b.Property<string>("PolicyVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("policy_version");
+
+                    b.Property<DateTimeOffset?>("RefundTermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refund_terms_accepted_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -628,9 +680,19 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("character_url");
 
+                    b.Property<int>("CoachCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("coach_count");
+
                     b.Property<DateTimeOffset?>("CoachFinishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("coach_finished_at");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -639,6 +701,16 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<int>("CurrentRating")
                         .HasColumnType("integer")
                         .HasColumnName("current_rating");
+
+                    b.Property<string>("CustomDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("custom_description");
+
+                    b.Property<string>("CustomTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("custom_title");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
@@ -694,6 +766,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("disputed_at");
 
+                    b.Property<long?>("GrossCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("gross_cents");
+
                     b.Property<decimal?>("GuaranteedHours")
                         .HasPrecision(5, 1)
                         .HasColumnType("numeric(5,1)")
@@ -711,6 +787,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("list_price");
+
+                    b.Property<long?>("NetCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("net_cents");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
@@ -734,6 +814,10 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<DateTimeOffset?>("PaymentProcessingAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("payment_processing_at");
+
+                    b.Property<long?>("PayoutRefundedCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payout_refunded_cents");
 
                     b.Property<DateTimeOffset?>("PolicyAcceptedAt")
                         .HasColumnType("timestamp with time zone")
@@ -778,6 +862,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("refund_requested_at");
 
+                    b.Property<DateTimeOffset?>("RefundTermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refund_terms_accepted_at");
+
                     b.Property<decimal>("RefundedAmount")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
@@ -786,6 +874,10 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<DateTimeOffset?>("RefundedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("refunded_at");
+
+                    b.Property<long?>("SecondCoachId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("second_coach_id");
 
                     b.Property<long>("ServiceId")
                         .HasColumnType("bigint")
@@ -802,10 +894,19 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<string>("StripeChargeId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("stripe_charge_id");
+
                     b.Property<string>("StripeCheckoutSessionId")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("stripe_checkout_session_id");
+
+                    b.Property<long?>("StripeFeeCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("stripe_fee_cents");
 
                     b.Property<string>("StripePaymentIntentId")
                         .HasMaxLength(255)
@@ -816,6 +917,11 @@ namespace ArenaBoost.Server.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("stripe_refund_id");
+
+                    b.Property<string>("StripeTransferGroup")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("stripe_transfer_group");
 
                     b.Property<int>("TargetRating")
                         .HasColumnType("integer")
@@ -846,6 +952,8 @@ namespace ArenaBoost.Server.Migrations
                         .IsUnique();
 
                     b.HasIndex("RefundRequestStatus");
+
+                    b.HasIndex("SecondCoachId");
 
                     b.HasIndex("ServiceId");
 
@@ -1155,6 +1263,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("billing_name");
 
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
                     b.Property<string>("Ip")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -1202,6 +1314,40 @@ namespace ArenaBoost.Server.Migrations
                     b.HasIndex("SignedByUserId");
 
                     b.ToTable("ticket_agreements", (string)null);
+                });
+
+            modelBuilder.Entity("ArenaBoost.Server.Data.TicketCoachPayout", b =>
+                {
+                    b.Property<long>("OrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
+                    b.Property<long>("CoachId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("coach_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes");
+
+                    b.Property<DateTimeOffset>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot");
+
+                    b.HasKey("OrderId", "CoachId");
+
+                    b.HasIndex("CoachId");
+
+                    b.ToTable("ticket_coach_payouts", (string)null);
                 });
 
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketEvent", b =>
@@ -1331,6 +1477,96 @@ namespace ArenaBoost.Server.Migrations
                     b.ToTable("ticket_message_reads", (string)null);
                 });
 
+            modelBuilder.Entity("ArenaBoost.Server.Data.TicketPayout", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint")
+                        .HasColumnName("transfer_amount_cents");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("KeyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("key_version");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<long>("OrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<long>("RecipientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("role");
+
+                    b.Property<long?>("SettledById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("settled_by_id");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("payout_status");
+
+                    b.Property<string>("StripeTransferId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("stripe_transfer_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId");
+
+                    b.HasIndex("StripeTransferId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "RecipientId");
+
+                    b.HasIndex("OrderId", "RecipientId", "Role", "Slot")
+                        .IsUnique();
+
+                    b.ToTable("ticket_payouts", (string)null);
+                });
+
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketRequest", b =>
                 {
                     b.Property<long>("Id")
@@ -1401,6 +1637,16 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DiscordLog")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("discord_log");
+
+                    b.Property<string>("DiscordUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("discord_url");
+
                     b.Property<DateTimeOffset>("HeldAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("held_at");
@@ -1412,6 +1658,10 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<long>("OrderId")
                         .HasColumnType("bigint")
                         .HasColumnName("order_id");
+
+                    b.Property<long?>("OtherCoachId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("other_coach_id");
 
                     b.Property<string>("QuestionNote")
                         .HasMaxLength(1000)
@@ -1428,9 +1678,16 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("summary");
 
+                    b.Property<string>("VodUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("vod_url");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CoachId");
+
+                    b.HasIndex("OtherCoachId");
 
                     b.HasIndex("OrderId", "HeldAt");
 
@@ -1702,6 +1959,11 @@ namespace ArenaBoost.Server.Migrations
                         .HasForeignKey("BuyerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("SecondCoachId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ArenaBoost.Server.Data.BoostService", null)
                         .WithMany()
                         .HasForeignKey("ServiceId")
@@ -1787,6 +2049,21 @@ namespace ArenaBoost.Server.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("ArenaBoost.Server.Data.TicketCoachPayout", b =>
+                {
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CoachId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArenaBoost.Server.Data.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketEvent", b =>
                 {
                     b.HasOne("ArenaBoost.Server.Data.AppUser", null)
@@ -1830,6 +2107,21 @@ namespace ArenaBoost.Server.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ArenaBoost.Server.Data.TicketPayout", b =>
+                {
+                    b.HasOne("ArenaBoost.Server.Data.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArenaBoost.Server.Data.TicketRequest", b =>
                 {
                     b.HasOne("ArenaBoost.Server.Data.AppUser", null)
@@ -1863,6 +2155,11 @@ namespace ArenaBoost.Server.Migrations
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("ArenaBoost.Server.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OtherCoachId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<long>", b =>

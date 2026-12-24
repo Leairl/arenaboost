@@ -7,15 +7,16 @@ namespace ArenaBoost.Server.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class PaymentController(PaymentService payments, OrderService orders, ILogger<PaymentController> logger) : ControllerBase
+public class PaymentController(PaymentService payments, OrderService orders, ConnectService connect, ILogger<PaymentController> logger) : ControllerBase
 {
-    // starts (or resumes) Stripe Checkout for an order and returns the page to send the customer to
+    // starts (or resumes) Stripe Checkout for an order and returns the page to send the customer to, once
+    // they've ticked both boxes and signed the coaching agreement
     [HttpPost("StartCheckout")]
-    public async Task<ActionResult<CheckoutDto>> StartCheckout(Guid trackingCode, bool acceptPolicy)
+    public async Task<ActionResult<CheckoutDto>> StartCheckout(StartCheckoutRequest request)
     {
         try
         {
-            var url = await payments.StartCheckout(trackingCode, acceptPolicy, $"{Request.Scheme}://{Request.Host}");
+            var url = await payments.StartCheckout(request, $"{Request.Scheme}://{Request.Host}");
             return Ok(new CheckoutDto { Url = url });
         }
         catch (OrderNotFoundException)
@@ -32,7 +33,7 @@ public class PaymentController(PaymentService payments, OrderService orders, ILo
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to start checkout for {TrackingCode}", trackingCode);
+            logger.LogError(ex, "Failed to start checkout for {TrackingCode}", request.TrackingCode);
             return StatusCode(500, "An error occurred while processing your request.");
         }
     }
@@ -57,7 +58,15 @@ public class PaymentController(PaymentService payments, OrderService orders, ILo
     // Stripe calls this; register https://<site>/api/Payment/Webhook in the Stripe dashboard
     [HttpPost("Webhook")]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> Webhook()
+    public Task<IActionResult> Webhook() => Receive(payments.HandleWebhook);
+
+    // the same for coaches' and referrers' accounts (account.updated); a second endpoint in Stripe, listening to
+    // "Connected accounts", with its own signing secret
+    [HttpPost("ConnectWebhook")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public Task<IActionResult> ConnectWebhook() => Receive(connect.HandleWebhook);
+
+    private async Task<IActionResult> Receive(Func<string, string, Task> handle)
     {
         string json;
         using (var reader = new StreamReader(Request.Body))
@@ -65,7 +74,7 @@ public class PaymentController(PaymentService payments, OrderService orders, ILo
 
         try
         {
-            await payments.HandleWebhook(json, Request.Headers["Stripe-Signature"].ToString());
+            await handle(json, Request.Headers["Stripe-Signature"].ToString());
             return Ok();
         }
         catch (StripeException ex)

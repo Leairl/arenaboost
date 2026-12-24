@@ -66,7 +66,7 @@ export default function AdminReviewInvites() {
             </label>
             <label className="flex flex-col gap-1 flex-1 min-w-48">
               <Text size="2" weight="medium">What we did</Text>
-              <TextField.Root required minLength={2} maxLength={120} value={service} onChange={(e) => setService(e.target.value)} placeholder="3v3 coaching, Gladiator pilot…" />
+              <TextField.Root required minLength={2} maxLength={120} value={service} onChange={(e) => setService(e.target.value)} placeholder="3v3 coaching, VOD review…" />
             </label>
             <label className="flex flex-col gap-1">
               <Text size="2" weight="medium">Coach <Text color="gray" weight="regular">(optional)</Text></Text>

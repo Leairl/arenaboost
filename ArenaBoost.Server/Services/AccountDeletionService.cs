@@ -14,7 +14,8 @@ public class AccountDeletionService(
     ReviewService reviews,
     MembershipService membership,
     MatchmakingService matchmaking,
-    RoleApplicationService applications)
+    RoleApplicationService applications,
+    PayoutService payouts)
 {
     // step 1, signed in: checks it's allowed, then emails the confirmation link
     public async Task Request(ClaimsPrincipal principal)
@@ -46,6 +47,8 @@ public class AccountDeletionService(
         // so the site can't end up with no admin, and an admin isn't removed by someone who got into their email
         if (await accounts.IsAdmin(user))
             return "Admin accounts can't be deleted here. Ask another admin to change your role first.";
+        if (await payouts.HasUnpaid(user.Id))
+            return "You still have money waiting to be paid out. You can delete your account once it's been sent; your Payouts page shows what's left to do.";
         var active = await orders.ActiveTicketsOf(user.Id);
         if (active.Count > 0)
             return active.Count == 1

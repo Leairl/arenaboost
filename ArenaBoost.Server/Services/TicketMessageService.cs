@@ -78,7 +78,7 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
     {
         var order = await orders.FindByReference(reference) ?? throw new OrderNotFoundException();
         // a ticket that isn't theirs looks the same as one that doesn't exist
-        if (order.BoosterId != coachId) throw new OrderNotFoundException();
+        if (!order.HasCoach(coachId)) throw new OrderNotFoundException();
         return order;
     }
 
@@ -148,7 +148,7 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
         var roles = viewer.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
         string role;
         if (roles.Contains(RoleNames.Admin)) role = AdminRole;
-        else if (user.Id == order.BoosterId) return (user.DisplayName, CoachRole);
+        else if (order.HasCoach(user.Id)) return (user.DisplayName, CoachRole);
         else if (user.Id == order.AdvertiserId) role = AdvertiserRole;
         else if (user.Id == order.BuyerId) role = CustomerRole;
         else return (order.CustomerName, CustomerRole);

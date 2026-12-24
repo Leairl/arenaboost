@@ -11,6 +11,7 @@ namespace ArenaBoost.Server.Services;
 public class MembershipService(
     AppDbContext db,
     IConfiguration config,
+    IHttpContextAccessor http,
     Microsoft.Extensions.Options.IOptions<StripeOptions> options,
     ILogger<MembershipService> logger)
 {
@@ -65,15 +66,25 @@ public class MembershipService(
     public static bool IsActive(MatchmakingSubscription? s) =>
         s is { Status: "active" or "trialing" } && (s.CurrentPeriodEnd is null || s.CurrentPeriodEnd > DateTimeOffset.UtcNow);
 
+    // a payment failed and Stripe may still try the card again
+    private static bool IsUnpaid(MatchmakingSubscription? s) => s is { StripeSubscriptionId: not null, Status: "past_due" or "unpaid" or "incomplete" };
+
     // the Stripe Checkout page that starts the monthly subscription
-    public async Task<string> StartCheckout(AppUser user, string requestOrigin)
+    public async Task<string> StartCheckout(AppUser user, bool acceptPolicy, bool acceptRefunds, string requestOrigin)
     {
+        if (!acceptPolicy)
+            throw new MatchmakingException("Please read and accept the service policy before subscribing.");
+        if (!acceptRefunds)
+            throw new MatchmakingException("Please read and accept the cancellation and refund policy before subscribing.");
+        var acceptedAt = DateTimeOffset.UtcNow;
         if (!StripeEnabled) throw new PaymentUnavailableException();
         var settings = await Settings();
         if (!OnSale(settings)) throw new MatchmakingException("Matchmaking isn't on sale right now.");
 
         var row = await db.MatchmakingSubscriptions.FirstOrDefaultAsync(x => x.UserId == user.Id);
         if (IsActive(row)) throw new MatchmakingException("Your subscription is already active.");
+        // end the one whose payment failed first, or Stripe could collect for both
+        if (IsUnpaid(row)) await EndNow(row!.StripeSubscriptionId!);
 
         var origin = (config["App:PublicUrl"] ?? requestOrigin).TrimEnd('/');
         var userId = user.Id.ToString();
@@ -103,7 +114,7 @@ public class MembershipService(
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
                             Name = "Matchmaking",
-                            Description = "Partners from our player directory, sessions set up for you, and one pro VOD review a month. Renews monthly; cancel any time.",
+                            Description = "Partners from our player directory, sessions set up for you, and one live VOD review call with a pro each month. North American (NA) accounts only. Renews monthly; cancel any time.",
                         },
                     },
                 },
@@ -114,6 +125,11 @@ public class MembershipService(
 
         if (row is null) db.MatchmakingSubscriptions.Add(row = new MatchmakingSubscription { UserId = user.Id });
         row.LastCheckoutSessionId = session.Id;
+        // the row has no Status until Stripe reports the subscription, so it isn't active yet
+        row.PolicyVersion = ServicePolicy.Version;
+        row.PolicyAcceptedAt = acceptedAt;
+        row.RefundTermsAcceptedAt = acceptedAt;
+        row.PolicyAcceptedIp = TicketEvidenceService.ClientIp(http.HttpContext);
         row.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
         return session.Url;
@@ -179,6 +195,12 @@ public class MembershipService(
     {
         if (!StripeEnabled) throw new PaymentUnavailableException();
         var row = await db.MatchmakingSubscriptions.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId);
+        // nothing is paid for, so there's no month to keep: end it now, which also stops Stripe retrying the card
+        if (cancel && IsUnpaid(row))
+        {
+            await EndNow(row!.StripeSubscriptionId!);
+            return;
+        }
         if (row?.StripeSubscriptionId is not { } subscriptionId || !IsActive(row))
             throw new MatchmakingException("You don't have an active subscription.");
         try
@@ -190,6 +212,19 @@ public class MembershipService(
         {
             logger.LogWarning(ex, "Stripe refused to change subscription {SubscriptionId}", subscriptionId);
             throw new MatchmakingException($"Stripe couldn't change your subscription: {ex.StripeError?.Message ?? ex.Message}");
+        }
+    }
+
+    private async Task EndNow(string subscriptionId)
+    {
+        try
+        {
+            await ApplySubscription(await new SubscriptionService(Client).CancelAsync(subscriptionId));
+        }
+        catch (StripeException ex)
+        {
+            logger.LogWarning(ex, "Stripe refused to cancel unpaid subscription {SubscriptionId}", subscriptionId);
+            throw new MatchmakingException($"Stripe couldn't cancel your subscription: {ex.StripeError?.Message ?? ex.Message}");
         }
     }
 

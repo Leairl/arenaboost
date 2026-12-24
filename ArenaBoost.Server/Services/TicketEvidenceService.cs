@@ -65,17 +65,31 @@ public class TicketEvidenceService(AppDbContext db, AccountService accounts, IHt
     // the coach logs a session they held with the customer
     public async Task<TicketSessionDto> LogSession(Order order, long coachId, LogSessionRequest request)
     {
-        if (order.BoosterId != coachId) throw new OrderNotFoundException();
-        if (order.Status is not (OrderStatus.InProgress or OrderStatus.Completed))
+        if (!order.HasCoach(coachId)) throw new OrderNotFoundException();
+        if (order.Status is not (OrderStatus.Open or OrderStatus.InProgress or OrderStatus.Completed))
             throw new OrderValidationException("Sessions can be logged on tickets in progress.");
         var now = DateTimeOffset.UtcNow;
         var heldAt = request.HeldAt.ToUniversalTime();
         if (heldAt > now.AddMinutes(15)) throw new OrderValidationException("Log a session after it took place, not before.");
         if (heldAt < (order.PaidAt ?? order.CreatedAt).AddDays(-1))
             throw new OrderValidationException("That's before the ticket was paid.");
+        // one log covers both coaches, so the same session can't count twice
+        if (order.CoachCount > 1 && (await db.TicketSessions.AsNoTracking().Where(s => s.OrderId == order.Id && s.QuestionedAt == null).ToListAsync())
+                .Any(s => s.HeldAt < heldAt.AddMinutes(request.Minutes) && heldAt < s.HeldAt.AddMinutes(s.Minutes)))
+            throw new OrderValidationException("A session at that time is already logged. One log covers both coaches.");
         if (request.Minutes is < 5 or > 600) throw new OrderValidationException("A session lasts between 5 minutes and 10 hours.");
         var summary = request.Summary.Trim();
         if (summary.Length < 10) throw new OrderValidationException("Say what the session covered, in a sentence or two.");
+        var vod = Blank(request.VodUrl);
+        var discord = Blank(request.DiscordUrl);
+        var log = Blank(request.DiscordLog);
+        if (vod is null && discord is null && log is null)
+            throw new OrderValidationException("Add proof of the session: a Discord link, or the Discord chat or call log. A VOD link works too, but isn't required.");
+        if (vod is not null && (vod.Length > 500 || !Uri.TryCreate(vod, UriKind.Absolute, out var vodUri) || vodUri.Scheme is not ("http" or "https")))
+            throw new OrderValidationException("The VOD link must be a web address starting with https://.");
+        if (discord is not null && (discord.Length > 500 || !IsDiscordLink(discord)))
+            throw new OrderValidationException("The Discord link must start with https://discord.com/. Right-click the session's message or channel and copy its link.");
+        if (log?.Length > 8000) throw new OrderValidationException("The Discord log can be at most 8,000 characters.");
         if (await db.TicketSessions.CountAsync(s => s.OrderId == order.Id) >= 200)
             throw new OrderValidationException("This ticket has the most sessions one ticket can log.");
 
@@ -83,29 +97,39 @@ public class TicketEvidenceService(AppDbContext db, AccountService accounts, IHt
         {
             OrderId = order.Id,
             CoachId = coachId,
+            OtherCoachId = order.CoachIds.Where(id => id != coachId).Select(id => (long?)id).FirstOrDefault(),
             HeldAt = heldAt,
             Minutes = request.Minutes,
             Summary = Cut(summary, 1000)!,
+            VodUrl = vod,
+            DiscordUrl = discord,
+            DiscordLog = log,
             CreatedAt = now,
         };
         db.TicketSessions.Add(session);
         await db.SaveChangesAsync();
         await Record(order.Id, TicketEventKinds.SessionLogged,
-            $"Session #{session.Id} on {heldAt:yyyy-MM-dd HH:mm} UTC, {request.Minutes} min: {session.Summary}", CoachRole, coachId);
+            $"Session #{session.Id} on {heldAt:yyyy-MM-dd HH:mm} UTC, {request.Minutes} min: {session.Summary} (proof: {ProofNames(session)})", CoachRole, coachId);
         return (await Sessions(order.Id)).First(s => s.Id == session.Id);
     }
+
+    public Task<bool> HasSession(long orderId) => db.TicketSessions.AnyAsync(s => s.OrderId == orderId);
 
     public async Task<List<TicketSessionDto>> Sessions(long orderId)
     {
         var rows = await db.TicketSessions.AsNoTracking().Where(s => s.OrderId == orderId).OrderBy(s => s.HeldAt).ToListAsync();
-        var names = await accounts.Names(rows.Select(r => (long?)r.CoachId));
+        var names = await accounts.Names(rows.SelectMany(r => new[] { r.CoachId, r.OtherCoachId }));
         return rows.Select(r => new TicketSessionDto
         {
             Id = r.Id,
-            CoachName = names.GetValueOrDefault(r.CoachId).Name ?? "Coach",
+            CoachName = (names.GetValueOrDefault(r.CoachId).Name ?? "Coach")
+                + (r.OtherCoachId is { } other ? $" and {names.GetValueOrDefault(other).Name ?? "another coach"}" : ""),
             HeldAt = r.HeldAt,
             Minutes = r.Minutes,
             Summary = r.Summary,
+            VodUrl = r.VodUrl,
+            DiscordUrl = r.DiscordUrl,
+            DiscordLog = r.DiscordLog,
             CreatedAt = r.CreatedAt,
             ConfirmedAt = r.ConfirmedAt,
             QuestionedAt = r.QuestionedAt,
@@ -147,6 +171,21 @@ public class TicketEvidenceService(AppDbContext db, AccountService accounts, IHt
         if (IPAddress.TryParse(cf, out var parsed)) return parsed.ToString();
         return context.Connection.RemoteIpAddress?.ToString();
     }
+
+    // "VOD link, Discord log": which proof the coach attached
+    private static string ProofNames(TicketSession s) => string.Join(", ", new[]
+    {
+        s.VodUrl is null ? null : "VOD link",
+        s.DiscordUrl is null ? null : "Discord link",
+        s.DiscordLog is null ? null : "Discord log",
+    }.OfType<string>());
+
+    private static bool IsDiscordLink(string link) =>
+        Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme == "https"
+        && new[] { "discord.com", "discordapp.com" }.Any(h =>
+            uri.Host.Equals(h, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase));
+
+    private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static string? Cut(string? text, int max) => text is null || text.Length <= max ? text : text[..max];
 }

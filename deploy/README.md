@@ -49,6 +49,7 @@ nothing reaches production without a click, and limit **Deployment branches** to
 | `ADMIN_EMAIL` | Your email: that account becomes admin once the email is confirmed | first deploy |
 | `STRIPE_SECRET_KEY` | `sk_live_...` | to take payments |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` from the webhook below | to take payments |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | `whsec_...` from the second webhook below | to pay coaches |
 | `RESEND_API_KEY` | `re_...`, a **separate** key from your local one. Turns on email through Resend | to send email |
 | `DISCORD_BOT_TOKEN` | The ticket-channel bot's token (README → Discord bot) | optional |
 
@@ -72,6 +73,7 @@ Notes on the values:
 - `ADMIN_EMAIL`: email sending has to work for the confirmation link. Until it does, use "Forgot password" and take the
   link from the log (`journalctl -u arenaboost`), which confirms the email too.
 - **Stripe webhook:** in the Stripe dashboard (Developers → Webhooks), add the endpoint `https://conquestcoaching.io/api/Payment/Webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` (bank payments), `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` (chargebacks), `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted` (Matchmaking subscriptions: renewals, cancellations, failed payments). Its signing secret is `STRIPE_WEBHOOK_SECRET`.
+- **Stripe Connect (paying coaches and advertisers):** activate Connect and complete the platform profile in the live dashboard first (README → Paying coaches and advertisers). Then add a **second** webhook endpoint, `https://conquestcoaching.io/api/Payment/ConnectWebhook`, that listens to events on **Connected accounts** (not "Your account") with the event `account.updated`. It has its own signing secret: `STRIPE_CONNECT_WEBHOOK_SECRET`.
 - **Stripe settings for chargeback protection** (README → Chargeback protection): turn on **ACH Direct Debit** in Settings → Payment methods (big tickets are paid by bank); set a clear **statement descriptor** in Settings → Public details (for example `CONQUESTCOACHING`) so customers recognise the charge on their statement instead of disputing it; optionally add a Radar rule to block payments where 3D Secure fails.
 
 ## One-time server setup

@@ -1,41 +1,30 @@
-import { useEffect, type ReactNode } from "react";
-import { Link, useLocation } from "react-router";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Callout, Flex, Text } from "@radix-ui/themes";
 import PageHeader from "../components/PageHeader";
+import { business } from "../legal/business";
 
 // keep in step with ServicePolicy.Version on the server; change both whenever this text changes
-export const POLICY_VERSION = "2026-12-17.2";
-const updated = "December 17, 2026";
+export const POLICY_VERSION = "2026-12-24";
+const updated = "December 24, 2026";
 
 const contents = [
   { id: "customer-first", title: "Customer first" },
   { id: "agreement", title: "A binding agreement" },
+  { id: "delivery", title: "How sessions are delivered" },
   { id: "quality", title: "Quality of service" },
   { id: "respect", title: "Respect and feedback" },
   { id: "discounts", title: "Discounts for customers" },
-  { id: "refunds", title: "Cancellations and refunds" },
+  { id: "refunds", title: "Cancellation and refunds" },
   { id: "your-part", title: "What we ask of you" },
-  { id: "risks", title: "Know the risks" },
+  { id: "account-safety", title: "Independent coaching & account safety" },
 ];
 
 export default function Policy() {
-  const { hash } = useLocation();
-  // links like /policy#risks from other pages don't scroll on their own in a client-side route
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [hash]);
-
   return (
     <div className="max-w-3xl">
       <PageHeader eyebrow="Service policy" title="Our promise to you"
         subtitle={<>How ConquestCoaching works, what you can expect from us, and what we agree to when you pay.<span className="block mt-2 text-sm">Last updated {updated}.</span></>} />
-
-      <Callout.Root color="amber" variant="surface" mb="5">
-        <Callout.Text>
-          Paying for help with a game account carries a risk of action by Blizzard, including a ban.{" "}
-          <a href="#risks" className="underline">Read about the risks</a> before you buy.
-        </Callout.Text>
-      </Callout.Root>
 
       <nav className="panel p-5 mb-8">
         <Text as="div" size="1" weight="bold" mb="2" className="uppercase tracking-wider text-white/60">On this page</Text>
@@ -52,8 +41,8 @@ export default function Policy() {
         <Section id="customer-first" n={1} title="Customer first">
           <p>
             Every decision we make starts with the customer. You see the full price before you pay, with no hidden fees
-            and no price changes afterwards. You can message an admin on your ticket at any time, and you choose how
-            your coaching works: play alongside your coach on your own character, or choose account sharing.
+            and no price changes afterwards. You can message an admin on your ticket at any time, and in live coaching you
+            always play your own character alongside your coach.
           </p>
           <p>
             If something isn't right, tell us on your ticket. We'd rather fix a problem early than have you leave unhappy.
@@ -66,118 +55,167 @@ export default function Policy() {
             The ticket sets out exactly what was agreed:
           </p>
           <ul>
-            <li>the service, such as 2v2 Hourly, 3v3 Guaranteed rating, Road to Gladiator or a VOD review;</li>
-            <li>the number of hours, your starting and target rating, or the title you're going for;</li>
-            <li>the time guarantee, if your climb has one;</li>
-            <li>the price you paid, which won't change.</li>
+            <li>the coaching service, such as 2v2 or 3v3 hourly coaching, a VOD review, or the custom coaching described on it;</li>
+            <li>the number of hours or sessions included;</li>
+            <li>the total price you paid, in US dollars (USD), which won't change.</li>
           </ul>
           <p>
-            Guaranteed rating is priced by the rating you gain. The ladder is split into brackets (such as 1400–1600
-            and 1600–1800), each with its own price, and higher brackets cost more. Your climb starts and ends on a
-            bracket's edge, and its price is the total of the brackets in between. You see it before you pay.
+            <strong>Live coaching is for North American (NA) accounts only:</strong> for now, sessions where a coach
+            plays with you (hourly coaching, and custom coaching that includes playing together) are only available for
+            World of Warcraft accounts in the North American (NA) region. By paying for one, you confirm that yours is an
+            NA account. VOD reviews booked on their own are open to every region.
           </p>
           <p>
-            Some 3v3 climbs that start from 0 come with a <strong>time guarantee</strong>: we reach your target within
-            the hours of play shown on your ticket, or you get a <a href="#refunds">full refund</a>. You see the hours
-            before you pay. They count the play time your coach logs on your ticket, not the days in between.
+            <strong>Matchmaking is for North American (NA) accounts only</strong> as well, including its monthly VOD review. By
+            subscribing, you confirm that yours is an NA account.
           </p>
+          <p>What we sell:</p>
+          <ul>
+            <li>
+              <strong>Hourly coaching:</strong> live 2v2 or 3v3 sessions. You play your own character and your coach
+              plays in your group with you, calling plays and explaining decisions as you go. In 3v3, two coaches play with you.
+            </li>
+            <li>
+              <strong>VOD review:</strong> a one-on-one call with a coach, going through your recorded games.
+            </li>
+            <li>
+              <strong>Custom coaching:</strong> coaching our staff agree with you and put on a ticket, with its own
+              description and price. You see both before you pay.
+            </li>
+            <li>
+              <strong>Matchmaking:</strong> a monthly subscription. Staff introduce you to partners at your level and
+              help set up sessions, and each month you get one live VOD review: a Discord call where a pro goes through your
+              recorded games with you.
+            </li>
+          </ul>
           <p>
-            We're bound to deliver what the ticket says. You're bound by the points under{" "}
-            <a href="#your-part">What we ask of you</a>. Before you pay, you confirm that you've read and accepted this
-            policy, and we record the date and the version you accepted on your ticket.
+            You pay for coaching time and teaching. <strong>We don't promise a rating, title or reward:</strong> results
+            depend on your own play and the games you get. Our coaches never log in to your account.
+          </p>
+          <p>Tickets bought before this policy keep the terms you accepted when you paid.</p>
+          <p>
+            We're bound to deliver the coaching set out on your ticket. You're bound by the points under{" "}
+            <a href="#your-part">What we ask of you</a>. Before you pay, you tick two boxes: one accepting this
+            policy, and one accepting its <a href="#refunds">cancellation and refund</a> terms. We record the date and the
+            version you accepted.
           </p>
         </Section>
 
-        <Section id="quality" n={3} title="Quality of service">
+        <Section id="delivery" n={3} title="How sessions are delivered">
+          <p>
+            Everything is delivered online; nothing is shipped. You sign a short coaching agreement on the payment page.
+            Once you've paid and an admin approves a coach for your ticket, we set up a private Discord group with you and your coach (two coaches in 3v3), and you agree on times there or in the messages on your
+            ticket. Start times depend on coach availability.
+          </p>
+          <p>
+            Your coach logs every session on your ticket: the date and time, how long it was, what it covered, and proof
+            that it took place, such as a link to the recording or the Discord record. We ask you to confirm each one, or
+            tell us if something isn't right. We keep these records in case a payment is ever questioned.
+          </p>
+        </Section>
+
+        <Section id="quality" n={4} title="Quality of service">
           <p>
             We offer the highest quality coaching we can. Every coach is approved by our admins before they can take a
-            ticket, and our lead coaches have played at an elite level for years. We keep refining how we work so that
-            you get started sooner and reach your goal faster, without cutting corners.
+            ticket, and our lead coaches have played at an elite level for years. We keep
+            refining how we teach.
           </p>
         </Section>
 
-        <Section id="respect" n={4} title="Respect and feedback">
+        <Section id="respect" n={5} title="Respect and feedback">
           <p>
             Coaching is about more than the rating. We make sure our coaches are respectful throughout your service:
             patient, polite and professional with you and your teammates, win or lose.
           </p>
           <p>
             Coaches are also expected to give insightful feedback: why a game was won or lost, what to change in your
-            positioning, cooldowns and decisions, and what to practise next. Ask them anything; you should finish your
-            ticket a better player, not only a higher-rated one.
+            positioning, cooldowns and decisions, and what to practise next. Ask them anything.
           </p>
-          <p>If a coach falls short of this, tell us on your ticket and we'll put it right.</p>
-        </Section>
-
-        <Section id="discounts" n={5} title="Discounts for customers">
           <p>
-            Customers who come back are rewarded. Once you've paid for a ticket, every ticket you open after that while
-            signed in gets a returning-customer discount. It's taken off automatically: you'll see it in the order
-            summary before you pay, and on your ticket afterwards.
+            If a coach falls short of this, or just isn't the right fit, tell us on your ticket. An admin will move your
+            ticket to another coach as soon as one is available. Sessions you've already had still count, and the time you
+            haven't used stays yours.
           </p>
         </Section>
 
-        <Section id="refunds" n={6} title="Cancellations and refunds">
+        <Section id="discounts" n={6} title="Discounts for customers">
+          <p>
+            Customers who come back are rewarded. Once you've paid for a ticket you opened from your own account,
+            and it wasn't cancelled, every ticket you open after that while signed in gets a returning-customer discount. It's taken off automatically: you'll see it in the order
+            summary before you pay, and on your ticket afterwards. It doesn't apply to custom-priced tickets, tickets an
+            advertiser opens for you, or the Matchmaking subscription.
+          </p>
+        </Section>
+
+        <Section id="refunds" n={7} title="Cancellation and refunds">
           <ul>
-            <li><strong>Before your coaching starts:</strong> cancel for a full refund.</li>
-            <li><strong>Hourly tickets and VOD reviews:</strong> hours you haven't used yet are refunded.</li>
+            <li><strong>Before your coaching starts:</strong> cancel before the first session for a full refund.</li>
+            <li><strong>After your first session:</strong> cancel any time for a prorated refund of the hours or sessions you
+              haven't used.</li>
             <li>
-              <strong>Time guarantee:</strong> if your ticket has one and we don't reach your target within its hours of
-              play, you get a full refund.
+              <strong>Sessions already delivered</strong> aren't refundable, unless one wasn't delivered as described. If
+              that happens, tell us on your ticket page.
             </li>
             <li>
-              <strong>Guaranteed rating:</strong> if we can't reach your target, we refund the brackets we didn't
-              complete, at the prices when you ordered. A bracket we've started but not finished is refunded for the
-              share of it we didn't reach.
+              <strong>Custom-priced tickets</strong> follow the same rules: a full refund before the first session, and
+              after that a refund for the part we haven't delivered.
+            </li>
+            <li>
+              <strong>Accounts outside North America (NA)</strong> aren't eligible for live coaching. If you pay for it by
+              mistake, we cancel the ticket and refund any part we haven't delivered.
+            </li>
+            <li>
+              <strong>Matchmaking</strong> renews every month, in US dollars (USD), at the price you subscribed at, until
+              you cancel. Cancel any time on the Matchmaking page: you won't be charged again, and you keep access until
+              the month you've paid for ends. A month you've paid for isn't refundable, including when you cancel partway
+              through it.
             </li>
           </ul>
           <p>
-            Ask for a cancellation or refund by messaging us on your ticket. Refunds go back to the card you paid with,
-            through Stripe.
+            To cancel or ask for a refund, use the refund request on your ticket page or message us there. You can also
+            email <a href={`mailto:${business.contactEmail}`}>{business.contactEmail}</a>. Approved refunds go back to
+            your original payment method through Stripe.
           </p>
         </Section>
 
-        <Section id="your-part" n={7} title="What we ask of you">
+        <Section id="your-part" n={8} title="What we ask of you">
           <ul>
-            <li>Give us a Discord ID we can reach you on and a link to the right character.</li>
-            <li>Turn up for the sessions you arrange with your coach, or let them know in good time if you can't.</li>
+            <li>Only order live coaching or Matchmaking for a North American (NA) World of Warcraft account.</li>
+            <li>Give us a Discord ID we can reach you on and a link to the character you'll be playing.</li>
+            <li>Turn up for the sessions you arrange with your coach, or let them know in good time if you need to
+              reschedule.</li>
             <li>Treat your coach with the same respect we expect them to show you.</li>
             <li>
-              If you choose account sharing, you'll need to buy a new World of Warcraft game account on your Battle.net
-              account for the service. We require this to keep the service secure. Our coaches only connect through a
-              verified VPN service that only our coaches use, to protect your account and lower the risk of a ban. Give
-              your login only to your coach in your private Discord group, and change your password once your service is
-              finished. Never give it to anyone else, even if they say they're from ConquestCoaching.
+              Always play on your own account. Never share your login credentials or password with anyone, including
+              coaches, our staff, or anyone who says they're from ConquestCoaching.
             </li>
           </ul>
         </Section>
 
-        <Section id="risks" n={8} title="Know the risks">
+        <Section id="account-safety" n={9} title="Independent coaching & account safety">
           <p>
-            We believe you should know the risks before you choose to work with us, so here they are plainly.
+            ConquestCoaching provides independent gameplay coaching, live instruction, and strategy mentorship. Hourly 2v2
+            sessions and VOD reviews are 1-on-1 with a coach; hourly 3v3 sessions have two coaches playing with you. We are not affiliated with, endorsed by, or sponsored by Blizzard Entertainment, and all game trademarks belong to
+            their respective owners.
           </p>
           <p>
-            Blizzard's terms don't allow buying in-game progress with real money, known as real-money trading (RMT).
-            Blizzard can act against accounts involved in it, and that action can include a <strong>suspension or a
-            permanent ban</strong>. Paying for a rating or for play sessions can fall under this, whoever provides it.
+            <strong>No Account Sharing:</strong> Clients always play on their own accounts. Our coaches will never ask for
+            your login credentials, passwords, or account access.
           </p>
           <p>
-            You can play alongside your coach on your own character, or choose account sharing, where your coach plays on
-            your account. <strong>Account sharing is a risk:</strong> logins from someone else are one of the most common
-            reasons accounts get flagged. If you choose it, our coaches connect through VPN services to keep your account
-            as safe as possible. That lowers the risk, but doesn't remove it.
-          </p>
-          <p>
-            <strong>No client has been recorded as banned from using our services.</strong> That is our record to date,
-            not a guarantee: we can't control what Blizzard does, and we can't promise that an account
-            will never be penalised. Please only buy if you're comfortable with that risk.
+            <strong>No Guaranteed Outcomes:</strong> Coaching is an educational service. While our coaches work to help you
+            improve your gameplay and decision-making, in-game ratings and match outcomes depend on your own performance and
+            are not guaranteed.
           </p>
         </Section>
       </Flex>
 
       <Callout.Root mt="8" variant="surface">
         <Callout.Text>
-          Questions about this policy? Message us on your ticket, or <Link to="/order">open a ticket</Link> and ask.
+          ConquestCoaching is based in the {business.location}. Questions about this policy? Email{" "}
+          <a href={`mailto:${business.contactEmail}`} className="underline">{business.contactEmail}</a> or message us on
+          your ticket. See also our <Link to="/terms" className="underline">terms of use</Link> and{" "}
+          <Link to="/privacy" className="underline">privacy policy</Link>.
         </Callout.Text>
       </Callout.Root>
     </div>

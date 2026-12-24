@@ -1,77 +1,40 @@
-import { useState } from "react";
-import EliteSetPreview from "./EliteSetPreview";
-import { ELITE_SETS, SEASON, unlocksEliteSet, type DetailSection, type EliteSet, type Reward, type RewardLink } from "../benefits";
+import type { DetailSection } from "../benefits";
+import CheckList from "./CheckList";
 
-// what a service includes, featured on the order page: a numbered list with the in-game rewards as Wowhead links
-// (icon, name in its quality colour) and the rating that unlocks each. Follows the climb picked on the slider.
-export default function ServiceIncludes({ name, intro, lead, rewards, benefits, details }: {
+// what a service includes, under the order page's panel: the main points on the left, and the details as rows that
+// open on the right (underneath on small screens)
+export default function ServiceIncludes({ name, intro, benefits, details }: {
   name: string;
   intro: string | null;
-  // first rows, in plain words, such as the climb and its time guarantee
-  lead: string[];
-  rewards: Reward[];
   benefits: string[];
   details: DetailSection[];
 }) {
-  // the class whose set is shown in 3D
-  const [preview, setPreview] = useState<EliteSet | null>(null);
   return (
-    <section className="panel p-6 md:p-7" aria-label={`What ${name} includes`}>
-      <h2 className="display text-3xl text-white">{name} includes</h2>
-      {intro && <p className="text-[15px] leading-6 text-white/80 mt-2">{intro}</p>}
-      {rewards.length > 0 && !intro && <p className="text-sm text-white/60 mt-1">{SEASON} rewards. Open an item to see it on Wowhead.</p>}
-      <ol className="flex flex-col gap-3.5 mt-5">
-        {[...lead, ...rewards, ...benefits].map((row, i) => (
-          <li key={i} className="flex gap-3 text-[15px] leading-6 text-white/90">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold tabular-nums">{i + 1}</span>
-            <span className="min-w-0">{typeof row === "string" ? row : <RewardText reward={row} />}</span>
-          </li>
-        ))}
-      </ol>
-      {unlocksEliteSet(rewards) && (
-        <div className="mt-6 border-t border-white/10 pt-5">
-          <div className="text-sm font-semibold text-white">See the Elite set for your class</div>
-          <div className="flex flex-wrap gap-2 mt-3">
-            {ELITE_SETS.map((s) => (
-              <button key={s.name} type="button" title={`${s.name} Elite set`} aria-label={`Show the ${s.name} Elite set`}
-                className="elite-set" onClick={() => setPreview(s)}>
-                <Icon src={s.icon} size={36} />
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-white/50 mt-2">The full set takes 1800 rating; lower ratings unlock it piece by piece.</p>
-          <EliteSetPreview set={preview} onClose={() => setPreview(null)} />
+    <section className="mt-10 grid items-start gap-x-14 gap-y-8 lg:grid-cols-2" aria-label={`What ${name} includes`}>
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold text-white">What's included</h2>
+        {intro && <p className="mt-2 text-sm leading-6 text-white/65 text-pretty">{intro}</p>}
+        <CheckList items={benefits} className="mt-4 flex flex-col gap-2.5 text-sm leading-6 text-white/85" />
+      </div>
+      {details.length > 0 && (
+        <div className="min-w-0 border-y border-white/10">
+          {details.map((d) => (
+            // keyed by service too, so switching service starts with every row closed
+            <details key={`${name} ${d.title}`} className="group border-b border-white/10 last:border-b-0">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded py-3.5 text-[15px] font-medium text-white/90 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-(--accent-8) [&::-webkit-details-marker]:hidden">
+                {d.title}
+                <svg className="h-4 w-4 flex-none text-white/50 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </summary>
+              <ul className="flex list-disc flex-col gap-2 pb-5 pl-4 text-sm leading-6 text-white/65 marker:text-white/30">
+                {d.items.map((item) => <li key={item} className="text-pretty">{item}</li>)}
+              </ul>
+            </details>
+          ))}
         </div>
       )}
-      {details.map((d) => (
-        <div key={d.title} className="mt-6 border-t border-white/10 pt-5">
-          <h3 className="text-base font-semibold text-white">{d.title}</h3>
-          <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-6 text-white/80">
-            {d.items.map((i) => <li key={i}>{i}</li>)}
-          </ul>
-        </div>
-      ))}
     </section>
   );
-}
-
-function RewardText({ reward }: { reward: Reward }) {
-  return (
-    <>
-      {reward.parts.map((p, i) => (typeof p === "string" ? p : <ItemLink key={i} link={p} />))}
-      {reward.rating && <> at <strong className="text-white">{reward.rating}</strong> rating</>}
-    </>
-  );
-}
-
-function ItemLink({ link }: { link: RewardLink }) {
-  return (
-    <a href={link.href} target="_blank" rel="noopener noreferrer" className="reward-link" data-quality={link.quality}>
-      <Icon src={link.icon} size={20} />{link.text}
-    </a>
-  );
-}
-
-function Icon({ src, size }: { src: string; size: number }) {
-  return <img src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" />;
 }

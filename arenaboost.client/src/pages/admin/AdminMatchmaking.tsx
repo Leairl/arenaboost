@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Callout, Checkbox, Code, Flex, Select, Text, TextArea } from "@radix-ui/themes";
 import type { AdminMatchmakingRequestDto, MatchmakingStatus } from "../../clients/ArenaBoost";
 import { errorMessage, matchmakingClient } from "../../api";
-import { bracketLabel, matchmakingKindLabel, matchmakingStatusColor, matchmakingStatusLabel } from "../../matchmaking";
+import { matchmakingStatusColor, matchmakingStatusLabel, requestTitle } from "../../matchmaking";
 import { timeAgo } from "../../timeAgo";
 
 const statuses: MatchmakingStatus[] = ["Open", "InProgress", "Done", "Cancelled"];
 
-// Matchmaking subscribers' requests: find them partners from the directory and set up the session, or have a pro review
-// their VOD, then reply. Waiting requests come first, oldest first.
+// Matchmaking subscribers' requests: find them partners from the directory and set up the session, or a live call
+// where a pro goes through their VOD, then reply. Waiting requests come first, oldest first.
 export default function AdminMatchmaking() {
   const [items, setItems] = useState<AdminMatchmakingRequestDto[] | null>(null);
   const [showFinished, setShowFinished] = useState(false);
@@ -34,8 +34,9 @@ export default function AdminMatchmaking() {
       </Flex>
       <Text size="2" color="gray">
         For partners, pick players from the directory at the member's skill level, set up the session on Discord, and reply
-        with the time and who's playing. For a VOD review, have a pro watch it and paste their review as the reply. The
-        member sees your reply on their Matchmaking page and gets it by email.
+        with the time and who's playing. For a VOD review, a pro goes through it with the member on a live Discord
+        call: reply with the call's time and set it to In progress, then add its date, length and what it covered and set it to
+        Done. The member sees your reply on their Matchmaking page and gets it by email.
       </Text>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       {!items && !error && <Text color="gray">Loading requests…</Text>}
@@ -71,7 +72,7 @@ function RequestEditor({ item, onSaved }: { item: AdminMatchmakingRequestDto; on
         <Flex direction="column" gap="1">
           <Flex align="center" gap="2" wrap="wrap">
             <Badge color={matchmakingStatusColor[r.status!]}>{matchmakingStatusLabel[r.status!]}</Badge>
-            <Text weight="bold">#{r.id} {matchmakingKindLabel[r.kind!]} · {bracketLabel[r.bracket!]}</Text>
+            <Text weight="bold">#{r.id} {requestTitle(r)}</Text>
             <Text size="2" color="gray">{timeAgo(r.createdAt)}</Text>
           </Flex>
           <Text size="2">
@@ -87,7 +88,7 @@ function RequestEditor({ item, onSaved }: { item: AdminMatchmakingRequestDto; on
 
       <Flex direction="column" gap="2" mt="3">
         <TextArea rows={3} maxLength={4000} value={reply} onChange={(e) => setReply(e.target.value)}
-          placeholder={r.kind === "VodReview" ? "The pro's review…" : "Session time, who's playing, the Discord invite…"} />
+          placeholder={r.kind === "VodReview" ? "The call's time; afterwards, its date, length and what it covered…" : "Session time, who's playing, the Discord invite…"} />
         <Flex gap="2" align="center" wrap="wrap">
           <Select.Root value={status} onValueChange={(v) => setStatus(v as MatchmakingStatus)}>
             <Select.Trigger aria-label="Status" />

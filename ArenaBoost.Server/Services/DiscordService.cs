@@ -89,6 +89,48 @@ public partial class DiscordService(HttpClient http, Microsoft.Extensions.Option
         }
     }
 
+    // lets someone into a ticket's channel; false when they couldn't be added
+    public async Task<bool> Allow(string channelId, string? discordName) => await AllowMember(channelId, discordName) is not null;
+
+    // the same for a coach joining the ticket, who is introduced in the channel
+    public async Task<bool> AddCoach(string channelId, string? discordName, string name)
+    {
+        if (await AllowMember(channelId, discordName) is not { } id) return false;
+        await Post(channelId, $"{Mention(id, name)} is joining this ticket as your coach. Use this channel to plan your sessions.");
+        return true;
+    }
+
+    private async Task<string?> AllowMember(string channelId, string? discordName)
+    {
+        if (!Enabled || string.IsNullOrWhiteSpace(discordName)) return null;
+        try
+        {
+            if (await FindMember(discordName) is not { } id) return null;
+            await Send(HttpMethod.Put, $"channels/{channelId}/permissions/{id}", new { type = 1, allow = MemberAllow.ToString(), deny = "0" });
+            return id;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Couldn't add a member to Discord channel {ChannelId}", channelId);
+            return null;
+        }
+    }
+
+    // takes a coach who's off the ticket out of its channel
+    public async Task RemoveMember(string channelId, string? discordName)
+    {
+        if (!Enabled || string.IsNullOrWhiteSpace(discordName)) return;
+        try
+        {
+            if (await FindMember(discordName) is { } id)
+                await Send(HttpMethod.Delete, $"channels/{channelId}/permissions/{id}");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Couldn't take the coach out of Discord channel {ChannelId}", channelId);
+        }
+    }
+
     public async Task Post(string channelId, string content)
     {
         if (!Enabled) return;
@@ -123,16 +165,28 @@ public partial class DiscordService(HttpClient http, Microsoft.Extensions.Option
 
     private static string Mention(string? id, string fallback) => id is null ? $"**{fallback}**" : $"<@{id}>";
 
+    // for calls Discord answers with 204 and no body
+    private async Task Send(HttpMethod method, string path, object? body = null)
+    {
+        using var res = await Request(method, path, body);
+    }
+
     private async Task<T?> Send<T>(HttpMethod method, string path, object? body = null)
+    {
+        using var res = await Request(method, path, body);
+        return res.Content.Headers.ContentLength == 0 ? default : await res.Content.ReadFromJsonAsync<T>();
+    }
+
+    private async Task<HttpResponseMessage> Request(HttpMethod method, string path, object? body)
     {
         using var req = new HttpRequestMessage(method, $"{opt.ApiBase.TrimEnd('/')}/{path}");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bot", opt.BotToken);
         // buffered so the request carries a Content-Length
         if (body is not null) req.Content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
-        using var res = await http.SendAsync(req);
-        if (!res.IsSuccessStatusCode)
+        var res = await http.SendAsync(req);
+        if (res.IsSuccessStatusCode) return res;
+        using (res)
             throw new HttpRequestException($"Discord {method} {path} returned {(int)res.StatusCode}: {await res.Content.ReadAsStringAsync()}");
-        return res.Content.Headers.ContentLength == 0 ? default : await res.Content.ReadFromJsonAsync<T>();
     }
 
     [GeneratedRegex(@"^\d{17,20}$")]

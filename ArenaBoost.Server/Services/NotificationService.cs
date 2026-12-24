@@ -21,24 +21,117 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
                 Paragraphs =
                 [
                     $"An admin approved you for ticket {order.Reference}: {OrderService.Describe(order)}.",
-                    "You'll be in a private Discord group with the customer shortly, so you can plan your sessions.",
+                    order.HasAllCoaches
+                        ? "You'll be in a private Discord group with the customer shortly, so you can plan your sessions."
+                        : "This ticket takes two coaches. Once the second one is approved, you'll all be in a private Discord group to plan the sessions.",
+                ],
+                ButtonLabel = "See your jobs",
+                ButtonUrl = $"{Site}/coach",
+            });
+        // with two coaches, the customer hears once both are there
+        var two = order.CoachCount > 1;
+        if (order.HasAllCoaches && order.BuyerId is { } buyerId && contacts.TryGetValue(buyerId, out var buyer))
+            Send(buyer.Email, two ? $"Your coaches are on ticket {order.Reference}" : $"A coach is on ticket {order.Reference}", new EmailContent
+            {
+                Greeting = $"Hi {buyer.Name},",
+                Heading = two ? "Your coaches are ready" : "Your coach is ready",
+                Paragraphs =
+                [
+                    $"Good news: {(two ? "both coaches have" : "a coach has")} been approved for your ticket {order.Reference} ({OrderService.Describe(order)}).",
+                    "We'll add you all to a private Discord group so you can plan your sessions.",
+                ],
+                ButtonLabel = "View your ticket",
+                ButtonUrl = TicketLink(order),
+            });
+    }
+
+    // a completed ticket's money is on its way to a coach's or referrer's Stripe account
+    public async Task PayoutSent(Order order, TicketPayout payout)
+    {
+        if (!(await accounts.Contacts([payout.RecipientId])).TryGetValue(payout.RecipientId, out var to)) return;
+        Send(to.Email, $"You've been paid for ticket {order.Reference}", new EmailContent
+        {
+            Greeting = $"Hi {to.Name},",
+            Heading = $"{payout.AmountCents / 100m:0.00} USD for ticket {order.Reference}",
+            Paragraphs =
+            [
+                $"Ticket {order.Reference} is completed, and we sent {payout.AmountCents / 100m:0.00} USD to your Stripe account. That's your share after Stripe's processing fee.",
+                "Stripe moves it on to your bank account. Your Stripe dashboard shows when it arrives.",
+            ],
+            ButtonLabel = "See your payouts",
+            ButtonUrl = $"{Site}/payouts",
+        });
+    }
+
+    // the ticket is completed, but Stripe can't pay this person until they finish setting up
+    public async Task PayoutWaiting(Order order, TicketPayout payout)
+    {
+        if (!(await accounts.Contacts([payout.RecipientId])).TryGetValue(payout.RecipientId, out var to)) return;
+        Send(to.Email, $"Set up Stripe to get paid for ticket {order.Reference}", new EmailContent
+        {
+            Greeting = $"Hi {to.Name},",
+            Heading = $"{payout.AmountCents / 100m:0.00} USD is waiting for you",
+            Paragraphs =
+            [
+                $"Ticket {order.Reference} is completed. We can't send your {payout.AmountCents / 100m:0.00} USD yet, because your Stripe account isn't ready to receive it.",
+                "Open your Payouts page and finish what Stripe asks for. The money is sent automatically once Stripe approves your account.",
+            ],
+            ButtonLabel = "Finish setting up",
+            ButtonUrl = $"{Site}/payouts",
+        });
+    }
+
+    // an admin took the coach off a ticket: the coach hears it's no longer theirs, the buyer that we're finding another
+    public async Task CoachRemoved(Order order, long coachId, TicketCoachPayout payout)
+    {
+        var contacts = await accounts.Contacts(new[] { coachId, order.BuyerId ?? 0 }.Where(id => id != 0));
+        if (contacts.TryGetValue(coachId, out var coach))
+            Send(coach.Email, $"You're no longer on ticket {order.Reference}", new EmailContent
+            {
+                Greeting = $"Hi {coach.Name},",
+                Heading = $"Ticket {order.Reference} is moving to another coach",
+                Paragraphs =
+                [
+                    $"An admin took you off ticket {order.Reference} ({OrderService.Describe(order)}). Please don't arrange any more sessions for it.",
+                    payout.Amount > 0
+                        ? $"You've earned {payout.Amount:0.00} USD for the work you completed on it. It's on your earnings page."
+                        : "You had no completed sessions on it, so nothing was added to your earnings.",
+                    "Message an admin if something doesn't look right.",
                 ],
                 ButtonLabel = "See your jobs",
                 ButtonUrl = $"{Site}/coach",
             });
         if (order.BuyerId is { } buyerId && contacts.TryGetValue(buyerId, out var buyer))
-            Send(buyer.Email, $"A coach is on ticket {order.Reference}", new EmailContent
+            Send(buyer.Email, $"We're finding you another coach for ticket {order.Reference}", new EmailContent
             {
                 Greeting = $"Hi {buyer.Name},",
-                Heading = "Your coach is ready",
+                Heading = "We're finding you another coach",
                 Paragraphs =
                 [
-                    $"Good news: a coach has been approved for your ticket {order.Reference} ({OrderService.Describe(order)}).",
-                    "We'll add you both to a private Discord group so you can plan your sessions.",
+                    $"Your ticket {order.Reference} ({OrderService.Describe(order)}) is moving to another coach. We'll email you as soon as they're approved.",
+                    "Sessions you've already had stay on your ticket, and the time you haven't used is still yours.",
                 ],
                 ButtonLabel = "View your ticket",
                 ButtonUrl = TicketLink(order),
             });
+    }
+
+    // the customer paid for a custom ticket: whoever opened it hears it, since they do the work
+    public async Task CustomTicketPaid(Order order)
+    {
+        if (order.BoosterId is not { } coachId || !(await accounts.Contacts([coachId])).TryGetValue(coachId, out var coach)) return;
+        Send(coach.Email, $"Ticket {order.Reference} is paid", new EmailContent
+        {
+            Greeting = $"Hi {coach.Name},",
+            Heading = $"{order.CustomerName} paid for ticket {order.Reference}",
+            Paragraphs =
+            [
+                $"Your custom ticket {order.Reference} ({OrderService.Describe(order)}) was paid: {order.QuotedPrice:0.00}.",
+                "Before the first session, check on your ticket that the coaching agreement is signed. Log each session with its proof of delivery: a Discord link or log is enough.",
+            ],
+            ButtonLabel = "See your jobs",
+            ButtonUrl = $"{Site}/coach",
+        });
     }
 
     // a customer asked for a refund: every admin hears about it
@@ -61,14 +154,14 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
     public async Task Refunded(Order order, decimal amount)
     {
         if (order.BuyerId is not { } buyerId || !(await accounts.Contacts([buyerId])).TryGetValue(buyerId, out var buyer)) return;
-        Send(buyer.Email, $"Refund of {amount:0.00} on ticket {order.Reference}", new EmailContent
+        Send(buyer.Email, $"Refund of {amount:0.00} USD on ticket {order.Reference}", new EmailContent
         {
             Greeting = $"Hi {buyer.Name},",
             Heading = "Your refund is on its way",
             Paragraphs =
             [
-                $"We've refunded {amount:0.00} on ticket {order.Reference} to the card you paid with.",
-                "Card refunds usually show within 5–10 business days, depending on your bank.",
+                $"We've refunded {amount:0.00} USD on ticket {order.Reference} to your original payment method.",
+                "Refunds usually show within 5–10 business days, depending on your bank.",
             ],
             ButtonLabel = "View your ticket",
             ButtonUrl = TicketLink(order),
@@ -180,7 +273,7 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
     // a Matchmaking subscriber asked for partners or a VOD review: every admin hears about it
     public async Task MatchmakingRequested(MatchmakingRequest request)
     {
-        var what = request.Kind == MatchmakingKind.VodReview ? "a VOD review" : $"{BracketLabel(request.Bracket)} partners";
+        var what = request.Kind == MatchmakingKind.VodReview ? "a VOD review call" : request.Bracket is { } bracket ? $"{BracketLabel(bracket)} partners" : "partners";
         foreach (var (address, name) in await accounts.AdminContacts())
             Send(address, $"Matchmaking: {what} requested (#{request.Id})", new EmailContent
             {
@@ -199,11 +292,11 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
     {
         if (request.Status == MatchmakingStatus.Open) return;
         if (!(await accounts.Contacts([request.UserId])).TryGetValue(request.UserId, out var member)) return;
-        var what = request.Kind == MatchmakingKind.VodReview ? "VOD review" : "session request";
+        var what = request.Kind == MatchmakingKind.VodReview ? "VOD review call" : "session request";
         var heading = request.Status switch
         {
             MatchmakingStatus.InProgress => $"We're on your {what}",
-            MatchmakingStatus.Done => request.Kind == MatchmakingKind.VodReview ? "Your VOD review is ready" : "Your session is set up",
+            MatchmakingStatus.Done => request.Kind == MatchmakingKind.VodReview ? "Your VOD review call is done" : "Your session is set up",
             _ => $"Your {what} was closed",
         };
         Send(member.Email, heading, new EmailContent
@@ -220,20 +313,20 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
 
     private static string BracketLabel(ArenaBracket bracket) => bracket == ArenaBracket.TwoVsTwo ? "2v2" : "3v3";
 
-    // the ticket is paid: the payer signs the coaching agreement before the first session
-    public async Task SignAgreement(Order order)
+    // the ticket is paid
+    public async Task PaymentReceived(Order order)
     {
         if (order.BuyerId is not { } buyerId || !(await accounts.Contacts([buyerId])).TryGetValue(buyerId, out var buyer)) return;
-        Send(buyer.Email, $"Sign your coaching agreement for ticket {order.Reference}", new EmailContent
+        Send(buyer.Email, $"Payment received for ticket {order.Reference}", new EmailContent
         {
             Greeting = $"Hi {buyer.Name},",
-            Heading = "Payment received. One last step",
+            Heading = "Payment received",
             Paragraphs =
             [
                 $"Thanks for paying for ticket {order.Reference} ({OrderService.Describe(order)}).",
-                "Before your first session, please sign the short coaching agreement on your ticket page. Type the name on the card or bank account you paid with. A coach is assigned once it's signed.",
+                order.IsCustom ? "We'll be in touch to plan your first session." : "Next, we'll assign your coach. We'll email you as soon as that's done.",
             ],
-            ButtonLabel = "Sign the agreement",
+            ButtonLabel = "View your ticket",
             ButtonUrl = TicketLink(order),
         });
     }
@@ -288,6 +381,25 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
                 ],
                 ButtonLabel = "Open Admin → Tickets",
                 ButtonUrl = $"{Site}/admin",
+            });
+    }
+
+    // a chargeback on a payment that isn't a ticket, such as a Matchmaking subscription: answered in Stripe
+    public async Task OtherDisputeOpened(string disputeId, string reason, decimal amount, DateTimeOffset? dueBy)
+    {
+        foreach (var (address, name) in await accounts.AdminContacts())
+            Send(address, "Chargeback on a payment that isn't a ticket", new EmailContent
+            {
+                Greeting = $"Hi {name},",
+                Heading = "Chargeback on a payment that isn't a ticket",
+                Paragraphs =
+                [
+                    $"A customer's bank opened a chargeback for {amount:0.00} USD (reason: {reason.Replace('_', ' ')}). It's most likely a Matchmaking subscription.",
+                    dueBy is { } d ? $"Evidence is due by {d.UtcDateTime:MMMM d, yyyy}." : "Answer it soon: Stripe gives a deadline for evidence.",
+                    $"Answer it in the Stripe dashboard under Disputes ({disputeId}). The member's requests and our replies are in Admin → Matchmaking.",
+                ],
+                ButtonLabel = "Open Admin → Matchmaking",
+                ButtonUrl = $"{Site}/admin?tab=matchmaking",
             });
     }
 

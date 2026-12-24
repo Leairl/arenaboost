@@ -2,30 +2,27 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ArenaBoost.Server.Models;
 
-// the coaching agreement as the customer sees it on their ticket page
+// the coaching agreement as the customer sees it on the payment page
 public class AgreementDto
 {
     public string Version { get; set; } = "";
     // the text they'd sign now, or the text they signed
     public string Text { get; set; } = "";
-    // the agreement can be signed: the ticket is paid and not cancelled
-    public bool CanSign { get; set; }
-    // the cardholder name as initials and stars ("J*** S****"), when Stripe recorded one
-    public string? BillingNameHint { get; set; }
     public string? SignedName { get; set; }
     public DateTimeOffset? SignedAt { get; set; }
     public string? TextSha256 { get; set; }
 }
 
-public class SignAgreementRequest
+// what someone is about to order, to show them the agreement they'd sign with the payment
+public class AgreementPreviewRequest
 {
-    public Guid TrackingCode { get; set; }
+    public long ServiceId { get; set; }
 
-    [Required, StringLength(200, MinimumLength = 2)]
-    public string FullName { get; set; } = "";
+    [Range(1, 50)]
+    public int Hours { get; set; }
 
-    // the "I have read and agree" box
-    public bool Agree { get; set; }
+    [StringLength(300)]
+    public string? CharacterUrl { get; set; }
 }
 
 // the signed agreement with its audit details, for admins
@@ -49,6 +46,10 @@ public class TicketSessionDto
     public DateTimeOffset HeldAt { get; set; }
     public int Minutes { get; set; }
     public string Summary { get; set; } = "";
+    // proof that it took place
+    public string? VodUrl { get; set; }
+    public string? DiscordUrl { get; set; }
+    public string? DiscordLog { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
     public DateTimeOffset? QuestionedAt { get; set; }
@@ -67,6 +68,19 @@ public class LogSessionRequest
 
     [Required, StringLength(1000, MinimumLength = 10)]
     public string Summary { get; set; } = "";
+
+    // proof that it took place; at least one of these three is needed
+    // a recording, such as a YouTube or Twitch link
+    [StringLength(500)]
+    public string? VodUrl { get; set; }
+
+    // a link to the session's message or channel on Discord
+    [StringLength(500)]
+    public string? DiscordUrl { get; set; }
+
+    // the chat or call log, pasted from Discord
+    [StringLength(8000)]
+    public string? DiscordLog { get; set; }
 }
 
 // the customer confirms a logged session, or says it didn't happen as logged

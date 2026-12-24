@@ -11,6 +11,12 @@ public class AppUser : IdentityUser<long>
     // advertisers share /signup?ref=<code>; buyers who sign up through it are credited to them
     public string? ReferralCode { get; set; }
     public long? ReferredById { get; set; }
+    // their Stripe Express account, for payouts, and what Stripe last said about it (account.updated)
+    public string? StripeAccountId { get; set; }
+    public bool StripeDetailsSubmitted { get; set; }
+    public bool StripePayoutsEnabled { get; set; }
+    public bool StripeTransfersActive { get; set; }
+    public bool PayoutsReady => StripeAccountId is not null && StripePayoutsEnabled && StripeTransfersActive;
     public DateTimeOffset CreatedAt { get; set; }
     // set when the person deleted their account: their details are wiped and they can't sign in,
     // but the row stays because tickets and payments still point at it

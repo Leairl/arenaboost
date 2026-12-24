@@ -25,6 +25,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketAgreement> TicketAgreements => Set<TicketAgreement>();
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
     public DbSet<TicketSession> TicketSessions => Set<TicketSession>();
+    public DbSet<TicketCoachPayout> TicketCoachPayouts => Set<TicketCoachPayout>();
+    public DbSet<TicketPayout> TicketPayouts => Set<TicketPayout>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -38,6 +40,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.DiscordId).HasMaxLength(64);
             e.Property(x => x.ReferralCode).HasMaxLength(16);
             e.HasIndex(x => x.ReferralCode).IsUnique();
+            e.Property(x => x.StripeAccountId).HasMaxLength(64);
+            e.HasIndex(x => x.StripeAccountId).IsUnique();
+            e.Ignore(x => x.PayoutsReady);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReferredById).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<AppRole>(e =>
@@ -113,19 +118,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.HasIndex(x => new { x.IsActive, x.Game });
 
-            // sample catalog; replace with your real services. No Blitz for now.
+            // the starting catalog. Guaranteed-rating, pilot and title services (1-3, 6-8) are retired: they stay for old tickets.
             var seeded = new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero);
             e.HasData(
-                new BoostService { Id = 1, Game = "World of Warcraft", Name = "2v2 Guaranteed rating", Description = "We get you to the target rating in the 2v2 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2300, RatingBrackets = [new() { From = 0, To = 1400, PricePerPoint = 0.016m }, new() { From = 1400, To = 1600, PricePerPoint = 0.09m }, new() { From = 1600, To = 1800, PricePerPoint = 0.12m }, new() { From = 1800, To = 2000, PricePerPoint = 0.19m }, new() { From = 2000, To = 2100, PricePerPoint = 0.28m }, new() { From = 2100, To = 2200, PricePerPoint = 0.38m }, new() { From = 2200, To = 2300, PricePerPoint = 0.52m }], IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2300, RatingBrackets = [new() { From = 0, To = 1400, PricePerPoint = 0.02m }, new() { From = 1400, To = 1600, PricePerPoint = 0.10m, GuaranteedHours = 3 }, new() { From = 1600, To = 1800, PricePerPoint = 0.19m, GuaranteedHours = 5 }, new() { From = 1800, To = 2000, PricePerPoint = 0.33m, GuaranteedHours = 6 }, new() { From = 2000, To = 2100, PricePerPoint = 0.37m, GuaranteedHours = 7 }, new() { From = 2100, To = 2200, PricePerPoint = 0.55m, GuaranteedHours = 8 }, new() { From = 2200, To = 2300, PricePerPoint = 0.75m, GuaranteedHours = 9 }], IsActive = true, CreatedAt = seeded },
+                new BoostService { Id = 1, Game = "World of Warcraft", Name = "2v2 Guaranteed rating", Description = "We get you to the target rating in the 2v2 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2300, RatingBrackets = [new() { From = 0, To = 1400, PricePerPoint = 0.016m }, new() { From = 1400, To = 1600, PricePerPoint = 0.09m }, new() { From = 1600, To = 1800, PricePerPoint = 0.12m }, new() { From = 1800, To = 2000, PricePerPoint = 0.19m }, new() { From = 2000, To = 2100, PricePerPoint = 0.28m }, new() { From = 2100, To = 2200, PricePerPoint = 0.38m }, new() { From = 2200, To = 2300, PricePerPoint = 0.52m }], IsActive = false, CreatedAt = seeded },
+                new BoostService { Id = 2, Game = "World of Warcraft", Name = "3v3 Guaranteed rating", Description = "We get you to the target rating in the 3v3 bracket.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2300, RatingBrackets = [new() { From = 0, To = 1400, PricePerPoint = 0.02m }, new() { From = 1400, To = 1600, PricePerPoint = 0.10m, GuaranteedHours = 3 }, new() { From = 1600, To = 1800, PricePerPoint = 0.19m, GuaranteedHours = 5 }, new() { From = 1800, To = 2000, PricePerPoint = 0.33m, GuaranteedHours = 6 }, new() { From = 2000, To = 2100, PricePerPoint = 0.37m, GuaranteedHours = 7 }, new() { From = 2100, To = 2200, PricePerPoint = 0.55m, GuaranteedHours = 8 }, new() { From = 2200, To = 2300, PricePerPoint = 0.75m, GuaranteedHours = 9 }], IsActive = false, CreatedAt = seeded },
                 new BoostService { Id = 3, Game = "World of Warcraft", Name = "Solo Shuffle", Description = "Rating coaching in Solo Shuffle.", Kind = ServiceKind.GuaranteedRating, MinRating = 0, MaxRating = 2100, RatingBrackets = [new() { From = 0, To = 2100, PricePerPoint = 0.15m }], IsActive = false, CreatedAt = seeded },
-                new BoostService { Id = 4, Game = "World of Warcraft", Name = "2v2 Hourly", Description = "Play 2v2 with a coach, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2400, PricePerHour = 20m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Play 3v3 with coaches, paid by the hour.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded },
-                // pilots start hidden with no price: set the price in Admin → Services, then put them on sale
+                new BoostService { Id = 4, Game = "World of Warcraft", Name = "2v2 Hourly", Description = "Live 2v2 coaching by the hour. You play your own character with your coach in the group, and get instruction as you play. You pay for coaching time; no rating is promised.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2400, PricePerHour = 20m, IsActive = true, CreatedAt = seeded },
+                new BoostService { Id = 5, Game = "World of Warcraft", Name = "3v3 Hourly", Description = "Live 3v3 coaching by the hour. You play your own character with your coaches in the group, and get instruction as you play. You pay for coaching time; no rating is promised.", Kind = ServiceKind.Hourly, MinRating = 1400, MaxRating = 2700, PricePerHour = 25m, IsActive = true, CreatedAt = seeded },
                 new BoostService { Id = 6, Game = "World of Warcraft", Name = "Gladiator pilot", Description = "A coach plays on your account until you earn the Gladiator title this season. This is account sharing: our coaches connect through VPN services to keep your account as safe as possible.", Kind = ServiceKind.Pilot, FixedPrice = 0m, IsActive = false, CreatedAt = seeded },
                 new BoostService { Id = 7, Game = "World of Warcraft", Name = "Rank 1 pilot", Description = "A coach plays on your account until you earn a Rank 1 title, the top of the season's ladder. This is account sharing: our coaches connect through VPN services to keep your account as safe as possible.", Kind = ServiceKind.Pilot, FixedPrice = 0m, IsActive = false, CreatedAt = seeded },
-                new BoostService { Id = 8, Game = "World of Warcraft", Name = "Road to Gladiator", Description = "Earn Gladiator on your own account. You play 3v3 alongside our coaches: first to 2300 rating, then the 50 wins that finish it.", Kind = ServiceKind.Title, FixedPrice = 575.73m, IsActive = true, CreatedAt = seeded },
-                new BoostService { Id = 9, Game = "World of Warcraft", Name = "VOD review", Description = "Get in a call with a pro and go through your games together, one on one.", Kind = ServiceKind.VodReview, PricePerHour = 30m, IsActive = true, CreatedAt = seeded });
+                new BoostService { Id = 8, Game = "World of Warcraft", Name = "Road to Gladiator", Description = "Earn Gladiator on your own account. You play 3v3 alongside our coaches: first to 2300 rating, then the 50 wins that finish it.", Kind = ServiceKind.Title, FixedPrice = 575.73m, IsActive = false, CreatedAt = seeded },
+                new BoostService { Id = 9, Game = "World of Warcraft", Name = "VOD review", Description = "A one-on-one call where a coach goes through recordings of your games with you and explains what to work on. Paid by the hour; no rating is promised.", Kind = ServiceKind.VodReview, PricePerHour = 30m, IsActive = true, CreatedAt = seeded },
+                // what custom tickets point at; title, description and price are on the ticket
+                new BoostService { Id = BoostService.CustomId, Game = "World of Warcraft", Name = "Custom service", Description = "", Kind = ServiceKind.Custom, IsActive = true, CreatedAt = seeded });
         });
 
         b.Entity<Order>(e =>
@@ -138,6 +144,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.BuyerId).HasColumnName("buyer_id");
             e.Property(x => x.AdvertiserId).HasColumnName("advertiser_id");
             e.Property(x => x.BoosterId).HasColumnName("booster_id");
+            e.Property(x => x.CoachCount).HasColumnName("coach_count").HasDefaultValue(1);
+            e.Property(x => x.SecondCoachId).HasColumnName("second_coach_id");
             e.Property(x => x.CustomerName).HasColumnName("customer_name").HasMaxLength(80);
             e.Property(x => x.DiscordId).HasColumnName("discord_id").HasMaxLength(120);
             e.Property(x => x.CharacterUrl).HasColumnName("character_url").HasMaxLength(300);
@@ -145,6 +153,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.TargetRating).HasColumnName("target_rating");
             e.Property(x => x.Hours).HasColumnName("hours");
             e.Property(x => x.IsPilot).HasColumnName("is_pilot");
+            e.Property(x => x.CustomTitle).HasColumnName("custom_title").HasMaxLength(100);
+            e.Property(x => x.CustomDescription).HasColumnName("custom_description").HasMaxLength(500);
             e.Property(x => x.GuaranteedHours).HasColumnName("guaranteed_hours").HasPrecision(5, 1);
             e.Property(x => x.AccountSharingAcceptedAt).HasColumnName("account_sharing_accepted_at");
             e.Property(x => x.QuotedPrice).HasColumnName("quoted_price").HasPrecision(10, 2);
@@ -173,6 +183,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.DisputedAt).HasColumnName("disputed_at");
             e.Property(x => x.DisputeEvidenceDueBy).HasColumnName("dispute_evidence_due_by");
             e.Property(x => x.RefundedAmount).HasColumnName("refunded_amount").HasPrecision(10, 2);
+            e.Property(x => x.GrossCents).HasColumnName("gross_cents");
+            e.Property(x => x.StripeFeeCents).HasColumnName("stripe_fee_cents");
+            e.Property(x => x.NetCents).HasColumnName("net_cents");
+            e.Property(x => x.PayoutRefundedCents).HasColumnName("payout_refunded_cents");
+            e.Property(x => x.StripeChargeId).HasColumnName("stripe_charge_id").HasMaxLength(255);
+            e.Property(x => x.StripeTransferGroup).HasColumnName("stripe_transfer_group").HasMaxLength(255);
+            e.Property(x => x.CompletedAt).HasColumnName("completed_at");
             e.Property(x => x.RefundedAt).HasColumnName("refunded_at");
             e.Property(x => x.StripeRefundId).HasColumnName("stripe_refund_id").HasMaxLength(255);
             e.Property(x => x.RefundRequestStatus).HasColumnName("refund_request_status").HasConversion<string>().HasMaxLength(20);
@@ -185,6 +202,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.CoachFinishedAt).HasColumnName("coach_finished_at");
             e.Property(x => x.PolicyVersion).HasColumnName("policy_version").HasMaxLength(20);
             e.Property(x => x.PolicyAcceptedAt).HasColumnName("policy_accepted_at");
+            e.Property(x => x.RefundTermsAcceptedAt).HasColumnName("refund_terms_accepted_at");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(x => x.TrackingCode).IsUnique();
@@ -193,12 +211,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.BuyerId);
             e.HasIndex(x => x.AdvertiserId);
             e.HasIndex(x => x.BoosterId);
+            e.HasIndex(x => x.SecondCoachId);
             e.HasIndex(x => x.RefundRequestStatus);
             e.HasIndex(x => x.StripePaymentIntentId);
             e.HasOne<BoostService>().WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AdvertiserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BoosterId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.SecondCoachId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<TicketMessage>(e =>
@@ -306,6 +326,47 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.OrderId, x.HeldAt });
             e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CoachId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OtherCoachId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<TicketCoachPayout>(e =>
+        {
+            e.ToTable("ticket_coach_payouts");
+            e.HasKey(x => new { x.OrderId, x.CoachId });
+            e.Property(x => x.OrderId).HasColumnName("order_id");
+            e.Property(x => x.CoachId).HasColumnName("coach_id");
+            e.Property(x => x.Amount).HasPrecision(10, 2);
+            e.Property(x => x.RemovedAt).HasColumnName("removed_at");
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CoachId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<TicketPayout>(e =>
+        {
+            e.ToTable("ticket_payouts");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.OrderId).HasColumnName("order_id");
+            e.Property(x => x.RecipientId).HasColumnName("recipient_id");
+            e.Property(x => x.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Slot).HasColumnName("slot");
+            e.Property(x => x.AmountCents).HasColumnName("transfer_amount_cents");
+            e.Property(x => x.Status).HasColumnName("payout_status").HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.StripeTransferId).HasColumnName("stripe_transfer_id").HasMaxLength(255);
+            e.Property(x => x.KeyVersion).HasColumnName("key_version");
+            e.Property(x => x.Attempts).HasColumnName("attempts");
+            e.Property(x => x.ClaimedAt).HasColumnName("claimed_at");
+            e.Property(x => x.LastError).HasColumnName("last_error").HasMaxLength(500);
+            e.Property(x => x.PaidAt).HasColumnName("paid_at");
+            e.Property(x => x.SettledById).HasColumnName("settled_by_id");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            // nobody can have two payouts for the same place on a ticket
+            e.HasIndex(x => new { x.OrderId, x.RecipientId, x.Role, x.Slot }).IsUnique();
+            e.HasIndex(x => x.StripeTransferId).IsUnique();
+            e.HasIndex(x => new { x.Status, x.RecipientId });
+            // payment records: a ticket with payouts can't be deleted
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.RecipientId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 
@@ -348,7 +409,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             foreach (var p in b.Entity(type).Metadata.GetProperties())
             {
                 p.SetColumnName(SnakeCase(p.Name));
-                if (p.ClrType.IsEnum)
+                if ((Nullable.GetUnderlyingType(p.ClrType) ?? p.ClrType).IsEnum)
                 {
                     p.SetProviderClrType(typeof(string));
                     p.SetMaxLength(20);

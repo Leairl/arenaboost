@@ -58,6 +58,11 @@ public class TicketBoardController(
         Run<BoosterJobsDto>(async () =>
         {
             var me = await Me();
+            // delivery has to be on record first: it's what answers a chargeback. Someone else's ticket falls through to
+            // MarkFinishedByCoach, which refuses it without saying anything about it
+            if (await orders.FindByReference(request.Reference) is { Status: OrderStatus.InProgress, CoachFinishedAt: null } job
+                && job.HasCoach(me.Id) && !await evidence.HasSession(job.Id))
+                throw new OrderValidationException("Log at least one session, with proof, before you mark this ticket finished.");
             var order = await orders.MarkFinishedByCoach(request.Reference, me.Id);
             await evidence.Record(order.Id, TicketEventKinds.CoachFinished, "Marked the work finished", TicketEvidenceService.CoachRole, me.Id);
             return Ok(await Jobs(me.Id));
@@ -87,7 +92,7 @@ public class TicketBoardController(
 
     // a ticket that isn't the coach's looks the same as one that doesn't exist
     private async Task<Order> CoachOrder(string reference, long coachId) =>
-        await orders.FindByReference(reference) is { } o && o.BoosterId == coachId ? o : throw new OrderNotFoundException();
+        await orders.FindByReference(reference) is { } o && o.HasCoach(coachId) ? o : throw new OrderNotFoundException();
 
     [HttpGet("MyJobs")]
     [HasPermission(Permissions.TicketsViewAssigned)]
@@ -109,10 +114,10 @@ public class TicketBoardController(
     private async Task<BoosterJobsDto> Jobs(long coachId)
     {
         var withEarnings = await Can(Permissions.EarningsView);
-        var (jobs, earnings) = await orders.ListAssigned(coachId, withEarnings);
+        var (jobs, past, earnings) = await orders.ListAssigned(coachId, withEarnings);
         var unread = await messages.Unread(jobs.Select(j => j.Reference), coachId, TicketMessageService.ForCoaches);
         foreach (var j in jobs) j.UnreadMessages = unread.GetValueOrDefault(j.Reference);
-        return new BoosterJobsDto { Jobs = jobs, Earnings = withEarnings ? earnings : null };
+        return new BoosterJobsDto { Jobs = jobs, PastJobs = withEarnings ? past : null, Earnings = withEarnings ? earnings : null };
     }
 
     private async Task<bool> Can(string permission) => (await permissions.For(User)).Contains(permission);

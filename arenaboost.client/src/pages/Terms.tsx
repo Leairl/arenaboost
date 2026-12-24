@@ -13,31 +13,47 @@ export default function Terms() {
           must give accurate details and keep your password to yourself. You're responsible for what happens under your
           account.
         </p>
+        <p>
+          <strong>Live coaching is for North American (NA) accounts only.</strong> For now, sessions where a coach plays
+          with you (hourly coaching, and custom coaching that includes playing together) are only available for World of
+          Warcraft accounts in the North American (NA) region. By paying for one, you confirm that yours is an NA
+          account. If it isn't, we can't provide the sessions: we'll cancel the ticket and refund any part we haven't
+          delivered. VOD reviews booked on their own are open to every region.
+        </p>
+        <p>
+          <strong>Matchmaking is for North American (NA) accounts only</strong> too. By subscribing, you confirm that yours is
+          an NA account.
+        </p>
       </LegalSection>
 
       <LegalSection title="2. What we provide">
         <p>
-          ConquestCoaching connects players with approved coaches for World of Warcraft arena play, by the hour or for a
-          guaranteed rating. What each ticket includes, its price, how cancellations and refunds work, and the risks
-          involved are set out in our <Link to="/policy">service policy</Link>, which forms part of these terms. When you
+          ConquestCoaching connects players with approved coaches for World of Warcraft arena: live coaching by the hour,
+          where your coach (two coaches in 3v3) plays alongside you, and live reviews of your recorded games. We also sell Matchmaking, a monthly
+          subscription for finding partners. We don't promise a rating, title or reward. What each ticket includes, its price, and how cancellations and refunds
+          work are set out in our <Link to="/policy">service policy</Link>, which forms part of these terms. When you
           pay for a ticket, the ticket and the service policy are the agreement between you and us.
         </p>
       </LegalSection>
 
       <LegalSection title="3. Payments">
         <p>
-          Prices are shown before you pay and are charged in US dollars through Stripe. We don't see or store your card
-          details. Refunds follow the <Link to="/policy#refunds">service policy</Link> and go back to the card you paid with.
+          Prices are shown before you pay and are charged in US dollars (USD) through Stripe, which handles your payment
+          details over an encrypted connection and is certified to the card industry's security standard (PCI DSS). We don't
+          see or store your full card details. Matchmaking renews monthly until you cancel, and a month you've paid for isn't refundable. Refunds follow the <Link to="/policy#refunds">service policy</Link> and go back to the card or bank account you paid with.
         </p>
       </LegalSection>
 
-      <LegalSection title="4. Game accounts and risk">
+      <LegalSection id="game-accounts" title="4. Game accounts">
         <p>
-          ConquestCoaching isn't affiliated with or endorsed by Blizzard Entertainment. Buying third-party services for a
-          game can break the game's terms, and Blizzard may act against an account, up to a ban. You choose to use the
-          service knowing this; read <Link to="/policy#risks">Know the risks</Link> first. Account sharing is optional:
-          if you choose it, you accept the extra risk that comes with it, give your login only to your coach, and should
-          change your password once the service is finished.
+          ConquestCoaching is independent and isn't affiliated with, endorsed by or sponsored by Blizzard Entertainment.
+          Blizzard sets and enforces its own rules for World of Warcraft accounts. You're responsible for reading and
+          following them, and we don't control and can't predict the decisions Blizzard makes about an account.
+        </p>
+        <p>
+          You play on your own account in every session. Our coaches never log in to it, and you must not give your login
+          to them or to anyone who says they're from ConquestCoaching. See
+          also <Link to="/policy#account-safety">Independent coaching & account safety</Link>.
         </p>
       </LegalSection>
 
@@ -74,7 +90,8 @@ export default function Terms() {
       </LegalSection>
 
       <LegalSection title="9. Contact">
-        <p>Questions about these terms: {b.contactEmail}, or message us on any ticket.</p>
+        <p>{b.legalName}, {b.location}.</p>
+        <p>Questions about these terms: <a href={`mailto:${b.contactEmail}`}>{b.contactEmail}</a>, or message us on any ticket.</p>
       </LegalSection>
     </LegalPage>
   );
