@@ -35,6 +35,17 @@ public class SeoTests(AppFactory app)
         Assert.Contains("\"@type\":\"Organization\"", home);
     }
 
+    // Bing reads the HTML without running the app and reports pages with no <h1>
+    [Fact]
+    public void Public_pages_come_with_one_heading_and_private_ones_stay_empty()
+    {
+        foreach (var path in SeoPages.SitemapPaths)
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(SeoPages.Render(Index, path, Origin).Html, "<h1[ >]"));
+        Assert.Contains(">Master the arena</h1>", SeoPages.Render(Index, "/", Origin).Html);
+        foreach (var path in new[] { "/signin", "/track/abc", "/nope" })
+            Assert.Contains("<div id=\"root\"></div>", SeoPages.Render(Index, path, Origin).Html);
+    }
+
     // only what the site sells: coaching, VOD reviews and Matchmaking
     [Fact]
     public void No_page_mentions_boosting_guaranteed_ratings_or_pilots()
