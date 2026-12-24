@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Button, Callout, Container, Flex, Grid, Text } from "@radix-ui/themes";
+import { Callout, Container, Text } from "@radix-ui/themes";
 import type { BoostService, ReviewSummaryDto } from "../clients/ArenaBoost";
 import { catalogClient, errorMessage, reviewClient } from "../api";
 import ServicePlans from "../components/ServicePlans";
 import ReviewShowcase from "../components/ReviewShowcase";
 import { useMatchmakingPrice } from "../matchmaking";
-import HeroCarousel from "../components/HeroCarousel";
+import ArenaHero from "../components/ArenaHero";
 import MeetTheElite from "../components/MeetTheElite";
-import "../components/hero-arena.css";
+import { business } from "../legal/business";
+import "./home.css";
 
 const steps = [
   { title: "Pick a service", text: "Live coaching or a VOD review." },
@@ -42,35 +43,7 @@ export default function Home() {
 
   return (
     <>
-      <HeroCarousel slides={[
-        {
-          id: "arena",
-          label: "Arena coaching",
-          content: (
-            <>
-              <Container size="4" px="4" className="relative">
-                <div className="pt-24 pb-28 md:pt-36 md:pb-40 max-w-3xl">
-                  <div className="eyebrow mb-4" style={{ color: "#ffd36b" }}>World of Warcraft arena coaching</div>
-                  <h1 className="arena-title display text-6xl md:text-8xl lg:text-9xl text-white">
-                    Master the <span className="arena-gold arena-gold-shine">arena</span>
-                  </h1>
-                  <Text as="p" size="4" mt="5" className="max-w-xl text-white/80">
-                    Live 2v2 and 3v3 coaching with experienced competitors.
-                  </Text>
-                  <Flex gap="3" mt="7" wrap="wrap">
-                    <Button asChild size="4" className="arena-cta"><a href="#services">See services</a></Button>
-                    <Button asChild size="4" variant="surface" color="gray" highContrast><Link to="/track">Track a ticket</Link></Button>
-                  </Flex>
-                  <div className="mt-8 flex flex-wrap gap-2">
-                    <span className="arena-chip">Coached by AWC competitors</span>
-                    <span className="arena-chip"><strong>100+</strong> clients coached</span>
-                  </div>
-                </div>
-              </Container>
-            </>
-          ),
-        },
-      ]} />
+      <ArenaHero />
 
       <section id="services" className="section scroll-mt-16">
         <Container size="4" px="4">
@@ -85,7 +58,7 @@ export default function Home() {
       <MeetTheElite />
 
       {!!reviews?.count && (
-        <section id="reviews" className="section border-t border-white/10 scroll-mt-16">
+        <section id="reviews" className="section scroll-mt-16">
           <Container size="4" px="4">
             <SectionTitle eyebrow="Reviews" title="What our customers say" />
             <ReviewShowcase summary={reviews} />
@@ -93,58 +66,63 @@ export default function Home() {
         </section>
       )}
 
-      <section className="section border-y border-white/10 bg-[#0c0d13]">
-        <Container size="4" px="4">
-          <SectionTitle eyebrow="How it works" title="Four simple steps" />
-          <Grid columns={{ initial: "1", sm: "2", md: "4" }} gap="4">
+      <section className="hp hp-how">
+        <div className="hp-wrap">
+          <p className="hp-eye">How it works</p>
+          <h2>Four simple steps</h2>
+          <ol className="hp-steps">
             {steps.map((s, i) => (
-              <div key={s.title} className="panel p-6">
-                <div className="display text-5xl" style={{ color: "var(--accent-11)" }}>{String(i + 1).padStart(2, "0")}</div>
-                <Text as="div" size="4" weight="bold" mt="3">{s.title}</Text>
-                <Text as="p" size="2" color="gray" mt="2">{s.text}</Text>
-              </div>
+              <li key={s.title}>
+                <span className="hp-num">{String(i + 1).padStart(2, "0")}</span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
             ))}
-          </Grid>
-        </Container>
+          </ol>
+        </div>
       </section>
 
-      <section className="section">
-        <Container size="3" px="4">
-          <SectionTitle eyebrow="FAQ" title="Questions, answered" center />
-          <div className="flex flex-col gap-3">
-            {faqs.map((f) => (
-              <details key={f.q} className="panel group px-5 py-4 open:border-white/20">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
-                  {f.q}
-                  <span className="text-xl leading-none text-white/50 transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <Text as="p" size="2" color="gray" mt="3">{f.a}</Text>
+      <section className="hp hp-faq">
+        <div className="hp-wrap hp-faqgrid">
+          <div>
+            <p className="hp-eye">FAQ</p>
+            <h2>Questions, answered</h2>
+            <p className="hp-help">Something else on your mind? Write to us.</p>
+            <a className="hp-mail" href={`mailto:${business.contactEmail}`}>{business.contactEmail}</a>
+          </div>
+          <div className="hp-rows">
+            {faqs.map((f, i) => (
+              <details key={f.q} open={i === 0}>
+                <summary>{f.q}<i aria-hidden="true" /></summary>
+                <p>{f.a}</p>
               </details>
             ))}
           </div>
-        </Container>
+        </div>
       </section>
 
-      <section className="hero-bg border-t border-white/10">
-        <Container size="4" px="4" className="relative">
-          <Flex direction={{ initial: "column", md: "row" }} align={{ md: "center" }} justify="between" gap="5" py="9">
-            <div>
-              <h2 className="display text-4xl md:text-5xl text-white">Ready to play with a coach?</h2>
+      <section className="hp hp-end">
+        <div className="hp-wrap">
+          <div className="hp-panel">
+            <div className="hp-art" aria-hidden="true" />
+            <div className="hp-endcopy">
+              <h2>Ready to play with a coach?</h2>
+              <p>Live 2v2 and 3v3 on NA. VOD reviews in every region.</p>
+              <div className="hp-cta">
+                <Link className="hp-btn hp-gold" to="/order">Get coached</Link>
+                <Link className="hp-btn hp-ghost" to="/apply/coach">Become a coach</Link>
+              </div>
             </div>
-            <Flex gap="3">
-              <Button asChild size="4"><Link to="/order">Get coached</Link></Button>
-              <Button asChild size="4" variant="soft" color="gray"><Link to="/apply/coach">Become a coach</Link></Button>
-            </Flex>
-          </Flex>
-        </Container>
+          </div>
+        </div>
       </section>
     </>
   );
 }
 
-function SectionTitle({ eyebrow, title, center }: { eyebrow: string; title: string; center?: boolean }) {
+function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
-    <div className={center ? "mb-10 text-center" : "mb-10"}>
+    <div className="mb-10">
       <div className="eyebrow mb-2">{eyebrow}</div>
       <h2 className="display text-4xl md:text-5xl text-white">{title}</h2>
     </div>

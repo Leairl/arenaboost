@@ -19,7 +19,7 @@ public static partial class SeoPages
     // the pages search engines should list; also the sitemap
     private static readonly Dictionary<string, Page> Public = new()
     {
-        ["/"] = new("WoW Arena Coaching for 2v2 & 3v3 | ConquestCoaching", "Master the arena",
+        ["/"] = new("WoW Arena Coaching for 2v2 & 3v3 | ConquestCoaching", "Coaching for serious players",
             "Live 2v2 and 3v3 World of Warcraft arena coaching with AWC competitors and Rank 1 players. " +
             "Book by the hour, or get a one-on-one review of your games."),
         ["/matchmaking"] = new("WoW Arena Matchmaking: 2v2 & 3v3 Partners | ConquestCoaching", "Matchmaking",
