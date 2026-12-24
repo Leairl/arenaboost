@@ -192,7 +192,6 @@ export default function MeetTheElite() {
             <h2 id="mte-heading" className="mte-h">Meet the elite</h2>
             <p className="mte-lede">
               Every lead coach has competed in the Arena World Championship and holds multiple Rank 1 titles.
-              They bring that experience to how we coach.
             </p>
           </div>
           <div className="mte-totals">

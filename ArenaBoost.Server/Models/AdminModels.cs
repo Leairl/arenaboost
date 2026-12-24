@@ -29,6 +29,13 @@ public class ServiceInput
     [Range(0, 10000)]
     public decimal PricePerHour { get; set; }
 
+    // hourly services: the price from this rating up; leave both empty for one price
+    [Range(1, 10000)]
+    public int? HighRating { get; set; }
+
+    [Range(0.01, 10000)]
+    public decimal? HighRatingPricePerHour { get; set; }
+
     // pilot and title services: the whole price
     [Range(0, 100000)]
     public decimal FixedPrice { get; set; }

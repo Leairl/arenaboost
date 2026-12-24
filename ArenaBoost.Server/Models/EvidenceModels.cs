@@ -21,6 +21,10 @@ public class AgreementPreviewRequest
     [Range(1, 50)]
     public int Hours { get; set; }
 
+    // sets the price the agreement states
+    [Range(0, 10000)]
+    public int? CurrentRating { get; set; }
+
     [StringLength(300)]
     public string? CharacterUrl { get; set; }
 }

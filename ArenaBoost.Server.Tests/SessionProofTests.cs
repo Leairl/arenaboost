@@ -28,6 +28,7 @@ public class SessionProofTests(AppFactory app)
         {
             ServiceId = service.Id,
             Hours = 2,
+            CurrentRating = 1800,
             DiscordId = "buyer",
             CharacterUrl = "https://worldofwarcraft.blizzard.com/en-us/character/us/stormrage/brannoc",
         }, TestPlayer.Json));

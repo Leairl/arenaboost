@@ -21,7 +21,7 @@ const unitPrice = (s: BoostService) =>
 const perPoint = (n: number | undefined) => `$${n ?? 0}`;
 const priceText = (s: BoostService) => {
   if (s.kind === "Custom") return "set on each ticket";
-  if (sellable(s)) return `${formatPrice(s.pricePerHour)} / hour`;
+  if (sellable(s)) return `${formatPrice(s.pricePerHour)} / hour` + (s.highRating != null ? `, ${formatPrice(s.highRatingPricePerHour)} from ${s.highRating}` : "");
   if (fixedPriced(s.kind)) return s.fixedPrice ? `${formatPrice(s.fixedPrice)} fixed` : "not priced yet";
   const rates = (s.ratingBrackets ?? []).map((b) => b.pricePerPoint ?? 0);
   return `${perPoint(Math.min(...rates))}–${perPoint(Math.max(...rates))} / point, ${formatPrice(unitPrice(s))} for ${s.minRating}–${s.maxRating}`;
@@ -29,7 +29,7 @@ const priceText = (s: BoostService) => {
 
 const blank: ServiceInput = {
   game: "World of Warcraft", name: "", description: "", kind: "Hourly", minRating: 0, maxRating: 2400,
-  ratingBrackets: [], pricePerHour: 20, fixedPrice: 0, isActive: true,
+  ratingBrackets: [], pricePerHour: 25, fixedPrice: 0, isActive: true,
 };
 
 export default function AdminServices() {
@@ -150,6 +150,7 @@ export default function AdminServices() {
 const toInput = (s: BoostService): ServiceInput => ({
   game: s.game ?? "", name: s.name ?? "", description: s.description ?? "",
   kind: s.kind ?? "Hourly", pricePerHour: s.pricePerHour ?? 0,
+  highRating: s.highRating, highRatingPricePerHour: s.highRatingPricePerHour,
   minRating: s.minRating ?? 0, maxRating: s.maxRating ?? 0,
   ratingBrackets: (s.ratingBrackets ?? []).map((b) => ({ ...b })), fixedPrice: s.fixedPrice ?? 0, isActive: !!s.isActive,
 });
@@ -221,6 +222,21 @@ function ServiceForm({ service, onSaved }: { service: BoostService | null; onSav
           <TextField.Root type="number" min={0} step="0.01" value={form.pricePerHour}
             onChange={(e) => set({ pricePerHour: Number(e.target.value) })} required />
         </label>
+        {form.kind === "Hourly" && <div className="flex flex-col gap-1">
+          <Flex gap="3">
+            <label className="flex flex-col gap-1 flex-1">
+              <Text size="2" weight="medium">Higher price from rating</Text>
+              <TextField.Root type="number" min={1} max={10000} value={form.highRating ?? ""}
+                onChange={(e) => set({ highRating: e.target.value === "" ? undefined : Number(e.target.value) })} />
+            </label>
+            <label className="flex flex-col gap-1 flex-1">
+              <Text size="2" weight="medium">Higher price per hour (USD)</Text>
+              <TextField.Root type="number" min={0.01} step="0.01" value={form.highRatingPricePerHour ?? ""}
+                onChange={(e) => set({ highRatingPricePerHour: e.target.value === "" ? undefined : Number(e.target.value) })} />
+            </label>
+          </Flex>
+          <Text size="1" color="gray">Customers at this rating or above pay the higher price. Leave both empty for one price.</Text>
+        </div>}
         <Text as="label" size="2">
           <Flex gap="2" align="center">
             <Switch checked={form.isActive} onCheckedChange={(v) => set({ isActive: v })} />

@@ -34,6 +34,7 @@ public class ChangeCoachTests(AppFactory app)
         {
             ServiceId = service.Id,
             Hours = 2,
+            CurrentRating = 1800,
             DiscordId = "buyer",
             CharacterUrl = "https://worldofwarcraft.blizzard.com/en-us/character/us/stormrage/brannoc",
         }, TestPlayer.Json));
@@ -123,41 +124,41 @@ public class ChangeCoachTests(AppFactory app)
     [Fact]
     public async Task A_replaced_coach_is_paid_for_the_hours_they_did()
     {
-        // 2 hours of 2v2 at $20: $40, less the 15% the test site keeps, is $34 for the coach
+        // 2 hours of 2v2 at $25: $50, less the 15% the test site keeps, is $42.50 for the coach
         var (admin, coaches, ticket) = await TakenTicket();
         await TestPlayer.Read<TicketSessionsDto>(await Log(coaches[0], ticket, 30, 2));
         var before = await Jobs(coaches[0]);
-        Assert.Equal(34m, before.Earnings!.Pending);
+        Assert.Equal(42.50m, before.Earnings!.Pending);
 
         var open = await TestPlayer.Read<AdminOrderDto>(await Remove(admin, ticket.TrackingCode, coaches[0]));
         var former = Assert.Single(open.FormerCoaches);
-        Assert.Equal((30, 8.50m), (former.Minutes, former.Amount));
+        Assert.Equal((30, 10.62m), (former.Minutes, former.Amount));
 
         var after = await Jobs(coaches[0]);
         Assert.Empty(after.Jobs);
-        Assert.Equal((8.50m, 0m), (after.Earnings!.Earned, after.Earnings.Pending));
-        Assert.Equal(8.50m, Assert.Single(after.PastJobs!).Amount);
+        Assert.Equal((10.62m, 0m), (after.Earnings!.Earned, after.Earnings.Pending));
+        Assert.Equal(10.62m, Assert.Single(after.PastJobs!).Amount);
 
         var board = await TestPlayer.Read<List<BoardTicketDto>>(await coaches[1].Http.GetAsync("/api/TicketBoard/Open"));
         var listed = board.Single(t => t.Reference == ticket.Reference);
-        Assert.Equal((25.50m, 30), (listed.Earning, listed.MinutesHeld));
+        Assert.Equal((31.88m, 30), (listed.Earning, listed.MinutesHeld));
         await Decide(admin, await RequestId(coaches[1], ticket), true);
-        Assert.Equal(25.50m, (await Jobs(coaches[1])).Earnings!.Pending);
+        Assert.Equal(31.88m, (await Jobs(coaches[1])).Earnings!.Pending);
     }
 
     [Fact]
     public async Task Threes_takes_two_coaches_who_split_the_share()
     {
-        // 2 hours of 3v3 at $25: $50, less 15%, is $42.50 for the two of them
+        // 2 hours of 3v3 at $50: $100, less 15%, is $85 for the two of them
         var (admin, coaches, ticket) = await TakenTicket("3v3 Hourly");
         var first = await Jobs(coaches[0]);
         Assert.Equal(OrderStatus.Open, first.Jobs.Single().Status);
-        Assert.Equal(21.25m, first.Earnings!.Pending);
+        Assert.Equal(42.50m, first.Earnings!.Pending);
 
         // the second request is still waiting, and approving it starts the ticket
         var full = await Decide(admin, await RequestId(coaches[1], ticket), true);
         Assert.Equal(OrderStatus.InProgress, full.Status);
-        Assert.Equal([21.25m, 21.25m], full.Coaches.Select(c => c.Share));
+        Assert.Equal([42.50m, 42.50m], full.Coaches.Select(c => c.Share));
 
         // one log covers both, and can't be entered twice
         var sessions = await TestPlayer.Read<TicketSessionsDto>(await Log(coaches[0], ticket, 60, 2));
@@ -167,8 +168,8 @@ public class ChangeCoachTests(AppFactory app)
         // the second coach leaves halfway with half of their half; the first one's is untouched
         var open = await TestPlayer.Read<AdminOrderDto>(await Remove(admin, ticket.TrackingCode, coaches[1]));
         Assert.Equal(OrderStatus.Open, open.Status);
-        Assert.Equal(10.62m, Assert.Single(open.FormerCoaches).Amount);
-        Assert.Equal((coaches[0].Name, 21.25m), (Assert.Single(open.Coaches).Name, open.Coaches[0].Share));
+        Assert.Equal(21.25m, Assert.Single(open.FormerCoaches).Amount);
+        Assert.Equal((coaches[0].Name, 42.50m), (Assert.Single(open.Coaches).Name, open.Coaches[0].Share));
 
         // a third takes the empty place and gets the rest
         var last = await Admin();
@@ -176,7 +177,7 @@ public class ChangeCoachTests(AppFactory app)
             new RequestTicketRequest { Reference = ticket.Reference }, TestPlayer.Json));
         var again = await Decide(admin, await RequestId(last, ticket), true);
         Assert.Equal(OrderStatus.InProgress, again.Status);
-        Assert.Equal(10.63m, again.Coaches.Single(c => c.Name == last.Name).Share);
+        Assert.Equal(21.25m, again.Coaches.Single(c => c.Name == last.Name).Share);
     }
 
     // no site cut, as the site runs: 50% each, or 45% each when an advertiser takes 10%

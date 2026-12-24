@@ -14,16 +14,16 @@ public class PaymentAgreementTests(AppFactory app)
 {
     private const string Character = "https://worldofwarcraft.blizzard.com/en-us/character/us/stormrage/brannoc";
 
-    private async Task<(OrderStatusDto Ticket, AgreementDto Shown)> Placed()
+    private async Task<(OrderStatusDto Ticket, AgreementDto Shown)> Placed(int rating = 1800)
     {
         var buyer = await TestPlayer.Create(app);
         long serviceId;
         using (var scope = app.Services.CreateScope())
             serviceId = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Services.Where(s => s.Name == "2v2 Hourly").Select(s => s.Id).SingleAsync();
         var shown = await TestPlayer.Read<AgreementDto>(await buyer.Http.PostAsJsonAsync("/api/Order/PreviewAgreement",
-            new AgreementPreviewRequest { ServiceId = serviceId, Hours = 2, CharacterUrl = Character }, TestPlayer.Json));
+            new AgreementPreviewRequest { ServiceId = serviceId, Hours = 2, CurrentRating = rating, CharacterUrl = Character }, TestPlayer.Json));
         var ticket = await TestPlayer.Read<OrderStatusDto>(await buyer.Http.PostAsJsonAsync("/api/Order/Place",
-            new PlaceOrderRequest { ServiceId = serviceId, Hours = 2, DiscordId = "buyer", CharacterUrl = Character }, TestPlayer.Json));
+            new PlaceOrderRequest { ServiceId = serviceId, Hours = 2, CurrentRating = rating, DiscordId = "buyer", CharacterUrl = Character }, TestPlayer.Json));
         return (ticket, shown);
     }
 
@@ -52,11 +52,13 @@ public class PaymentAgreementTests(AppFactory app)
     private async Task<AgreementDto> Agreement(Guid code) =>
         await TestPlayer.Read<AgreementDto>(await app.CreateClient().GetAsync($"/api/Order/Agreement?trackingCode={code}"));
 
-    [Fact]
-    public async Task What_was_shown_before_ordering_is_what_gets_signed()
+    [Theory]
+    [InlineData(1800, "50.00")]
+    [InlineData(2300, "60.00")]
+    public async Task What_was_shown_before_ordering_is_what_gets_signed(int rating, string price)
     {
-        var (ticket, shown) = await Placed();
-        Assert.Contains("40.00 USD, charged once", shown.Text);
+        var (ticket, shown) = await Placed(rating);
+        Assert.Contains($"{price} USD, charged once", shown.Text);
         Assert.Contains(Character, shown.Text);
         // the ticket page of an unpaid ticket shows the same text
         Assert.Equal(shown.TextSha256, (await Agreement(ticket.TrackingCode)).TextSha256);

@@ -58,6 +58,7 @@ public class OrderService(
         var (order, _) = await Build(new PlaceOrderRequest
         {
             ServiceId = request.ServiceId, Hours = request.Hours, CharacterUrl = hasLink ? link!.ToString() : "https://example.com",
+            CurrentRating = request.CurrentRating,
         }, buyer.DisplayName, buyer.Id, advertiserId: null);
         if (!hasLink) order.CharacterUrl = "";
         return order;
@@ -662,7 +663,9 @@ public class OrderService(
 
         // Hourly and VodReview are the only kinds customers can order, both paid by the hour
         if (request.Hours is not { } hours) throw new OrderValidationException("Choose how many hours.");
-        var price = hours * service.PricePerHour;
+        if (service.HighRating is not null && request.CurrentRating is null)
+            throw new OrderValidationException("Enter your current rating. If you don't have one yet, enter 0.");
+        var price = hours * service.HourPriceAt(request.CurrentRating ?? 0);
         price = Math.Round(price, 2);
 
         // returning customers pay less; everyone's earnings come from what is actually paid
@@ -684,7 +687,7 @@ public class OrderService(
             CustomerName = customerName.Trim(),
             DiscordId = request.DiscordId.Trim(),
             CharacterUrl = characterUrl,
-            CurrentRating = request.CurrentRating,
+            CurrentRating = request.CurrentRating ?? 0,
             Hours = hours,
             ListPrice = listPrice,
             DiscountPercent = discountPercent,

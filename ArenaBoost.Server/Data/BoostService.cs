@@ -43,8 +43,15 @@ public class BoostService
     public List<RatingBracket> RatingBrackets { get; set; } = [];
     // used by Hourly and VodReview services
     public decimal PricePerHour { get; set; }
+    // Hourly: customers whose rating is HighRating or more pay HighRatingPricePerHour instead; both null for one price
+    public int? HighRating { get; set; }
+    public decimal? HighRatingPricePerHour { get; set; }
     // used by Pilot and Title services: the whole price
     public decimal FixedPrice { get; set; }
     public bool IsActive { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    // what an hour costs a customer at this rating
+    public decimal HourPriceAt(int rating) =>
+        HighRating is { } from && HighRatingPricePerHour is { } high && rating >= from ? high : PricePerHour;
 }

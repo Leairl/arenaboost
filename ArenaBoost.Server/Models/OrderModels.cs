@@ -11,8 +11,9 @@ public class PlaceOrderRequest
     [Range(1, 50)]
     public int? Hours { get; set; }
 
+    // required for hourly services priced by rating; 0 for a player without one
     [Range(0, 10000)]
-    public int CurrentRating { get; set; }
+    public int? CurrentRating { get; set; }
 
     // so admins can add the customer to a Discord group with the coach
     [Required, StringLength(120, MinimumLength = 2)]

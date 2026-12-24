@@ -48,7 +48,7 @@ public class RatingPricingTests(AppFactory app)
     public async Task Hourly_coaching_and_VOD_reviews_are_paid_by_the_hour()
     {
         var buyer = await TestPlayer.Create(app);
-        Assert.Equal(40.00m, (await TestPlayer.Read<OrderStatusDto>(await Place(buyer, 4, 2))).QuotedPrice);
+        Assert.Equal(50.00m, (await TestPlayer.Read<OrderStatusDto>(await Place(buyer, 4, 2, 1800))).QuotedPrice);
 
         var vod = await TestPlayer.Read<OrderStatusDto>(await Place(buyer, 9, 2));
         Assert.Equal(60.00m, vod.QuotedPrice);
@@ -56,10 +56,32 @@ public class RatingPricingTests(AppFactory app)
         Assert.Equal(HttpStatusCode.BadRequest, (await Place(buyer, 9, null)).StatusCode);
     }
 
-    private static Task<HttpResponseMessage> Place(TestPlayer buyer, long serviceId, int? hours) =>
+    [Theory]
+    [InlineData(4, 0, 50)]
+    [InlineData(4, 2299, 50)]
+    [InlineData(4, 2300, 60)]
+    [InlineData(5, 2299, 100)]
+    [InlineData(5, 2300, 120)]
+    [InlineData(5, 2900, 120)]
+    public async Task Hourly_coaching_costs_more_from_2300(long serviceId, int rating, decimal price)
+    {
+        var buyer = await TestPlayer.Create(app);
+        var ticket = await TestPlayer.Read<OrderStatusDto>(await Place(buyer, serviceId, 2, rating));
+        Assert.Equal((price, rating), (ticket.QuotedPrice, ticket.CurrentRating));
+    }
+
+    [Fact]
+    public async Task Hourly_coaching_needs_a_rating()
+    {
+        var refused = await Place(await TestPlayer.Create(app), 4, 2);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("current rating", await refused.Content.ReadAsStringAsync());
+    }
+
+    private static Task<HttpResponseMessage> Place(TestPlayer buyer, long serviceId, int? hours, int? rating = null) =>
         buyer.Http.PostAsJsonAsync("/api/Order/Place", new PlaceOrderRequest
         {
-            ServiceId = serviceId, Hours = hours,
+            ServiceId = serviceId, Hours = hours, CurrentRating = rating,
             DiscordId = "pricing#1", CharacterUrl = "https://worldofwarcraft.blizzard.com/character/us/a/b",
         }, TestPlayer.Json);
 
