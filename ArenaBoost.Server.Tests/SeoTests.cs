@@ -41,7 +41,7 @@ public class SeoTests(AppFactory app)
     {
         foreach (var path in SeoPages.SitemapPaths)
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(SeoPages.Render(Index, path, Origin).Html, "<h1[ >]"));
-        Assert.Contains(">Master the arena</h1>", SeoPages.Render(Index, "/", Origin).Html);
+        Assert.Contains(">Coaching for serious players</h1>", SeoPages.Render(Index, "/", Origin).Html);
         foreach (var path in new[] { "/signin", "/track/abc", "/nope" })
             Assert.Contains("<div id=\"root\"></div>", SeoPages.Render(Index, path, Origin).Html);
     }

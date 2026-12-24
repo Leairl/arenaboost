@@ -7,7 +7,7 @@ import "./meet-the-elite.css";
  * until they're filled in (see the TODOs).
  */
 
-// a stat or sentence still waiting for a real value, such as "[0]"
+// a stat still waiting for a real value, such as "[0]"
 const isPlaceholder = (s: string) => /\[[^\]]*\]/.test(s);
 
 type Stat = { value: string; label: string; accent?: boolean };
@@ -16,50 +16,32 @@ type Coach = {
   name: string;
   role: string;
   accent: string;
-  badge: { text: string; bg: string; border: string };
-  highlight: { strong: string; rest: string; bg: string; border: string; text: string };
+  highlight: { strong: string; rest: string };
   stats: Stat[];
-  bio: string;
 };
 
 const coaches: Record<"dopamine" | "awaken", Coach> = {
   dopamine: {
     name: "Dopamine",
     role: "Mage specialist · NA · English",
-    accent: "#3FC7EB",
-    badge: { text: "#9FDDF0", bg: "#10283A", border: "#22506A" },
-    highlight: {
-      strong: "5th place",
-      rest: "AWC 2022 NA Circuit with Novus",
-      bg: "#12202C",
-      border: "#22506A",
-      text: "#D4E6F0",
-    },
+    accent: "#3fc7eb",
+    highlight: { strong: "5th place", rest: "AWC 2022 NA Circuit with Novus" },
     stats: [
       { value: "10×", label: "Rank 1 titles", accent: true },
       { value: "3516", label: "Peak rating" },
       { value: "[0]+ yrs", label: "Coaching" }, // TODO: fill in
     ],
-    bio: "A 10× Rank 1 Mage and AWC competitor who has coached many clients. Specializes in [setups, kiting, crowd-control chains].", // TODO: fill in specialties
   },
   awaken: {
     name: "Awaken",
     role: "Multi-class healer · NA · English",
-    accent: "#4ADE80",
-    badge: { text: "#A7EFC2", bg: "#0F2A1B", border: "#245A3A" },
-    highlight: {
-      strong: "4th place · Grand Finalist",
-      rest: "AWC The War Within Season 3",
-      bg: "#10241A",
-      border: "#245A3A",
-      text: "#D4F0DE",
-    },
+    accent: "#ffc93c",
+    highlight: { strong: "4th place · Grand Finalist", rest: "AWC The War Within Season 3" },
     stats: [
       { value: "5×", label: "Rank 1 titles", accent: true },
       { value: "3346", label: "Peak rating" },
       { value: "[0]", label: "Healers at R1" }, // TODO: fill in
     ],
-    bio: "A 5× Rank 1 healer and AWC Grand Finalist across multiple classes, so Awaken can coach whichever healer you play and show your DPS how to play around you.",
   },
 };
 
@@ -75,35 +57,29 @@ function TrophyIcon({ color }: { color: string }) {
 
 function CoachBody({ c }: { c: Coach }) {
   const stats = c.stats.filter((s) => !isPlaceholder(s.value));
-  // drop any sentence of the bio that still has a placeholder in it
-  const bio = c.bio.split(/(?<=\.)\s+/).filter((sentence) => !isPlaceholder(sentence)).join(" ");
   return (
-    <div className="mte-body">
+    <div className="mte-body" style={{ "--mte-accent": c.accent } as CSSProperties}>
       <div className="mte-title">
         <h3 className="mte-name">{c.name}</h3>
-        <span className="mte-badge" style={{ color: c.badge.text, background: c.badge.bg, borderColor: c.badge.border }}>
-          Elite coach
-        </span>
+        <span className="mte-badge">Elite coach</span>
       </div>
       <span className="mte-role">{c.role}</span>
 
       <div className="mte-stats" style={{ "--mte-stat-count": stats.length } as CSSProperties}>
         {stats.map((s) => (
           <div className="mte-stat" key={s.label}>
-            <span className="mte-stat-value" style={{ color: s.accent ? c.accent : "#FFFFFF" }}>{s.value}</span>
+            <span className="mte-stat-value" style={s.accent ? { color: c.accent } : undefined}>{s.value}</span>
             <span className="mte-stat-label">{s.label}</span>
           </div>
         ))}
       </div>
 
-      <div className="mte-highlight" style={{ background: c.highlight.bg, borderColor: c.highlight.border }}>
+      <div className="mte-highlight">
         <TrophyIcon color={c.accent} />
-        <span style={{ color: c.highlight.text }}>
+        <span>
           <strong>{c.highlight.strong}</strong> · {c.highlight.rest}
         </span>
       </div>
-
-      <p className="mte-bio">{bio}</p>
     </div>
   );
 }
@@ -111,9 +87,8 @@ function CoachBody({ c }: { c: Coach }) {
 // Awaken's MP4 is 840×720; the top 240px is a black band with only her head in it, the scene starts below
 const VIDEO_W = 840;
 const BAND_H = 240;
-// where the head canvas stops and the in-card scene starts. A few rows above the band's end, because compression
-// smears the lighter scene into the band's last rows; those aren't pure black, so above the card they'd show as a line
-const SPLIT = BAND_H - 6;
+// the band's last row is a bright edge left by compression: the upper canvas stops short of it, or it shows as a line
+const ABOVE_END = BAND_H - 1;
 
 /**
  * Awaken's head rises above the card. One hidden <video> is painted into two canvases every frame: one above the card
@@ -151,11 +126,13 @@ function AwakenMedia() {
       if (v.readyState >= 2) {
         // video pixels per CSS pixel of card width
         const scale = VIDEO_W / (body.clientWidth || 1);
-        // above the card: as much of the band as fits in its box, ending at the split
-        const aboveH = Math.min(SPLIT, top.clientHeight * scale);
-        paint(top, SPLIT - aboveH, aboveH, scale);
-        // inside the card: from the split down, so the scene's smeared top rows stay inside the rounded card
-        paint(body, SPLIT, body.clientHeight * scale, scale);
+        // above the card: as much of the band as fits in its box. It reaches one CSS pixel into the card (see the
+        // CSS), so it shows one pixel's worth of extra rows and her face carries on without a gap
+        const end = ABOVE_END + scale;
+        const aboveH = Math.min(end, top.clientHeight * scale);
+        paint(top, end - aboveH, aboveH, scale);
+        // inside the card: the scene, from its first row down
+        paint(body, BAND_H, body.clientHeight * scale, scale);
       }
       schedule();
     };
@@ -184,7 +161,7 @@ function AwakenMedia() {
 
 export default function MeetTheElite() {
   return (
-    <section id="coaches" className="mte scroll-mt-16 border-t border-white/10" aria-labelledby="mte-heading">
+    <section id="coaches" className="mte scroll-mt-16" aria-labelledby="mte-heading">
       <div className="mte-wrap">
         <header className="mte-header">
           <div className="mte-intro">

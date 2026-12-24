@@ -16,12 +16,10 @@ export default function ScrollOnNavigate() {
     const samePage = shown.current === pathname;
     shown.current = pathname;
     if (type === "POP" && !(first && hash)) return;
-    if (!hash) {
-      // only the ?query changed: stay put
-      if (!samePage) window.scrollTo(0, 0);
-      return;
-    }
-    if (!samePage) window.scrollTo(0, 0);
+    // a new page opens at the top right away, even where links within the page scroll smoothly
+    if (!samePage) window.scrollTo({ top: 0, behavior: "instant" });
+    // only the ?query changed: stay put
+    if (!hash) return;
     const find = () => {
       const el = document.getElementById(decodeURIComponent(hash.slice(1)));
       el?.scrollIntoView();
