@@ -71,7 +71,9 @@ html:has(.home), body:has(.home), .radix-themes:has(.home) { background: #0c0c0e
 }
 
 /* opening footage: full width, evenly dimmed so the words read; only the top and foot dissolve into the page */
-.hp-hero { position: relative; isolation: isolate; overflow: hidden; padding-bottom: 40px; }
+.hp-hero { position: relative; isolation: isolate; padding-bottom: 40px; }
+/* at some zoom levels the fade misses the video's last row of pixels, which showed as a thin line */
+.hp-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 4px; background: #0c0c0e; }
 .hp-video {
   position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 42%;
   filter: brightness(.74); animation: hp-in 1.6s ease-out both;
