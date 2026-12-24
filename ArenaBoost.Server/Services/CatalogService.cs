@@ -72,6 +72,8 @@ public class CatalogService(AppDbContext db)
             if (RatingPricing.Problem(input.RatingBrackets) is { } problem) throw new OrderValidationException(problem);
             return;
         }
+        if (input.HighRating is null != input.HighRatingPricePerHour is null)
+            throw new OrderValidationException("Set both the higher rating and its price per hour, or leave both empty.");
         if (input.MaxRating <= input.MinRating)
             throw new OrderValidationException("Max rating must be higher than min rating.");
     }
@@ -90,6 +92,9 @@ public class CatalogService(AppDbContext db)
         s.MinRating = guaranteed ? s.RatingBrackets[0].From : input.MinRating;
         s.MaxRating = guaranteed ? s.RatingBrackets[^1].To : input.MaxRating;
         s.PricePerHour = input.PricePerHour;
+        var hourly = input.Kind == ServiceKind.Hourly;
+        s.HighRating = hourly ? input.HighRating : null;
+        s.HighRatingPricePerHour = hourly ? input.HighRatingPricePerHour : null;
         s.FixedPrice = input.FixedPrice;
         s.IsActive = input.IsActive;
     }

@@ -251,6 +251,15 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("game");
 
+                    b.Property<int?>("HighRating")
+                        .HasColumnType("integer")
+                        .HasColumnName("high_rating");
+
+                    b.Property<decimal?>("HighRatingPricePerHour")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("high_rating_price_per_hour");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -344,12 +353,14 @@ namespace ArenaBoost.Server.Migrations
                             Description = "Live 2v2 coaching by the hour. You play your own character with your coach in the group, and get instruction as you play. You pay for coaching time; no rating is promised.",
                             FixedPrice = 0m,
                             Game = "World of Warcraft",
+                            HighRating = 2300,
+                            HighRatingPricePerHour = 30m,
                             IsActive = true,
                             Kind = "Hourly",
-                            MaxRating = 2400,
-                            MinRating = 1400,
+                            MaxRating = 2700,
+                            MinRating = 0,
                             Name = "2v2 Hourly",
-                            PricePerHour = 20m,
+                            PricePerHour = 25m,
                             RatingBrackets = "[]"
                         },
                         new
@@ -359,12 +370,14 @@ namespace ArenaBoost.Server.Migrations
                             Description = "Live 3v3 coaching by the hour. You play your own character with your coaches in the group, and get instruction as you play. You pay for coaching time; no rating is promised.",
                             FixedPrice = 0m,
                             Game = "World of Warcraft",
+                            HighRating = 2300,
+                            HighRatingPricePerHour = 60m,
                             IsActive = true,
                             Kind = "Hourly",
                             MaxRating = 2700,
-                            MinRating = 1400,
+                            MinRating = 0,
                             Name = "3v3 Hourly",
-                            PricePerHour = 25m,
+                            PricePerHour = 50m,
                             RatingBrackets = "[]"
                         },
                         new

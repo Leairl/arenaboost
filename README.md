@@ -55,7 +55,7 @@ At sign-up, people can ask to be a Coach or an Advertiser. They stay Buyers unti
 
 **Admin area** (`/admin`), each tab needing its permission:
 - **Tickets:** every ticket. **Manage** shows contact details, coach requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
-- **Services:** hourly coaching (price per hour, recommended rating range; the coach plays alongside the customer) and VOD reviews (price per hour). Add, edit, or take off sale. Guaranteed rating, pilots and Road to Gladiator are retired: the server refuses new orders for them, and older tickets still show what was sold.
+- **Services:** hourly coaching (price per hour, with a higher price from a set rating: $25 for 2v2 and $50 for 3v3, or $30 and $60 from 2300; the coach plays alongside the customer) and VOD reviews (price per hour). Add, edit, or take off sale. Guaranteed rating, pilots and Road to Gladiator are retired: the server refuses new orders for them, and older tickets still show what was sold.
 - **Custom tickets:** an admin opens one for a customer with its own description and price, and sends them the link to pay. The admin who opened it earns all of it, less Stripe's fee.
 - **Users:** change roles and approve role requests.
 - **Roles:** the role × permission grid.

@@ -3493,6 +3493,8 @@ export interface BoostService {
     maxRating?: number;
     ratingBrackets?: RatingBracket[];
     pricePerHour?: number;
+    highRating?: number | undefined;
+    highRatingPricePerHour?: number | undefined;
     fixedPrice?: number;
     isActive?: boolean;
     createdAt?: string;
@@ -3516,6 +3518,8 @@ export interface ServiceInput {
     maxRating?: number;
     ratingBrackets?: RatingBracket[];
     pricePerHour?: number;
+    highRating?: number | undefined;
+    highRatingPricePerHour?: number | undefined;
     fixedPrice?: number;
     isActive?: boolean;
 }
@@ -4006,7 +4010,7 @@ export interface MatchmakingSettingsDto {
 export interface PlaceOrderRequest {
     serviceId?: number;
     hours?: number | undefined;
-    currentRating?: number;
+    currentRating?: number | undefined;
     discordId: string;
     characterUrl: string;
     customerName?: string | undefined;
@@ -4045,6 +4049,7 @@ export interface AgreementDto {
 export interface AgreementPreviewRequest {
     serviceId?: number;
     hours?: number;
+    currentRating?: number | undefined;
     characterUrl?: string | undefined;
 }
 

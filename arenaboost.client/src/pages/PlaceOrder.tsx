@@ -76,7 +76,15 @@ export default function PlaceOrder() {
   const vod = service?.kind === "VodReview";
   const groups = groupServices(listed);
   const group = groups.find((g) => service && g.services.includes(service));
-  const estimate = custom ? Number(customPrice) || 0 : service ? Number(hours) * (service.pricePerHour ?? 0) : null;
+  // hourly coaching costs more from a higher rating, so the price needs the customer's rating
+  const byRating = service?.highRating != null && service.highRatingPricePerHour != null;
+  const needsRating = byRating && currentRating === "";
+  // the rating group picked on the service card gives a price to show until the exact rating is entered
+  const pickedGroup = params.get("rating");
+  const noPrice = needsRating && pickedGroup !== "high" && pickedGroup !== "low";
+  const highPrice = byRating && (needsRating ? pickedGroup === "high" : Number(currentRating) >= service.highRating!);
+  const hourPrice = highPrice ? service.highRatingPricePerHour : service?.pricePerHour;
+  const estimate = custom ? Number(customPrice) || 0 : service && !noPrice ? Number(hours) * (hourPrice ?? 0) : null;
   // the server works out the real price; this mirrors it for the summary
   const discountPct = mode === "self" ? discountPercent : 0;
   const discount = estimate !== null ? Math.round(estimate * discountPct) / 100 : 0;
@@ -84,11 +92,12 @@ export default function PlaceOrder() {
 
   // whoever pays here signs the coaching agreement here too
   const paysHere = mode === "self" && !guest && !!service;
-  const { agreement, error: agreementError } = useAgreementPreview(paysHere ? service.id ?? null : null, Number(hours), characterUrl);
-  const readyToPay = consent.policy && consent.refunds && isFullName(signedName) && !!agreement;
+  const { agreement, error: agreementError } = useAgreementPreview(
+    paysHere && !needsRating ? service.id ?? null : null, Number(hours), currentRating === "" ? null : Number(currentRating), characterUrl);
+  const readyToPay = consent.policy && consent.refunds && isFullName(signedName) && !!agreement && !needsRating;
 
   // signing in comes back to the same service
-  const signInLink = `/signin?next=${encodeURIComponent(`/order?service=${serviceId}`)}`;
+  const signInLink = `/signin?next=${encodeURIComponent(`/order?service=${serviceId}${pickedGroup ? `&rating=${pickedGroup === "high" ? "high" : "low"}` : ""}`)}`;
 
   function switchMode(m: Mode) {
     setMode(m);
@@ -125,7 +134,7 @@ export default function PlaceOrder() {
     const request = {
       serviceId: Number(serviceId),
       hours: Number(hours),
-      currentRating: Number(currentRating) || 0,
+      currentRating: currentRating === "" ? undefined : Number(currentRating),
       discordId,
       characterUrl,
       customerName: mode === "customer" ? customerName : undefined,
@@ -274,10 +283,21 @@ export default function PlaceOrder() {
                     options={variantOptions(group.services)} />
                 </Row>
               )}
+              {byRating && (
+                <Row label="Current rating"
+                  hint={`${forCustomer ? "Their" : "Your"} ${variantLabel(service) ?? "arena"} rating this season. Enter 0 if there isn't one yet.`}>
+                  <TextField.Root {...SOFT} type="number" min={0} max={10000} step={1} value={currentRating} className="sm:max-w-40"
+                    placeholder="e.g. 1800" onChange={(e) => setCurrentRating(e.target.value)} required />
+                </Row>
+              )}
               <Row label="Hours" group>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Hours value={hours} onChange={setHours} />
-                  <span className="text-[13px] leading-5 text-white/60">{formatPrice(service.pricePerHour)} per hour. No rating is promised.</span>
+                  <span className="text-[13px] leading-5 text-white/60">
+                    {noPrice
+                      ? `${formatPrice(service.pricePerHour)} per hour below ${service.highRating}, ${formatPrice(service.highRatingPricePerHour)} from ${service.highRating}.`
+                      : `${formatPrice(hourPrice)} per hour.`} No rating is promised.
+                  </span>
                 </div>
               </Row>
             </>
@@ -308,7 +328,7 @@ export default function PlaceOrder() {
                 <TextField.Root {...SOFT} type="url" maxLength={300} placeholder={custom ? "Armory profile URL (optional)" : "Armory profile URL"}
                   value={characterUrl} onChange={(e) => setCharacterUrl(e.target.value)} required={!custom} />
               </Row>
-              {service && (
+              {service && !byRating && (
                 <Row label="Current rating">
                   <TextField.Root {...SOFT} type="number" min={0} max={10000} value={currentRating}
                     placeholder={vod ? "Optional" : `Recommended ${service.minRating}–${service.maxRating} (optional)`}
@@ -329,14 +349,23 @@ export default function PlaceOrder() {
           {picked ? (
             <>
               <SummaryService look={look} name={custom ? title || "Custom service" : serviceTitle(service!)} />
+              {noPrice ? (
+                <p className="border-t border-white/10 pt-5 text-sm leading-6 text-white/65">Enter {forCustomer ? "the customer's" : "your"} current rating to see the total.</p>
+              ) : <>
               <dl className="flex flex-col gap-2.5 text-sm tabular-nums">
-                <SummaryLine label={custom ? "Price" : `${formatPrice(service!.pricePerHour)} × ${Number(hours) || 0} h`}
+                <SummaryLine label={custom ? "Price" : `${formatPrice(hourPrice)} × ${Number(hours) || 0} h`}
                   value={formatPrice(estimate || 0)} />
                 {discountPct > 0 && !!estimate && (
                   <SummaryLine label={`Returning customer, ${discountPct}% off`} value={`−${formatPrice(discount)}`} green />
                 )}
               </dl>
               <Total label="Total (USD)" amount={total} />
+              {needsRating && (
+                <p className="-mt-2 text-[13px] leading-5 text-white/60">
+                  For {highPrice ? `${service!.highRating}+` : `below ${service!.highRating}`}. Enter {forCustomer ? "the customer's" : "your"} current rating to continue.
+                </p>
+              )}
+              </>}
             </>
           ) : <Text size="2" color="gray">Choose a service to see the price.</Text>}
           {custom && <Text as="div" size="2" color="green" className="-mt-2">You earn the full price.</Text>}

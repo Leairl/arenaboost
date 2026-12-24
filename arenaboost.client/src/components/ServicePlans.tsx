@@ -19,8 +19,11 @@ interface Plan {
   variants: BoostService[];
 }
 
-function priceOf(s: BoostService): { amount?: number; unit: string; note: string } {
+const pricedByRating = (s: BoostService) => s.highRating != null && s.highRatingPricePerHour != null;
+
+function priceOf(s: BoostService, high: boolean): { amount?: number; unit: string; note: string } {
   if (s.kind === "VodReview") return { amount: s.pricePerHour, unit: "USD / hour", note: "Any rating · All regions" };
+  if (pricedByRating(s)) return { amount: high ? s.highRatingPricePerHour : s.pricePerHour, unit: "USD / hour", note: "NA only" };
   return { amount: s.pricePerHour, unit: "USD / hour", note: `Ratings ${s.minRating}–${s.maxRating} · NA accounts only` };
 }
 
@@ -101,8 +104,8 @@ function Features({ items }: { items: string[] }) {
 // whole prices read better without the cents: "$20", but "$19.50"
 const shortPrice = (amount?: number) => formatPrice(amount).replace(/\.00$/, "");
 
-// the price, with the variant switch (if any) beside it
-function Price({ amount, unit, note, children }: { amount?: number; unit: string; note: string; children?: ReactNode }) {
+// the price, with the variant switch (if any) beside it and the rating switch (if any) beside the note
+function Price({ amount, unit, note, rating, children }: { amount?: number; unit: string; note: string; rating?: ReactNode; children?: ReactNode }) {
   return (
     <div className="mt-7 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
@@ -112,17 +115,28 @@ function Price({ amount, unit, note, children }: { amount?: number; unit: string
         </div>
         {children}
       </div>
-      <p className="text-sm text-white/60 mt-3">{note}</p>
+      {/* as tall as the rating switch on every card, so the buttons below line up */}
+      <div className="mt-3 flex min-h-10 flex-wrap items-center justify-between gap-x-2 gap-y-2">
+        <p className="text-sm text-white/60">{note}</p>
+        {rating}
+      </div>
     </div>
   );
 }
 
 function PlanCard({ plan: p, selected, onSelect }: { plan: Plan; selected: boolean; onSelect: () => void }) {
   const [index, setIndex] = useState(0);
+  const [high, setHigh] = useState(false);
   const s = p.variants[Math.min(index, p.variants.length - 1)];
+  const byRating = pricedByRating(s);
   return (
     <Shell accent={p.accent} icon={p.icon} title={p.title} tagline={p.tagline} selected={selected} onSelect={onSelect}>
-      <Price {...priceOf(s)}>
+      <Price {...priceOf(s, high)} rating={byRating && (
+        <div className="plan-toggle" role="group" aria-label="Your current rating">
+          <button type="button" aria-pressed={!high} onClick={() => setHigh(false)}>Below {s.highRating}</button>
+          <button type="button" aria-pressed={high} onClick={() => setHigh(true)}>{s.highRating}+</button>
+        </div>
+      )}>
         {p.variants.length > 1 && (
           <div className="plan-toggle" role="group" aria-label={`${p.title} options`}>
             {p.variants.map((v, i) => (
@@ -133,7 +147,7 @@ function PlanCard({ plan: p, selected, onSelect }: { plan: Plan; selected: boole
           </div>
         )}
       </Price>
-      <Link to={`/order?service=${s.id}`} className="plan-cta">
+      <Link to={`/order?service=${s.id}${byRating ? `&rating=${high ? "high" : "low"}` : ""}`} className="plan-cta">
         {s.kind === "VodReview" ? "Book a VOD review" : `Book ${variantLabel(s)} coaching`}
       </Link>
       <Features items={p.features} />

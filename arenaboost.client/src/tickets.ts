@@ -21,11 +21,12 @@ export const describeLabel = (t: Sold) => (t.hours ? "Hours" : t.isCustom || t.i
 export const timeGuarantee = (hours: number | null | undefined) =>
   hours ? `Reached within ${hours} hour${hours === 1 ? "" : "s"} of play, or a full refund` : null;
 
-// "3 hours", "custom service", and for older tickets "1500 → 1800" or the title they were for
+// "3 hours, 1800 rating", "custom service", and for older tickets "1500 → 1800" or the title they were for
 export function describeTicket(t: Sold): string {
   if (t.isCustom) return "custom service";
   if (t.isPilot) return "Title pilot";
-  if (t.hours) return `${t.hours} hour${t.hours === 1 ? "" : "s"}`;
+  // the rating the customer gave, which sets the hourly price
+  if (t.hours) return `${t.hours} hour${t.hours === 1 ? "" : "s"}${t.currentRating ? `, ${t.currentRating} rating` : ""}`;
   // only guaranteed-rating tickets have a target; the rest are played until the title is earned
   if (!t.targetRating) return "alongside our coaches until the title is earned";
   return `${t.currentRating} → ${t.targetRating}`;
