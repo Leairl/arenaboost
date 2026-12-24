@@ -31,11 +31,20 @@ public class SeoTests(AppFactory app)
 
         var (_, home) = SeoPages.Render(Index, "/", Origin);
         Assert.Contains("WoW Arena Coaching", home);
-        // only what the site sells
-        Assert.DoesNotContain("guaranteed", home, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("pilot", home, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("<link rel=\"canonical\" href=\"https://conquestcoaching.io/\" />", home);
         Assert.Contains("\"@type\":\"Organization\"", home);
+    }
+
+    // only what the site sells: coaching, VOD reviews and Matchmaking
+    [Fact]
+    public void No_page_mentions_boosting_guaranteed_ratings_or_pilots()
+    {
+        foreach (var path in SeoPages.SitemapPaths.Append("/order"))
+        {
+            var html = SeoPages.Render(Index, path, Origin).Html;
+            foreach (var word in new[] { "boost", "guarantee", "pilot", "carry", "gladiator", "duelist", "elite" })
+                Assert.DoesNotContain(word, html, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Theory]

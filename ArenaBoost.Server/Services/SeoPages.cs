@@ -19,18 +19,18 @@ public static partial class SeoPages
     private static readonly Dictionary<string, Page> Public = new()
     {
         ["/"] = new("WoW Arena Coaching for 2v2 & 3v3 | ConquestCoaching",
-            "WoW arena coaching from AWC competitors and multi-Rank 1 players. Live 2v2 and 3v3 sessions where " +
-            "your coach plays alongside you, and one-on-one reviews of your games."),
+            "Live 2v2 and 3v3 World of Warcraft arena coaching with AWC competitors and Rank 1 players. " +
+            "Book by the hour, or get a one-on-one review of your games."),
         ["/matchmaking"] = new("WoW Arena Matchmaking: 2v2 & 3v3 Partners | ConquestCoaching",
-            "A monthly subscription for finding arena partners: we introduce you to players at your level, help set up the session, " +
-            "and a pro goes through your recorded games with you on a live call each month. NA accounts only."),
+            "Meet arena partners at your level. A monthly subscription with staff introductions, scheduling help " +
+            "and a live VOD review every month. NA accounts only."),
         ["/apply/coach"] = new("Become a WoW Arena Coach | ConquestCoaching",
-            "Coach World of Warcraft arena with ConquestCoaching. Multiple Rank 1 titles required. Apply online; we reply within 1 to 3 business days."),
+            "Coach World of Warcraft arena with ConquestCoaching. Multiple Rank 1 titles required. Apply online and hear back in 1 to 3 business days."),
         ["/apply/advertiser"] = new("Become a ConquestCoaching Advertiser",
-            "Bring customers to ConquestCoaching and earn a share of every ticket you open or refer. Apply online."),
+            "Refer players to ConquestCoaching for arena coaching and earn a share of every ticket you bring in. Apply online."),
         ["/policy"] = new("Service Policy | ConquestCoaching",
-            "How ConquestCoaching works: what each service includes, how sessions are delivered, cancellation and refunds, and account safety."),
-        ["/terms"] = new("Terms of Use | ConquestCoaching", "The rules for using ConquestCoaching."),
+            "What each coaching service includes, how sessions are delivered, how cancellations and refunds work, and how we keep your account safe."),
+        ["/terms"] = new("Terms of Use | ConquestCoaching", "The terms for booking coaching, subscribing to Matchmaking and using the ConquestCoaching website."),
         ["/privacy"] = new("Privacy Policy | ConquestCoaching", "What ConquestCoaching collects, why, who sees it, and how long we keep it."),
     };
 
@@ -130,12 +130,29 @@ public static partial class SeoPages
             {
                 ["@context"] = "https://schema.org", ["@type"] = "Organization", ["name"] = SiteName, ["url"] = origin + "/",
                 ["email"] = ContactEmail, ["description"] = Public["/"].Description,
+                ["hasOfferCatalog"] = new Dictionary<string, object>
+                {
+                    ["@type"] = "OfferCatalog", ["name"] = "World of Warcraft arena coaching",
+                    ["itemListElement"] = new[]
+                    {
+                        Offer("Live 2v2 and 3v3 coaching", "Hourly sessions with a coach playing in the customer's group."),
+                        Offer("VOD review", "A one-on-one call with a coach about the customer's recorded games."),
+                        Offer("Matchmaking", "A monthly subscription for meeting arena partners at the same level."),
+                    },
+                },
             },
         };
         // "</" can't appear inside a script block
         var json = JsonSerializer.Serialize(data).Replace("</", "<\\/");
         return $"    <script type=\"application/ld+json\">{json}</script>\n";
     }
+
+    // no prices: admins can change those
+    private static Dictionary<string, object> Offer(string name, string description) => new()
+    {
+        ["@type"] = "Offer",
+        ["itemOffered"] = new Dictionary<string, object> { ["@type"] = "Service", ["name"] = name, ["description"] = description },
+    };
 
     public static string Robots(string origin) =>
         "User-agent: *\n" +
