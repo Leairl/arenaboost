@@ -38,7 +38,7 @@ export default function Profile() {
           <Flex direction="column" gap="4">
             <Flex gap="2" align="center">
               <Text size="2" color="gray">{user?.email}</Text>
-              <Badge>{user?.role}</Badge>
+              <Badge color="gray">{user?.role}</Badge>
             </Flex>
             {user?.signedIn && !user.emailConfirmed && <ConfirmEmailNotice />}
             {user?.signedIn && user.role !== "Admin" && <ApplicationNotice />}

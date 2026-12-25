@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Navigate, useLocation } from "react-router";
-import { Callout, Text } from "@radix-ui/themes";
+import { Link, Navigate, useLocation } from "react-router";
+import { Button, Text } from "@radix-ui/themes";
+import PageHeader from "../components/PageHeader";
 import { useAuth } from "./context";
 
 // shows children only to signed-in users, and only with one of the permissions when any are given
@@ -16,9 +17,10 @@ export default function RequirePermission({ anyOf, guests, children }: { anyOf?:
   }
   if (anyOf?.length && !can(...anyOf)) {
     return (
-      <Callout.Root color="red" className="max-w-xl">
-        <Callout.Text>Your account doesn't have access to this page.</Callout.Text>
-      </Callout.Root>
+      <>
+        <PageHeader eyebrow="Account" title="No access" subtitle="Your account doesn't have access to this page." />
+        <Button asChild size="3"><Link to="/#services">Back to services</Link></Button>
+      </>
     );
   }
   return children;

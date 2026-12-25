@@ -122,7 +122,7 @@ public class AccountService(
             ButtonLabel = "Choose a new password",
             ButtonUrl = link,
             Footnote = "The link works once and expires in a day. If you didn't ask for this, ignore this email; your password stays the same.",
-        }.To(user.Email!, "Reset your ConquestCoaching password"));
+        }.To(user.Email!, "Reset your ConquestCoaching password", SiteLinks.Base(config)));
         logger.LogInformation("Password reset requested for user {UserId}", user.Id);
     }
 
@@ -162,7 +162,7 @@ public class AccountService(
             ButtonLabel = "Confirm my email",
             ButtonUrl = link,
             Footnote = "If you didn't sign up, ignore this email.",
-        }.To(user.Email!, "Confirm your ConquestCoaching email"));
+        }.To(user.Email!, "Confirm your ConquestCoaching email", SiteLinks.Base(config)));
     }
 
     // ---- account deletion (AccountDeletionService decides when it's allowed) ----
@@ -194,7 +194,7 @@ public class AccountService(
             ButtonUrl = link,
             Footnote = "The link works for a day. If you didn't ask for this, ignore this email; your account stays as it is, "
                 + "and you may want to change your password.",
-        }.To(user.Email!, "Confirm deleting your ConquestCoaching account"));
+        }.To(user.Email!, "Confirm deleting your ConquestCoaching account", SiteLinks.Base(config)));
         logger.LogInformation("User {UserId} asked to delete their account", user.Id);
     }
 

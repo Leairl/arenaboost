@@ -24,7 +24,7 @@ public class SeoTests(AppFactory app)
         Assert.Equal(200, status);
         Assert.Contains("<title>Privacy Policy | ConquestCoaching</title>", html);
         Assert.Contains("<link rel=\"canonical\" href=\"https://conquestcoaching.io/privacy\" />", html);
-        Assert.Contains("<meta property=\"og:image\" content=\"https://conquestcoaching.io/og-image.png\" />", html);
+        Assert.Contains("<meta property=\"og:image\" content=\"https://conquestcoaching.io/link-preview.jpg\" />", html);
         Assert.DoesNotContain("dev title", html);
         Assert.DoesNotContain("noindex", html);
         Assert.DoesNotContain("application/ld+json", html);

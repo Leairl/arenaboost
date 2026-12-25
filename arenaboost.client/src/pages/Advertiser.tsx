@@ -52,7 +52,7 @@ export default function Advertiser() {
             </Flex>
           </Card>
 
-          <Heading size="4">Your tickets</Heading>
+          <Heading as="h2" size="4">Your tickets</Heading>
           {data.tickets?.length === 0 && <Text color="gray">No tickets yet.</Text>}
           {!!data.tickets?.length && (
             <>
@@ -77,7 +77,7 @@ export default function Advertiser() {
                     <Table.Cell>
                       <Text as="div">{t.customerName}</Text>
                       <Text as="div" size="1" color="gray">{t.discordId}</Text>
-                      <Badge size="1" variant="soft">{t.openedByAdvertiser ? "opened by you" : "referred"}</Badge>
+                      <Badge size="1" color="gray">{t.openedByAdvertiser ? "opened by you" : "referred"}</Badge>
                     </Table.Cell>
                     <Table.Cell>{t.serviceName}, {describeTicket(t)}</Table.Cell>
                     <Table.Cell>{formatPrice(t.quotedPrice)}</Table.Cell>

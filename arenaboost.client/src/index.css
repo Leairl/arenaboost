@@ -1,23 +1,42 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource/barlow-condensed/600.css";
-@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/poppins/latin-800.css";
+@import "@fontsource/poppins/latin-900.css";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow/700.css";
+@import "@fontsource/barlow-condensed/800.css";
+@import "./site.css";
+
+@theme {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+}
 
 /* type and surfaces on top of Radix Themes */
 .radix-themes {
   --container-4: 1280px; /* the site column: header, sections and footer all share it */
-  --default-font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --heading-font-family: "Barlow Condensed", "Inter Variable", ui-sans-serif, sans-serif;
+  --default-font-family: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --heading-font-family: "Poppins Fit", "Poppins", "Barlow", sans-serif;
+  --label: #ddc58d; /* small labels above headings */
   --heading-letter-spacing: 0.01em;
 }
 .dark, .dark-theme {
-  --color-background: #0a0b10;
-  --color-panel-solid: #11131a;
+  --color-background: #0c0c0e;
+  --color-panel-solid: #131316;
 }
 
 body {
-  background: #0a0b10;
+  background: #0c0c0e;
 }
+
+/* the main buttons: the same gold as on the front page. Booking pages keep their service's colour */
+.radix-themes { --solid-image: none; }
+.radix-themes[data-accent-color="amber"] { --solid-image: linear-gradient(#ffdf90, #f0b93f); --accent-contrast: #1b1203; }
+.rt-Button { font-weight: 600; }
+.rt-Button:is(.rt-r-size-2, .rt-r-size-3, .rt-r-size-4) { border-radius: 8px; }
+/* an empty accent means the button has no colour of its own */
+.rt-Button.rt-variant-solid[data-accent-color=""]:not(:disabled, [data-disabled]) { background-image: var(--solid-image); }
+.rt-Button.rt-variant-solid[data-accent-color=""]:not(:disabled, [data-disabled]):hover { filter: brightness(1.06); }
 
 /* big uppercase headlines */
 .display {
@@ -34,7 +53,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--accent-11);
+  color: var(--label);
 }
 
 /* the brand glow, in the lion's gold: hero, the closing banner and the sign-in card */
@@ -42,40 +61,17 @@ body {
   background:
     radial-gradient(60rem 30rem at 15% -10%, rgba(255, 196, 64, 0.22), transparent 70%),
     radial-gradient(40rem 24rem at 95% 10%, rgba(255, 140, 40, 0.08), transparent 70%),
-    #0a0b10;
+    #0c0c0e;
   position: relative;
   overflow: hidden;
 }
 
-/* panels: a quiet border that lights up on hover */
+/* panels */
 .panel {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015));
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
 }
-.panel-hover {
-  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
-}
-.panel-hover:hover {
-  border-color: color-mix(in srgb, var(--accent-9) 55%, transparent);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 40px -12px color-mix(in srgb, var(--accent-9) 35%, transparent);
-}
-
-/* artwork band at the top of a service card */
-.card-art {
-  position: relative;
-  height: 120px;
-  border-radius: 13px 13px 0 0;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  padding: 14px 18px;
-}
-.card-art-hourly {
-  background: radial-gradient(18rem 9rem at 85% 0%, rgba(139, 92, 246, 0.55), transparent 70%), linear-gradient(135deg, #1b1433, #0f0d1c);
-}
-
 .section {
   padding-block: 4.5rem;
 }
@@ -120,7 +116,7 @@ body {
 
 /* services as plan cards: each kind has its accent; the selected card is outlined in it, with a soft glow */
 .plan-card, .plan-accent {
-  --plan: var(--blue-9); --plan-soft: var(--blue-a3); --plan-line: var(--blue-a6); --plan-text: var(--blue-11); --plan-on: #fff;
+  --plan: var(--amber-9); --plan-soft: var(--amber-a3); --plan-line: var(--amber-a6); --plan-text: var(--amber-11); --plan-on: #1b1203;
 }
 /* text on solid buttons, the same as on the cards */
 .plan-accent { --accent-contrast: var(--plan-on); }
@@ -136,7 +132,7 @@ body {
   background: #101218; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-:is(.plan-card, .plan-accent)[data-accent="violet"] { --plan: var(--violet-9); --plan-soft: var(--violet-a3); --plan-line: var(--violet-a6); --plan-text: var(--violet-11); }
+:is(.plan-card, .plan-accent)[data-accent="violet"] { --plan: var(--violet-9); --plan-soft: var(--violet-a3); --plan-line: var(--violet-a6); --plan-text: var(--violet-11); --plan-on: #fff; }
 :is(.plan-card, .plan-accent)[data-accent="cyan"] { --plan: var(--cyan-9); --plan-soft: var(--cyan-a3); --plan-line: var(--cyan-a6); --plan-text: var(--cyan-11); --plan-on: #04161a; }
 :is(.plan-card, .plan-accent)[data-accent="green"] { --plan: var(--green-9); --plan-soft: var(--green-a3); --plan-line: var(--green-a6); --plan-text: var(--green-11); --plan-on: #06170d; }
 .plan-card:hover { border-color: rgba(255, 255, 255, 0.2); }

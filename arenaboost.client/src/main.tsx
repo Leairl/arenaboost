@@ -34,7 +34,7 @@ import { adminPermissions, P } from "./permissions";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Theme appearance="dark" accentColor="blue" grayColor="slate">
+    <Theme appearance="dark" accentColor="amber" grayColor="sand">
       <AuthProvider>
         <BrowserRouter>
           <Routes>

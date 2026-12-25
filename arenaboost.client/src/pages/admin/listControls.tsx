@@ -5,6 +5,7 @@ import { nextSort, type KindFilter, type PriceSort } from "./listSort";
 
 export function KindFilterControl({ value, onChange }: { value: KindFilter; onChange: (v: KindFilter) => void }) {
   return (
+    <div className="max-w-full overflow-x-auto">
     <SegmentedControl.Root size="1" value={value} onValueChange={(v) => onChange(v as KindFilter)}>
       <SegmentedControl.Item value="all">All</SegmentedControl.Item>
       <SegmentedControl.Item value="Hourly">Hourly</SegmentedControl.Item>
@@ -15,6 +16,7 @@ export function KindFilterControl({ value, onChange }: { value: KindFilter; onCh
       <SegmentedControl.Item value="Pilot">Pilot (old)</SegmentedControl.Item>
       <SegmentedControl.Item value="Title">Title (old)</SegmentedControl.Item>
     </SegmentedControl.Root>
+    </div>
   );
 }
 

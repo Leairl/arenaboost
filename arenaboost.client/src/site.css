@@ -1,0 +1,84 @@
+/* The look every page shares: buttons, header and footer. The front page's own sections are in pages/home.css. */
+/* Poppins scaled to the width of the narrow Barlow Condensed, for headings and numbers laid out for that font */
+@font-face {
+  font-family: "Poppins Fit";
+  src: url("@fontsource/poppins/files/poppins-latin-800-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  size-adjust: 74%;
+  font-display: swap;
+}
+
+/* shared by the sections below */
+.hp {
+  --gold: #ffd36b; --mut: #b9b19e; --line: rgba(215, 197, 156, .13);
+  color: #f1eee6; line-height: 1.55; letter-spacing: .003em;
+}
+.hp :is(a, summary):focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+
+.hp-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 26px;
+  border: 1px solid transparent; border-radius: 8px; font-weight: 600; font-size: 16px; white-space: nowrap;
+}
+.hp-btn::after { content: ""; position: absolute; inset: 0; border-radius: 7px; background: #fff; opacity: 0; transition: opacity .2s; }
+.hp-btn:hover::after { opacity: .14; }
+.hp-gold { background: linear-gradient(#ffdf90, #f0b93f); color: #1b1203; box-shadow: inset 0 1px rgba(255, 255, 255, .4); }
+.hp-ghost { background: rgba(0, 0, 0, .72); border-color: rgba(227, 215, 186, .26); color: #fff; }
+.hp-sm { min-height: 44px; padding: 0 18px; font-size: 14px; }
+.hp-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* header (Layout.tsx) */
+.hp-head { background: rgba(12, 12, 14, .8); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.hp :is(.hp-bar, .hp-footbox) { padding-inline: 24px; }
+.hp-bar .hp-row { height: 68px; padding-block: 0; }
+.hp-bar .hp-left { gap: 36px; }
+.hp-bar .hp-acts { gap: 8px; }
+.hp:is(.hp-head, .hp-foot) .display {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 800; font-size: 25px; line-height: 44px; letter-spacing: .01em;
+}
+.hp-nav { display: flex; gap: 4px; }
+.hp-nav a, .hp-signin { display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 500; color: #ccc5b5; white-space: nowrap; }
+.hp-nav a:hover, .hp-signin:hover { color: #fff; }
+.hp-menu { display: none; }
+.hp-menu .rt-IconButton { width: 44px; height: 44px; background: none; border: 1px solid var(--line); border-radius: 8px; color: #f1eee6; }
+/* staff have more links, so theirs move into the menu sooner */
+@media (max-width: 1180px) {
+  .hp-many .hp-nav { display: none; }
+  .hp-many .hp-menu { display: block; }
+}
+@media (max-width: 860px) {
+  .hp-nav, .hp-signin { display: none; }
+  .hp-menu { display: block; }
+}
+
+/* the page you're on */
+.hp-nav a[aria-current="page"] { color: #fff; box-shadow: inset 0 -2px var(--gold); }
+
+/* footer (Layout.tsx) */
+.hp-foot { background: none; border-top-color: transparent; font-size: 14px; color: #a69f8f; }
+.hp-foot .hp-footbox { padding-block: 56px 40px; }
+.hp-foot :is(a, .rt-Text) { color: #a69f8f; }
+.hp-foot .rt-Grid > :not(:first-child) a { display: flex; align-items: center; min-height: 28px; }
+.hp-foot a:hover { color: #fff; }
+.hp-foot .rt-Text:not(.hp-foottitle) { font-size: 13px; line-height: 1.4; }
+.hp-foot .hp-footbox .rt-Grid { grid-template-columns: 1.9fr 1fr 1fr 1fr 1.2fr; gap: 32px; }
+.hp-foot .hp-foottitle { color: #fff; font-weight: 600; text-transform: none; letter-spacing: inherit; }
+
+@media (max-width: 1100px) {
+  .hp-foot .hp-footbox .rt-Grid { grid-template-columns: repeat(4, 1fr); }
+  .hp-foot .rt-Grid > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .hp :is(.hp-bar, .hp-footbox) { padding-inline: 16px; }
+  .hp-bar .hp-row { height: 60px; }
+  .hp:is(.hp-head, .hp-foot) .display { font-size: 22px; }
+  .hp-sm { padding: 0 14px; }
+  .hp-acts.is-signed-in .hp-sm { display: none; }
+  .hp-foot .hp-footbox .rt-Grid { grid-template-columns: 1fr 1fr; }
+}
+/* the smallest phones: "Get coached" is in the menu */
+@media (max-width: 374px) {
+  .hp-acts .hp-sm { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-btn::after { transition: none; }
+}

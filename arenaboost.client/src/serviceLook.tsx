@@ -3,7 +3,7 @@ import type { BoostService } from "./clients/ArenaBoost";
 
 // how each service looks, shared by the home page cards and the booking pages they lead to
 
-export type Accent = "violet" | "cyan" | "green" | "blue";
+export type Accent = "violet" | "cyan" | "green" | "amber";
 
 export const SERVICE_ICONS = {
   clock: (
@@ -32,7 +32,7 @@ export const SERVICE_ICONS = {
 
 export interface ServiceLook { accent: Accent; icon: ReactNode }
 
-export const CUSTOM_LOOK: ServiceLook = { accent: "blue", icon: SERVICE_ICONS.ticket };
+export const CUSTOM_LOOK: ServiceLook = { accent: "amber", icon: SERVICE_ICONS.ticket };
 export const MATCHMAKING_LOOK: ServiceLook = { accent: "green", icon: SERVICE_ICONS.people };
 
 export function serviceLook(kind: BoostService["kind"]): ServiceLook {

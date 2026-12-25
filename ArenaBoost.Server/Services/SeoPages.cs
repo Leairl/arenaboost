@@ -102,7 +102,7 @@ public static partial class SeoPages
         var e = (string s) => WebUtility.HtmlEncode(s);
         var links = string.Join(" ", Public.Select(p =>
             $"<a href=\"{p.Key}\" style=\"color:inherit;margin-right:16px\">{e(p.Key == "/" ? "Home" : p.Value.Heading)}</a>"));
-        return "<main style=\"max-width:1280px;margin:0 auto;padding:96px 16px;color:#fff;font-family:'Inter Variable',system-ui,sans-serif\">" +
+        return "<main style=\"max-width:1280px;margin:0 auto;padding:96px 16px;color:#fff;font-family:Barlow,system-ui,sans-serif\">" +
                $"<h1 style=\"font-size:48px;font-weight:700;line-height:1.1\">{e(page.Heading)}</h1>" +
                $"<p style=\"max-width:576px;margin-top:20px;font-size:18px;opacity:.8\">{e(page.Description)}</p>" +
                $"<nav style=\"margin-top:28px;font-size:14px;opacity:.6\">{links}</nav></main>";
@@ -119,7 +119,7 @@ public static partial class SeoPages
             b.Append("    <meta name=\"robots\" content=\"noindex, follow\" />\n");
             return b.ToString();
         }
-        var image = canonical is null ? "" : new Uri(new Uri(canonical), "/og-image.png").ToString();
+        var image = canonical is null ? "" : new Uri(new Uri(canonical), "/link-preview.jpg").ToString();
         b.Append($"    <link rel=\"canonical\" href=\"{e(canonical!)}\" />\n");
         b.Append($"    <meta property=\"og:type\" content=\"website\" />\n");
         b.Append($"    <meta property=\"og:site_name\" content=\"{SiteName}\" />\n");

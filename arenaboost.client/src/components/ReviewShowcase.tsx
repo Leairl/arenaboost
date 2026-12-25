@@ -100,7 +100,7 @@ function Arrow({ side, onClick }: { side: "left" | "right"; onClick: () => void 
   return (
     <button type="button" onClick={onClick} aria-label={left ? "Earlier reviews" : "More reviews"}
       className={`absolute top-1/2 -translate-y-1/2 ${left ? "-left-4" : "-right-4"} z-10 hidden sm:grid place-items-center
-        h-10 w-10 rounded-full border border-white/15 bg-[#0c0d13]/90 text-white/80 backdrop-blur
+        h-10 w-10 rounded-full border border-white/15 bg-[#0c0c0e]/90 text-white/80 backdrop-blur
         hover:text-white hover:border-white/30 transition-colors cursor-pointer`}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path d={left ? "M10 3 5 8l5 5" : "m6 3 5 5-5 5"} strokeLinecap="round" strokeLinejoin="round" />

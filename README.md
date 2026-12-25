@@ -150,7 +150,7 @@ People are matched by the Discord ID on the ticket and on the coach's profile: a
 ## Search engines (SEO)
 
 The app is a single-page app, so the server writes each page's `<head>` itself (`Services/SeoPages.cs`): its title,
-description, canonical address, link-preview image (`public/og-image.png`, 1200×630) and, on the home page, structured
+description, canonical address, link-preview image (`public/link-preview.jpg`, 1200×630) and, on the home page, structured
 data naming the site. The table of public pages there is also the sitemap; add a page to it when you add a public
 page to the app. Every other page of the app is served with `noindex`, and addresses the app doesn't have get a 404.
 `/robots.txt` and `/sitemap.xml` use `App__PublicUrl`. `www.` addresses redirect to the bare domain.
