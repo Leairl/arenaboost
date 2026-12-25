@@ -130,6 +130,9 @@ app.UseStaticFiles(new StaticFileOptions
     {
         if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
             ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        // the fonts in emails: mail apps only load them with this header
+        if (ctx.Context.Request.Path.StartsWithSegments("/email"))
+            ctx.Context.Response.Headers.AccessControlAllowOrigin = "*";
     },
 });
 if (app.Environment.IsDevelopment())

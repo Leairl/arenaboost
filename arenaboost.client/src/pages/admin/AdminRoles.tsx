@@ -67,7 +67,7 @@ export default function AdminRoles() {
         <Table.Body>
           {groups.map((g) => [
             <Table.Row key={g}>
-              <Table.Cell colSpan={data.roles!.length + 1}><Badge variant="soft">{g}</Badge></Table.Cell>
+              <Table.Cell colSpan={data.roles!.length + 1}><Badge color="gray">{g}</Badge></Table.Cell>
             </Table.Row>,
             ...data.permissions!.filter((p) => p.group === g).map((p) => (
               <Table.Row key={p.name}>

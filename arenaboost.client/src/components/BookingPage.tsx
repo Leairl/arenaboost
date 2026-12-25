@@ -27,7 +27,7 @@ export default function BookingPage({ look, title, subtitle, back, action, child
         <header className="mt-5 mb-6 flex flex-wrap items-start gap-4 sm:flex-nowrap sm:items-center">
           <span className="plan-icon">{look.icon}</span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-semibold leading-tight tracking-tight text-white break-words">{title}</h1>
+            <h1 className="display text-3xl leading-tight! text-white break-words">{title}</h1>
             {subtitle && <p className="mt-1 text-sm leading-6 text-white/65 text-pretty">{subtitle}</p>}
           </div>
           {action}

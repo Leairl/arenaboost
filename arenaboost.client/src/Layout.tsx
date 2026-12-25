@@ -10,13 +10,14 @@ import ScrollOnNavigate from "./components/ScrollOnNavigate";
 interface NavItem {
   to: string;
   label: string;
-  end?: boolean;
   // shown only when the user has one of these; always shown when absent
   anyOf?: string[];
 }
 
 const links: NavItem[] = [
-  { to: "/", label: "Services", end: true },
+  // sections of the front page
+  { to: "/#services", label: "Services" },
+  { to: "/#coaches", label: "Coaches" },
   { to: "/tickets", label: "My tickets", anyOf: [P.ticketsViewOwn] },
   { to: "/advertiser", label: "Advertiser", anyOf: [P.ticketsViewReferred] },
   { to: "/coach", label: "Coach", anyOf: [P.ticketsViewOpen, P.ticketsViewAssigned] },
@@ -24,44 +25,27 @@ const links: NavItem[] = [
   { to: "/track", label: "Track" },
 ];
 
-// on the front page itself, the first links go to its sections
-const homeLinks: NavItem[] = [
-  { to: "/#services", label: "Services" },
-  { to: "/#coaches", label: "Coaches" },
-  ...links.slice(1),
-];
-
 export default function Layout() {
   const { user, can, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  // the front page draws its own full-width sections, and the header and footer match its look (pages/home.css)
+  // the front page draws its own full-width sections
   const home = pathname === "/";
-  const nav = (home ? homeLinks : links).filter((l) => !l.anyOf || can(...l.anyOf));
+  const nav = links.filter((l) => !l.anyOf || can(...l.anyOf));
   const canOrder = !user?.signedIn || can(P.ticketsCreate, P.ticketsCreateForCustomer);
 
   return (
     <div className={classNames("min-h-screen flex flex-col", home && "home")}>
       <ScrollOnNavigate />
-      <header className={classNames("sticky top-0 z-50 border-b border-white/10 bg-[#0a0b10]/80 backdrop-blur-md",
-        home && "hp hp-head", home && nav.length > 4 && "hp-many")}>
-        <Container size="4" px="4" className={home ? "hp-bar" : undefined}>
+      <header className={classNames("hp hp-head sticky top-0 z-50", nav.length > 4 && "hp-many")}>
+        <Container size="4" px="4" className="hp-bar">
           <Flex align="center" justify="between" py="3" gap="4" className="hp-row">
             <Flex align="center" gap="6" className="hp-left">
               <Logo />
-              <nav className={home ? "hp-nav" : "hidden md:flex gap-1 items-center"} aria-label="Main">
+              <nav className="hp-nav" aria-label="Main">
                 {nav.map((l) => (
-                  <NavLink
-                    key={l.to}
-                    to={l.to}
-                    end={l.end}
-                    // links to sections of the front page aren't "the current page"
-                    aria-current={home ? "false" : "page"}
-                    className={({ isActive }) => home ? "" : classNames(
-                      "text-sm font-medium px-3 py-1.5 rounded-md transition-colors",
-                      isActive ? "text-white bg-white/10" : "text-white/65 hover:text-white hover:bg-white/5",
-                    )}
-                  >
+                  // links to sections of the front page are never "the current page"
+                  <NavLink key={l.to} to={l.to} aria-current={l.to.startsWith("/#") ? "false" : "page"}>
                     {l.label}
                   </NavLink>
                 ))}
@@ -69,13 +53,8 @@ export default function Layout() {
             </Flex>
 
             <Flex align="center" gap="3" className={classNames("hp-acts", user?.signedIn && "is-signed-in")}>
-              {home && user && !user.signedIn && <Link className="hp-signin" to="/signin">Sign in</Link>}
-              {home && canOrder && <Link className="hp-btn hp-gold hp-sm" to="/order">Get coached</Link>}
-              {!home && canOrder && (
-                <Button asChild size="2" className="hidden! sm:inline-flex!">
-                  <Link to="/order">Get coached</Link>
-                </Button>
-              )}
+              {user && !user.signedIn && <Link className="hp-signin" to="/signin">Sign in</Link>}
+              {canOrder && <Link className="hp-btn hp-gold hp-sm" to="/order">Get coached</Link>}
               {user?.signedIn ? (
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger>
@@ -85,7 +64,7 @@ export default function Layout() {
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Content align="end">
                     <DropdownMenu.Label>
-                      <Flex gap="2" align="center">{user.email} <Badge size="1">{user.role}</Badge></Flex>
+                      <Flex gap="2" align="center">{user.email} <Badge size="1" color="gray">{user.role}</Badge></Flex>
                     </DropdownMenu.Label>
                     <DropdownMenu.Item onSelect={() => navigate("/profile")}>Profile</DropdownMenu.Item>
                     {can(P.earningsView) && <DropdownMenu.Item onSelect={() => navigate("/payouts")}>Payouts</DropdownMenu.Item>}
@@ -94,11 +73,9 @@ export default function Layout() {
                     <DropdownMenu.Item onSelect={async () => { await signOut(); navigate("/"); }}>Sign out</DropdownMenu.Item>
                   </DropdownMenu.Content>
                 </DropdownMenu.Root>
-              ) : user && !home && (
-                <Button asChild size="2" variant="soft" color="gray"><Link to="/signin">Sign in</Link></Button>
-              )}
+              ) : null}
               {/* small screens: the nav links in a menu */}
-              <div className={home ? "hp-menu" : "md:hidden"}>
+              <div className="hp-menu">
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger>
                     <IconButton variant="soft" color="gray" aria-label="Menu">
@@ -109,7 +86,7 @@ export default function Layout() {
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Content align="end">
                     {nav.map((l) => <DropdownMenu.Item key={l.to} onSelect={() => navigate(l.to)}>{l.label}</DropdownMenu.Item>)}
-                    {home && user && !user.signedIn && <DropdownMenu.Item onSelect={() => navigate("/signin")}>Sign in</DropdownMenu.Item>}
+                    {user && !user.signedIn && <DropdownMenu.Item onSelect={() => navigate("/signin")}>Sign in</DropdownMenu.Item>}
                     {canOrder && <DropdownMenu.Item onSelect={() => navigate("/order")}>Get coached</DropdownMenu.Item>}
                   </DropdownMenu.Content>
                 </DropdownMenu.Root>
@@ -121,27 +98,27 @@ export default function Layout() {
 
       <main className="flex-1">
         {home ? <Outlet /> : (
-          <Container size="4" px="4" py="8">
+          <Container size="4" px={{ initial: "4", sm: "5" }} py="8">
             <Outlet />
           </Container>
         )}
       </main>
 
-      <Footer home={home} />
+      <Footer />
     </div>
   );
 }
 
-function Footer({ home }: { home: boolean }) {
+function Footer() {
   const columns = [
-    { title: "Services", links: [{ to: "/", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/matchmaking", label: "Matchmaking" }, { to: "/track", label: "Track a ticket" }] },
+    { title: "Services", links: [{ to: "/#services", label: "All services" }, { to: "/order", label: "Open a ticket" }, { to: "/matchmaking", label: "Matchmaking" }, { to: "/track", label: "Track a ticket" }] },
     { title: "Account", links: [{ to: "/signin", label: "Sign in" }, { to: "/signup", label: "Create an account" }, { to: "/profile", label: "Profile" }] },
     { title: "Work with us", links: [{ to: "/apply/coach", label: "Become a coach" }, { to: "/apply/advertiser", label: "Become an advertiser" }] },
     { title: "Legal", links: [{ to: "/policy", label: "Service policy" }, { to: "/policy#refunds", label: "Cancellation and refunds" }, { to: "/terms", label: "Terms of use" }, { to: "/privacy", label: "Privacy policy" }] },
   ];
   return (
-    <footer className={classNames("border-t border-white/10 bg-[#08090d]", home && "hp hp-foot")}>
-      <Container size="4" px="4" py="9" className={home ? "hp-footbox" : undefined}>
+    <footer className="hp hp-foot">
+      <Container size="4" px="4" py="9" className="hp-footbox">
         <Grid columns={{ initial: "1", sm: "2", md: "5" }} gap="6">
           <Flex direction="column" gap="3">
             <Logo />

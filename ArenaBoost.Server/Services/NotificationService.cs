@@ -405,5 +405,5 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
 
     private static string A(string word) => ("aeiou".Contains(char.ToLowerInvariant(word[0])) ? "an " : "a ") + word;
 
-    public void Send(string to, string subject, EmailContent content) => email.Enqueue(content.To(to, subject));
+    public void Send(string to, string subject, EmailContent content) => email.Enqueue(content.To(to, subject, Site));
 }
