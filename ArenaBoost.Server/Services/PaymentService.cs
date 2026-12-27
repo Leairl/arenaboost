@@ -12,9 +12,9 @@ public class StripeOptions
     // whsec_... from the Stripe dashboard or `stripe listen`
     public string WebhookSecret { get; set; } = "";
     public string Currency { get; set; } = "usd";
-    // 3D Secure on card payments (tickets and Matchmaking subscriptions): "any" asks the bank to authenticate whenever the card
-    // supports it, which moves "I didn't authorize this" chargebacks to the bank; "automatic" leaves it to Stripe Radar
-    public string RequestThreeDSecure { get; set; } = "any";
+    // 3D Secure on card payments (tickets and Matchmaking subscriptions): "automatic" (what Stripe recommends) runs it when the
+    // bank, the law or a Radar rule asks for it; "any" asks for it on every card that supports it, and overrides Radar's 3DS rules
+    public string RequestThreeDSecure { get; set; } = "automatic";
     // whsec_... of the second webhook endpoint, the one for connected accounts (/api/Payment/ConnectWebhook)
     public string ConnectWebhookSecret { get; set; } = "";
     // coaches must finish Stripe setup before they can ask for tickets; they can never be paid without it
