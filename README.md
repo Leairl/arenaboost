@@ -72,7 +72,12 @@ Stripe can't take either for a US business, so they go through the site's own Pa
 
 - **Same rules as a card:** both boxes and the signed agreement come first. Tickets big enough to be paid by bank can't use PayPal, and Matchmaking subscriptions stay on Stripe.
 - **No double payments:** before taking the money the server checks that the PayPal order is for this ticket and price, closes any open Stripe page and holds the ticket. If PayPal's answer gets lost, the ticket says "confirming" and the webhook, the ticket page or a check every 10 minutes settles it.
-- **Coaches aren't paid automatically:** the money is in PayPal, not Stripe, so completing the ticket sends nothing. Pay the coaches and the advertiser yourself; the ticket in Admin says so.
+- **Paying coaches and advertisers:** the money is in PayPal, so their part goes out from there, to the PayPal email or Venmo they add on `/payouts`. Completing the ticket splits what's left after PayPal's fee, the same way as for Stripe, and sends it with PayPal Payouts. Each payout costs the site $0.25.
+  - **PayPal has to approve Payouts first.** Ask for it in the PayPal account, then set `PayPal__Payouts=true` (default `false`). Until then, completing the ticket works out the amounts and an admin pays them by hand and marks them paid.
+  - **The owner's part stays put:** an admin can choose on `/payouts` to keep their part in the business account. Nothing is sent, and the ticket says so.
+  - **Payouts take a moment.** One stays "Sending" until PayPal says it arrived; the webhook or a check every 10 minutes settles it. It's never sent twice. One nobody claims comes back after 30 days; one PayPal can't deliver waits until the address changes or an admin presses Retry.
+  - **Keep enough in PayPal.** Payouts come out of the PayPal balance. If it's too low (for example because it's moved to the bank every day), the payout waits and is tried again every 10 minutes.
+- **What PayPal shows:** each payment is named "ConquestCoaching: <service>, <what was bought>", with the invoice number `ConquestCoaching-<ticket>`.
 - **Refunds** work from the ticket as usual. A refund made on PayPal's own site isn't recorded here.
 - **Disputes** mark the ticket and email admins. Answer them in PayPal's Resolution Center with the ticket's Evidence page as a PDF.
 
@@ -89,7 +94,7 @@ Customers pay the site's own Stripe account. When the coaching is done, the coac
 - **Someone isn't set up yet:** the ticket completes and their payout waits. It's sent when Stripe approves them, and the site tries again every 10 minutes. An admin can also retry, or mark it paid outside Stripe.
 - **Refunds after a payout aren't taken back automatically.** The refund comes out of the site's balance. To recover the coach's part, reverse the transfer in the Stripe dashboard. Refund first and complete afterwards whenever you can.
 - **Stripe's payout fees are the site's cost.** On top of the card fee, Stripe charges the platform $2 for each account in every month it's paid out to a bank, plus 0.25% + 25¢ per payout (https://stripe.com/connect/pricing, checked December 2026). The split doesn't take these off.
-- **Tickets completed before this was added aren't paid automatically.** Neither are tickets paid with PayPal or outside the site. Pay those yourself.
+- **Tickets completed before this was added aren't paid automatically.** Neither are tickets paid outside the site. Pay those yourself.
 
 **To turn it on**, in the Stripe dashboard (once in test mode, once live):
 1. Activate **Connect** and complete the platform profile (https://dashboard.stripe.com/connect/registration).

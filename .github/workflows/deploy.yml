@@ -52,6 +52,7 @@ jobs:
           PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
           PAYPAL_WEBHOOK_ID: ${{ secrets.PAYPAL_WEBHOOK_ID }}
           PAYPAL_SANDBOX: ${{ vars.PAYPAL_SANDBOX }}
+          PAYPAL_PAYOUTS: ${{ vars.PAYPAL_PAYOUTS }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}

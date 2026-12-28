@@ -4,12 +4,12 @@ import type { AdminOrderDto, AdminPayoutDto, TicketSessionDto } from "../../clie
 import { adminClient, errorMessage, formatPrice } from "../../api";
 import { Money, Section } from "../../components/TicketParts";
 import { SessionRow } from "../../components/TicketSessions";
-import { payoutRoleLabel, payoutStatusColor, payoutStatusLabel } from "../../payouts";
+import { feeOwner, payoutRoleLabel, payoutStatusColor, payoutStatusLabel } from "../../payouts";
 import { formatDate } from "../../tickets";
 
 type Run = (action: () => Promise<AdminOrderDto>) => Promise<void>;
 
-// on a ticket paid through Stripe: check the sessions, then complete it, which pays everyone
+// on a ticket paid through Stripe or PayPal: check the sessions, then complete it, which pays everyone
 export function CompletePanel({ order, busy, onDone }: { order: AdminOrderDto; busy: boolean; onDone: (o: AdminOrderDto) => void }) {
   const [open, setOpen] = useState(false);
   const blocked = order.completeBlocker;
@@ -76,10 +76,17 @@ function CompleteDialog({ order, onDone }: { order: AdminOrderDto; onDone: (o: A
             {!!order.advertiserEarning && <Money label={`Advertiser · ${order.advertiserName}`} value={order.advertiserEarning} />}
           </div>
           <Text as="p" size="1" color="gray" mt="3" className="text-pretty">
-            These are estimates before Stripe's fee. The fee{order.refundedAmount ? ` and the ${formatPrice(order.refundedAmount)} refund come` : " comes"} off
+            These are estimates before {feeOwner(order)} fee. The fee{order.refundedAmount ? ` and the ${formatPrice(order.refundedAmount)} refund come` : " comes"} off
             first, so each gets a little less.
           </Text>
-          {order.coaches?.filter((c) => !c.payoutsReady).map((c) => (
+          {order.payPalCaptureId && (
+            <Text as="p" size="2" color="gray" mt="2" className="text-pretty">
+              The customer paid with {order.paymentMethodType === "venmo" ? "Venmo" : "PayPal"}, so each part goes to the person's own PayPal or
+              Venmo. If someone hasn't added one, their part waits until they do. The owner's part stays in the business if they chose that.
+            </Text>
+          )}
+          {/* payoutsReady is only about Stripe */}
+          {!order.payPalCaptureId && order.coaches?.filter((c) => !c.payoutsReady).map((c) => (
             <Text key={c.coachId} as="p" size="2" color="amber" mt="2" className="text-pretty">
               {c.name} hasn't finished Stripe setup. Their part waits and is sent once they have.
             </Text>
@@ -95,13 +102,13 @@ function CompleteDialog({ order, onDone }: { order: AdminOrderDto; onDone: (o: A
   );
 }
 
-// a completed ticket's real figures from Stripe, and where each person's part stands
+// a completed ticket's real figures from Stripe or PayPal, and where each person's part stands
 export function PayoutsSection({ order, busy, run }: { order: AdminOrderDto; busy: boolean; run: Run }) {
   const m = order.money;
   const payouts = order.payouts ?? [];
   if (!m && !payouts.length) return null;
   const waiting = payouts.some((p) => p.status === "Pending");
-  // rounding, and the site's cut if it has one, stay in the site's Stripe balance
+  // rounding, and the site's cut if it has one, stay in the site's own balance
   const kept = m ? Math.round(((m.net ?? 0) - (m.refunded ?? 0) - payouts.reduce((n, p) => n + (p.amount ?? 0), 0)) * 100) / 100 : 0;
   return (
     <Section title="Payouts" action={waiting && (
@@ -111,22 +118,29 @@ export function PayoutsSection({ order, busy, run }: { order: AdminOrderDto; bus
       {m && (
         <div className="grid gap-1.5 text-sm tabular-nums pb-3">
           <Money label="Customer paid" value={m.gross} />
-          <Money label="Stripe's fee" value={-(m.stripeFee ?? 0)} muted />
+          <Money label={`${feeOwner(order)} fee`} value={-(m.fee ?? 0)} muted />
           <Money label="Left after the fee" value={m.net} strong />
           {!!m.refunded && <Money label="Refunded before the split" value={-m.refunded} color="amber" />}
           {kept > 0 && <Money label="Stays with the site" value={kept} muted />}
         </div>
       )}
       <div className="divide-y divide-white/10 border-t border-white/10">
-        {payouts.map((p) => <PayoutRow key={p.id} payout={p} busy={busy} run={run} />)}
+        {payouts.map((p) => <PayoutRow key={p.id} payout={p} payPal={!!order.payPalCaptureId} busy={busy} run={run} />)}
       </div>
     </Section>
   );
 }
 
-function PayoutRow({ payout: p, busy, run }: { payout: AdminPayoutDto; busy: boolean; run: Run }) {
+function PayoutRow({ payout: p, payPal, busy, run }: {
+  payout: AdminPayoutDto;
+  // the customer paid with PayPal or Venmo, so this part goes out from there
+  payPal: boolean;
+  busy: boolean;
+  run: Run;
+}) {
+  const settled = p.status === "Paid" || p.status === "PaidOutside" || p.status === "KeptInBusiness";
   function settle() {
-    if (!confirm(`Mark ${formatPrice(p.amount)} to ${p.recipientName} as paid another way? Stripe won't send it, and this can't be undone.`)) return;
+    if (!confirm(`Mark ${formatPrice(p.amount)} to ${p.recipientName} as paid another way? ${payPal ? "PayPal" : "Stripe"} won't send it, and this can't be undone.`)) return;
     run(() => adminClient.settlePayout({ payoutId: p.id }));
   }
   return (
@@ -141,8 +155,15 @@ function PayoutRow({ payout: p, busy, run }: { payout: AdminPayoutDto; busy: boo
           {p.status && <Badge color={payoutStatusColor[p.status]}>{payoutStatusLabel[p.status]}</Badge>}
         </Flex>
       </Flex>
-      {p.status !== "Paid" && p.note && <Text as="p" size="2" color="amber" mt="1" className="text-pretty">{p.note}</Text>}
+      {p.status === "KeptInBusiness" && (
+        <Text as="p" size="1" color="gray" mt="1" className="text-pretty">Nothing was sent: this part is already in the site's PayPal and goes to the business's bank account with PayPal's transfers.</Text>
+      )}
+      {p.sendTo && p.status !== "KeptInBusiness" && (
+        <Text as="p" size="1" color="gray" mt="1" className="break-all">{p.wallet ?? "PayPal"}: {p.sendTo}</Text>
+      )}
+      {!settled && p.note && <Text as="p" size="2" color="amber" mt="1" className="text-pretty">{p.note}</Text>}
       {p.stripeTransferId && <Text as="div" size="1" color="gray" mt="1" className="font-mono break-all">{p.stripeTransferId}</Text>}
+      {p.payPalPayoutId && <Text as="div" size="1" color="gray" mt="1" className="font-mono break-all">{p.payPalPayoutId}</Text>}
       {p.status === "Pending" && (
         <Button size="1" variant="soft" color="gray" mt="2" disabled={busy} onClick={settle}>Mark as paid another way</Button>
       )}

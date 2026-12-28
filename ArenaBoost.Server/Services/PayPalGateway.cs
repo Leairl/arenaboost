@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ArenaBoost.Server.Data;
 using ArenaBoost.Server.Models;
 using Microsoft.Extensions.Options;
 
@@ -16,6 +17,8 @@ public class PayPalOptions
     public string ClientSecret { get; set; } = "";
     // the webhook's ID from the same app; without it PayPal's webhook calls are refused
     public string WebhookId { get; set; } = "";
+    // pay coaches and advertisers through PayPal Payouts. PayPal has to approve the account for that first
+    public bool Payouts { get; set; }
     // true for sandbox keys (pretend money)
     public bool Sandbox { get; set; }
 }
@@ -26,9 +29,23 @@ public record PayPalOrder(string Id, string Status, string? CustomId, decimal Am
 
 public enum PayPalCapture { Taken, TryAnotherMethod, Refused }
 
-// PayPal answered with an error, or not at all (Status is null: whatever was asked may have happened)
-public class PayPalException(string message, HttpStatusCode? status = null) : Exception(message)
+// one person's part of a ticket, sent to their PayPal or Venmo
+public record PayPalPayoutRequest(string Key, long PayoutId, long AmountCents, PayPalPayoutWallet Wallet, string SendTo, string Note);
+
+public enum PayPalPayoutProgress { OnItsWay, Unclaimed, Arrived, Failed }
+
+// Error is PayPal's code, Message its explanation; only when it failed
+public record PayPalPayoutState(PayPalPayoutProgress Progress, string? Id = null, string? Error = null, string? Message = null)
 {
+    public bool NotEnoughMoney => PayPalException.IsLowBalance(Error);
+}
+
+// PayPal answered with an error, or not at all (Status is null: whatever was asked may have happened)
+public class PayPalException(string message, HttpStatusCode? status = null, string? name = null) : Exception(message)
+{
+    public static bool IsLowBalance(string? name) => name?.Contains("INSUFFICIENT_FUNDS") == true || name?.Contains("NEGATIVE_BALANCE") == true;
+    // PayPal's code for it
+    public string? Name { get; } = name;
     public HttpStatusCode? Status { get; } = status;
 }
 
@@ -36,7 +53,14 @@ public class PayPalException(string message, HttpStatusCode? status = null) : Ex
 public interface IPayPalGateway
 {
     bool Enabled { get; }
-    Task<string> CreateOrder(Guid trackingCode, string reference, string description, decimal amount);
+    // PayPal is on and lets the site send payouts
+    bool PayoutsEnabled { get; }
+    Task<string> CreateOrder(Guid trackingCode, string reference, string item, string description, decimal amount);
+    // what the payment came to after PayPal's fee; null while PayPal has no settled figures for it
+    Task<ChargeMoney?> GetMoney(string orderId, string captureId);
+    // the payout batch's id. Asking again with the same key gives the batch already made instead of paying twice
+    Task<string> SendPayout(PayPalPayoutRequest request);
+    Task<PayPalPayoutState> GetPayout(string batchId);
     Task<PayPalOrder> GetOrder(string orderId);
     Task<PayPalCapture> Capture(string orderId);
     // the refund's id and status
@@ -51,8 +75,12 @@ public class PayPalGateway(HttpClient http, IOptions<PayPalOptions> options, ILo
 
     public bool Enabled => opt.ClientId.Length > 0 && opt.ClientSecret.Length > 0;
 
-    public async Task<string> CreateOrder(Guid trackingCode, string reference, string description, decimal amount)
+    public bool PayoutsEnabled => Enabled && opt.Payouts;
+
+    // the name, description and number show in the business's PayPal activity and on the customer's receipt
+    public async Task<string> CreateOrder(Guid trackingCode, string reference, string item, string description, decimal amount)
     {
+        var price = new { currency_code = "USD", value = Money(amount) };
         var (_, body) = await Send(HttpMethod.Post, "/v2/checkout/orders", new
         {
             intent = "CAPTURE",
@@ -62,9 +90,10 @@ public class PayPalGateway(HttpClient http, IOptions<PayPalOptions> options, ILo
                 {
                     custom_id = trackingCode.ToString(),
                     // PayPal refuses a second payment with the same invoice number
-                    invoice_id = reference,
-                    description = description.Length > 127 ? description[..127] : description,
-                    amount = new { currency_code = "USD", value = Money(amount) },
+                    invoice_id = $"ConquestCoaching-{reference}",
+                    description = Cut(description),
+                    amount = new { price.currency_code, price.value, breakdown = new { item_total = price } },
+                    items = new[] { new { name = Cut(item), quantity = "1", unit_amount = price } },
                 },
             },
             application_context = new { brand_name = "ConquestCoaching", shipping_preference = "NO_SHIPPING", user_action = "PAY_NOW" },
@@ -108,6 +137,89 @@ public class PayPalGateway(HttpClient http, IOptions<PayPalOptions> options, ILo
         return ((string?)body?["id"] ?? throw new PayPalException("PayPal sent no refund id."), (string?)body["status"] ?? "");
     }
 
+    public async Task<ChargeMoney?> GetMoney(string orderId, string captureId)
+    {
+        var (_, body) = await Send(HttpMethod.Get, $"/v2/payments/captures/{Uri.EscapeDataString(captureId)}");
+        var parts = body?["seller_receivable_breakdown"];
+        if (Cents(parts?["gross_amount"]) is not { } gross || Cents(parts?["net_amount"]) is not { } net
+            || (string?)body?["status"] is not ("COMPLETED" or "PARTIALLY_REFUNDED" or "REFUNDED")) return null;
+        long refunded = 0;
+        // refunds made on PayPal's own site aren't on the ticket
+        if ((string?)body["status"] == "REFUNDED") refunded = gross;
+        else if ((string?)body["status"] == "PARTIALLY_REFUNDED")
+        {
+            var (_, order) = await Send(HttpMethod.Get, $"/v2/checkout/orders/{Uri.EscapeDataString(orderId)}");
+            refunded = (order?["purchase_units"]?[0]?["payments"]?["refunds"] as JsonArray)?
+                .Where(r => (string?)r?["status"] is not ("CANCELLED" or "FAILED")).Sum(r => Cents(r?["amount"]) ?? 0) ?? 0;
+        }
+        // in the account's own currency: without a conversion the net amount is what arrived
+        return new ChargeMoney(captureId, gross, Cents(parts?["paypal_fee"]) ?? gross - net, net,
+            (string?)parts?["net_amount"]?["currency_code"] ?? "", null, refunded);
+    }
+
+    public async Task<string> SendPayout(PayPalPayoutRequest r)
+    {
+        // a Venmo phone is stored as 555-123-4567 and a username with its @
+        var type = r.SendTo.StartsWith('@') ? "USER_HANDLE" : r.SendTo.Contains('@') ? "EMAIL" : "PHONE";
+        var (status, body) = await Send(HttpMethod.Post, "/v1/payments/payouts", new
+        {
+            sender_batch_header = new { sender_batch_id = r.Key, email_subject = "You've been paid by ConquestCoaching", email_message = r.Note },
+            items = new[]
+            {
+                new
+                {
+                    recipient_type = type, amount = new { currency = "USD", value = Money(r.AmountCents / 100m) }, note = r.Note,
+                    sender_item_id = r.PayoutId.ToString(CultureInfo.InvariantCulture), receiver = r.SendTo,
+                    recipient_wallet = r.Wallet == PayPalPayoutWallet.Venmo ? "Venmo" : "PayPal",
+                },
+            },
+        }, allowRefusal: true);
+        if (status < HttpStatusCode.MultipleChoices)
+            // accepted, whatever the answer looks like: never read as a no
+            return (string?)body?["batch_header"]?["payout_batch_id"] ?? throw new PayPalException("PayPal sent no payout id.");
+        if (IsDuplicate(body))
+            return BatchIn(body) ?? throw new PayPalException("PayPal already has this payout but didn't say which.");
+        throw Error(status, body);
+    }
+
+    // "Batch with given sender_batch_id already exists", with a link to that batch
+    private static bool IsDuplicate(JsonNode? body) => (body?["details"] as JsonArray)?.Any(d =>
+        ((string?)d?["field"] ?? "").Contains("sender_batch_id", StringComparison.OrdinalIgnoreCase)
+        && ((string?)d?["issue"] ?? (string?)d?["description"] ?? "").Contains("already", StringComparison.OrdinalIgnoreCase)) == true
+        || ((string?)body?["name"] ?? "").Contains("DUPLICATE", StringComparison.OrdinalIgnoreCase)
+        || ((string?)body?["message"] ?? "").Contains("already exists", StringComparison.OrdinalIgnoreCase);
+
+    private static string? BatchIn(JsonNode? body)
+    {
+        var links = (body?["links"] as JsonArray ?? []).Concat((body?["details"] as JsonArray ?? []).SelectMany(d => d?["link"] as JsonArray ?? d?["links"] as JsonArray ?? []));
+        const string path = "/v1/payments/payouts/";
+        foreach (var link in links)
+            if ((string?)link?["href"] is { } href && href.IndexOf(path, StringComparison.Ordinal) is >= 0 and var at)
+                return href[(at + path.Length)..].Split('?', '/')[0];
+        return null;
+    }
+
+    public async Task<PayPalPayoutState> GetPayout(string batchId)
+    {
+        var (_, body) = await Send(HttpMethod.Get, $"/v1/payments/payouts/{Uri.EscapeDataString(batchId)}");
+        var item = (body?["items"] as JsonArray)?.FirstOrDefault();
+        var id = (string?)item?["transaction_id"] ?? (string?)item?["payout_item_id"];
+        var errors = item?["errors"] is JsonArray list ? list.FirstOrDefault() : item?["errors"];
+        errors ??= body?["batch_header"]?["errors"] is JsonArray more ? more.FirstOrDefault() : body?["batch_header"]?["errors"];
+        var status = (string?)item?["transaction_status"];
+        var batch = (string?)body?["batch_header"]?["batch_status"];
+        return status switch
+        {
+            "SUCCESS" => new(PayPalPayoutProgress.Arrived, id),
+            "UNCLAIMED" => new(PayPalPayoutProgress.Unclaimed, id),
+            "FAILED" or "RETURNED" or "BLOCKED" or "REFUNDED" or "REVERSED" or "DENIED" => Failed(status),
+            // PENDING, ONHOLD, or no item yet
+            _ when batch is "DENIED" or "CANCELED" => Failed(batch),
+            _ => new(PayPalPayoutProgress.OnItsWay, id),
+        };
+        PayPalPayoutState Failed(string what) => new(PayPalPayoutProgress.Failed, id, (string?)errors?["name"] ?? what, (string?)errors?["message"]);
+    }
+
     // asks PayPal whether it sent this. The event goes back exactly as it came: written out again, the check fails
     public async Task<bool> IsFromPayPal(string body, IHeaderDictionary headers)
     {
@@ -122,6 +234,12 @@ public class PayPalGateway(HttpClient http, IOptions<PayPalOptions> options, ILo
         return status == HttpStatusCode.OK && (string?)answer?["verification_status"] == "SUCCESS";
     }
 
+    // at most what PayPal takes, never cutting an emoji in half
+    private static string Cut(string text) => text.Length <= 127 ? text : text[..(char.IsHighSurrogate(text[126]) ? 126 : 127)];
+
+    private static long? Cents(JsonNode? money) =>
+        decimal.TryParse((string?)money?["value"], NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? PayoutSplit.Cents(value) : null;
+
     private static string Money(decimal amount) => amount.ToString("0.00", CultureInfo.InvariantCulture);
 
     private async Task<(HttpStatusCode Status, JsonNode? Body)> Send(HttpMethod method, string path, object? content = null,
@@ -135,7 +253,14 @@ public class PayPalGateway(HttpClient http, IOptions<PayPalOptions> options, ILo
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         var (status, body) = await Read(request);
         if (status < HttpStatusCode.MultipleChoices || (allowRefusal && status < HttpStatusCode.InternalServerError)) return (status, body);
-        throw new PayPalException((string?)body?["details"]?[0]?["description"] ?? (string?)body?["message"] ?? $"PayPal answered {(int)status}.", status);
+        throw Error(status, body);
+    }
+
+    private static PayPalException Error(HttpStatusCode status, JsonNode? body)
+    {
+        var detail = (body?["details"] as JsonArray)?.FirstOrDefault();
+        return new((string?)detail?["description"] ?? (string?)body?["message"] ?? $"PayPal answered {(int)status}.", status,
+            $"{(string?)body?["name"]} {(string?)detail?["issue"]}".Trim());
     }
 
     private async Task<string> Token()

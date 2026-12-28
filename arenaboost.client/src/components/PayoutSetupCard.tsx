@@ -15,7 +15,9 @@ export default function PayoutSetupCard({ payouts }: { payouts: PayoutsDto | nul
             <Badge color={ready ? "green" : "amber"}>{ready ? "Ready" : payouts.inReview ? "Stripe is checking" : "Not set up"}</Badge>
           </Flex>
           <Text as="p" size="2" color="gray" mt="1" className="text-pretty">
-            {ready ? "You're paid through Stripe when an admin completes a ticket."
+            {ready ? payouts.payPal?.enabled && !payouts.payPal.sendTo && !payouts.payPal.keepInBusiness
+                ? "Your Stripe is ready. Add your PayPal or Venmo too, for customers who pay that way."
+                : "You're paid when an admin completes a ticket."
               : payouts.inReview ? "Stripe is checking your details. There's nothing more to do for now."
               : payouts.requiredToClaim ? "Set up payouts with Stripe before you request tickets."
               : "Set up payouts with Stripe so we can pay you."}

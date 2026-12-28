@@ -122,7 +122,7 @@ public sealed class PayoutTests : IDisposable
 
         var dto = await Complete(admin, t);
         Assert.Equal(OrderStatus.Completed, dto.Status);
-        Assert.Equal((100m, 3.20m, 96.80m, 0m), (dto.Money!.Gross, dto.Money.StripeFee, dto.Money.Net, dto.Money.Refunded));
+        Assert.Equal((100m, 3.20m, 96.80m, 0m), (dto.Money!.Gross, dto.Money.Fee, dto.Money.Net, dto.Money.Refunded));
 
         var order = await Order(t);
         Assert.Equal((10000L, 320L, 9680L, 0L), (order.GrossCents, order.StripeFeeCents, order.NetCents, order.PayoutRefundedCents));

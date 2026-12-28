@@ -29,6 +29,11 @@ public class PayoutController(ConnectService connect, ILogger<PayoutController> 
             Url = await connect.SetupLink(MyId(), Origin),
         }), "open Stripe setup");
 
+    // where to send their part of tickets paid with PayPal or Venmo
+    [HttpPost("SavePayPal")]
+    public Task<ActionResult<PayoutsDto>> SavePayPal(SavePayPalPayoutRequest request) =>
+        Run<PayoutsDto>(async () => Ok(await connect.SavePayPal(MyId(), request)), "save where PayPal payouts go");
+
     [HttpPost("DashboardLink")]
     public Task<ActionResult<StripeLinkDto>> DashboardLink() =>
         Run<StripeLinkDto>(async () => Ok(new StripeLinkDto { Url = await connect.DashboardLink(MyId(), Origin) }), "open a Stripe dashboard");

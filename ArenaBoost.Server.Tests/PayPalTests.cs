@@ -255,8 +255,15 @@ public class PayPalTests : IDisposable
         Assert.Equal("needs_response", (await Row(request.TrackingCode)).DisputeStatus);
         await Db(db => db.Orders.Where(o => o.TrackingCode == request.TrackingCode).ExecuteUpdateAsync(u => u.SetProperty(o => o.Status, OrderStatus.InProgress)));
         var admin = await Admin();
-        Task<HttpResponseMessage> Complete() => admin.Http.PostAsJsonAsync("/api/Admin/SetOrderStatus",
-            new { request.TrackingCode, Status = "Completed" }, TestPlayer.Json);
+        await Db(async db =>
+        {
+            var row = await db.Orders.SingleAsync(o => o.TrackingCode == request.TrackingCode);
+            var coach = await app.UserId(admin);
+            row.BoosterId = coach;
+            db.TicketSessions.Add(new TicketSession { OrderId = row.Id, CoachId = coach, HeldAt = DateTimeOffset.UtcNow.AddHours(-2), Minutes = 60, Summary = "Openers", CreatedAt = DateTimeOffset.UtcNow });
+            return await db.SaveChangesAsync();
+        });
+        Task<HttpResponseMessage> Complete() => admin.Http.PostAsJsonAsync("/api/Admin/CompleteOrder", new { request.TrackingCode }, TestPlayer.Json);
         Assert.Contains("PayPal dispute", await Refusal(await Complete()));
 
         await Webhook("CUSTOMER.DISPUTE.RESOLVED", Dispute("RESOLVED", "RESOLVED_SELLER_FAVOUR"));
@@ -305,12 +312,17 @@ public class PayPalGatewayTests
     {
         var (gateway, answers) = Make(HttpStatusCode.Created, """{"id":"5O190127TN364715T"}""");
         var code = Guid.NewGuid();
-        Assert.Equal("5O190127TN364715T", await gateway.CreateOrder(code, "AB12CD", "2v2 Hourly", 47.5m));
+        Assert.Equal("5O190127TN364715T", await gateway.CreateOrder(code, "AB12CD", "ConquestCoaching: " + new string('x', 200), "ConquestCoaching ticket AB12CD: 2v2 Hourly", 47.5m));
         var (url, body, _) = Assert.Single(answers.Sent);
         Assert.Equal("https://api-m.sandbox.paypal.com/v2/checkout/orders", url);
         var unit = JsonDocument.Parse(body).RootElement.GetProperty("purchase_units")[0];
         Assert.Equal(("47.50", "USD"), (unit.GetProperty("amount").GetProperty("value").GetString(), unit.GetProperty("amount").GetProperty("currency_code").GetString()));
-        Assert.Equal((code.ToString(), "AB12CD"), (unit.GetProperty("custom_id").GetString(), unit.GetProperty("invoice_id").GetString()));
+        Assert.Equal("47.50", unit.GetProperty("amount").GetProperty("breakdown").GetProperty("item_total").GetProperty("value").GetString());
+        var item = Assert.Single(unit.GetProperty("items").EnumerateArray());
+        Assert.StartsWith("ConquestCoaching: xx", item.GetProperty("name").GetString());
+        Assert.Equal((127, "1"), (item.GetProperty("name").GetString()!.Length, item.GetProperty("quantity").GetString()));
+        Assert.Equal("ConquestCoaching ticket AB12CD: 2v2 Hourly", unit.GetProperty("description").GetString());
+        Assert.Equal((code.ToString(), "ConquestCoaching-AB12CD"), (unit.GetProperty("custom_id").GetString(), unit.GetProperty("invoice_id").GetString()));
     }
 
     [Fact]
@@ -321,6 +333,81 @@ public class PayPalGatewayTests
              "purchase_units":[{"custom_id":"c","amount":{"currency_code":"USD","value":"50.00"},"payments":{"captures":[{"id":"C1","status":"COMPLETED"}]}}]}
             """);
         Assert.Equal(new PayPalOrder("O1", "COMPLETED", "c", 50m, "USD", "C1", "COMPLETED", "venmo", "Jamie Customer", "v@example.com"), await gateway.GetOrder("O1"));
+    }
+
+    private static readonly PayPalPayoutRequest Payout = new("payout-AB12CD-7-v1", 7, 4650, PayPalPayoutWallet.Venmo, "@jamie-p", "ConquestCoaching ticket AB12CD, coach payout");
+
+    [Theory]
+    [InlineData("@jamie-p", PayPalPayoutWallet.Venmo, "USER_HANDLE", "@jamie-p", "Venmo")]
+    [InlineData("555-123-4567", PayPalPayoutWallet.Venmo, "PHONE", "555-123-4567", "Venmo")]
+    [InlineData("j@example.com", PayPalPayoutWallet.PayPal, "EMAIL", "j@example.com", "PayPal")]
+    public async Task A_payout_says_who_what_and_why(string sendTo, PayPalPayoutWallet wallet, string type, string receiver, string sentWallet)
+    {
+        var (gateway, answers) = Make(HttpStatusCode.Created, """{"batch_header":{"payout_batch_id":"B1","batch_status":"PENDING"}}""");
+        Assert.Equal("B1", await gateway.SendPayout(Payout with { SendTo = sendTo, Wallet = wallet }));
+        var (url, body, _) = Assert.Single(answers.Sent);
+        Assert.Equal("https://api-m.sandbox.paypal.com/v1/payments/payouts", url);
+        var root = JsonDocument.Parse(body).RootElement;
+        Assert.Equal("payout-AB12CD-7-v1", root.GetProperty("sender_batch_header").GetProperty("sender_batch_id").GetString());
+        var item = Assert.Single(root.GetProperty("items").EnumerateArray());
+        string? Text(string name) => item.GetProperty(name).GetString();
+        Assert.Equal((type, receiver, sentWallet, "7", Payout.Note), (Text("recipient_type"), Text("receiver"), Text("recipient_wallet"), Text("sender_item_id"), Text("note")));
+        Assert.Equal(("46.50", "USD"), (item.GetProperty("amount").GetProperty("value").GetString(), item.GetProperty("amount").GetProperty("currency").GetString()));
+    }
+
+    [Fact]
+    public async Task The_same_payout_asked_twice_gives_the_first_batch()
+    {
+        var (gateway, _) = Make(HttpStatusCode.BadRequest, """
+            {"name":"USER_BUSINESS_ERROR","message":"User business error.","details":[{"field":"SENDER_BATCH_ID","location":"body","issue":"Batch with given sender_batch_id already exists"}],
+             "links":[{"href":"https://api-m.sandbox.paypal.com/v1/payments/payouts/CQMWKDQF5GFLL","rel":"self","method":"GET"}]}
+            """);
+        Assert.Equal("CQMWKDQF5GFLL", await gateway.SendPayout(Payout));
+        // a duplicate we can't trace isn't a no
+        (gateway, _) = Make(HttpStatusCode.BadRequest, """{"message":"Batch with given sender_batch_id already exists"}""");
+        Assert.Null((await Assert.ThrowsAsync<PayPalException>(() => gateway.SendPayout(Payout))).Status);
+        // nor is an accepted one with an answer we can't read
+        (gateway, _) = Make(HttpStatusCode.Created, "{}");
+        Assert.Null((await Assert.ThrowsAsync<PayPalException>(() => gateway.SendPayout(Payout))).Status);
+        (gateway, _) = Make(HttpStatusCode.UnprocessableEntity, """{"name":"INSUFFICIENT_FUNDS","message":"Sender does not have sufficient funds. Please add funds and retry."}""");
+        var no = await Assert.ThrowsAsync<PayPalException>(() => gateway.SendPayout(Payout));
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "INSUFFICIENT_FUNDS"), (no.Status, no.Name));
+    }
+
+    [Theory]
+    [InlineData("SUCCESS", "SUCCESS", PayPalPayoutProgress.Arrived)]
+    [InlineData("SUCCESS", "UNCLAIMED", PayPalPayoutProgress.Unclaimed)]
+    [InlineData("SUCCESS", "RETURNED", PayPalPayoutProgress.Failed)]
+    [InlineData("PROCESSING", "ONHOLD", PayPalPayoutProgress.OnItsWay)]
+    [InlineData("PENDING", null, PayPalPayoutProgress.OnItsWay)]
+    [InlineData("DENIED", null, PayPalPayoutProgress.Failed)]
+    public async Task A_payouts_progress_is_read(string batch, string? item, PayPalPayoutProgress expected)
+    {
+        var items = item is null ? "[]" : $$$"""[{"payout_item_id":"I1","transaction_status":"{{{item}}}","errors":{"name":"INSUFFICIENT_FUNDS","message":"m"}}]""";
+        var (gateway, _) = Make(HttpStatusCode.OK, "{\"batch_header\":{\"batch_status\":\"" + batch + "\"},\"items\":" + items + "}");
+        var state = await gateway.GetPayout("B1");
+        Assert.Equal(expected, state.Progress);
+        if (item == "RETURNED") Assert.True(state.NotEnoughMoney);
+    }
+
+    [Theory]
+    [InlineData("COMPLETED", 0)]
+    [InlineData("PARTIALLY_REFUNDED", 1500)]
+    [InlineData("REFUNDED", 5000)]
+    public async Task The_fee_and_refunds_are_read(string status, long refunded)
+    {
+        var answers = new Answers((r, _) => (HttpStatusCode.OK, r.RequestUri!.AbsolutePath.Contains("captures")
+            ? $$$"""{"status":"{{{status}}}","seller_receivable_breakdown":{"gross_amount":{"currency_code":"USD","value":"50.00"},"paypal_fee":{"currency_code":"USD","value":"2.24"},"net_amount":{"currency_code":"USD","value":"47.76"} } }"""
+            : """{"purchase_units":[{"payments":{"refunds":[{"status":"COMPLETED","amount":{"value":"10.00"}},{"status":"PENDING","amount":{"value":"5.00"}},{"status":"FAILED","amount":{"value":"9.00"}}]}}]}"""));
+        var gateway = new PayPalGateway(new HttpClient(answers), Options.Create(new PayPalOptions { ClientId = "id", ClientSecret = "s" }), NullLogger<PayPalGateway>.Instance);
+        Assert.Equal(new ChargeMoney("C1", 5000, 224, 4776, "USD", null, refunded), await gateway.GetMoney("O1", "C1"));
+    }
+
+    [Fact]
+    public async Task A_payment_without_figures_yet_has_none()
+    {
+        var (gateway, _) = Make(HttpStatusCode.OK, """{"status":"PENDING"}""");
+        Assert.Null(await gateway.GetMoney("O1", "C1"));
     }
 
     [Theory]

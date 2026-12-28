@@ -79,7 +79,7 @@ function OpenTickets({ canRequest, needsPayouts }: { canRequest: boolean; needsP
     <Flex direction="column" gap="3">
       <Text size="2" color="gray">
         Paid tickets waiting for a coach. Request one, and an admin decides who gets it. Once you're approved, admins add you
-        to a Discord group with the customer.{showEarning && " What you earn is an estimate before Stripe's fee."}
+        to a Discord group with the customer.{showEarning && " What you earn is an estimate before the card or PayPal fee."}
       </Text>
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       {!tickets && !error && <Text color="gray">Loading…</Text>}
@@ -296,7 +296,7 @@ function JobTicket({ job, showEarning, error, busy, onFinish }: {
             {showEarning && (
               <Field label="You earn">
                 <Text weight="bold">{formatPrice(job.earning ?? 0)}</Text>
-                {job.status !== "Completed" && <Text size="1" color="gray"> estimate, before Stripe's fee</Text>}
+                {job.status !== "Completed" && <Text size="1" color="gray"> estimate, before the card or PayPal fee</Text>}
               </Field>
             )}
           </Section>

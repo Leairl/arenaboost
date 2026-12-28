@@ -1,7 +1,7 @@
 namespace ArenaBoost.Server.Services;
 
-// every 10 minutes: settles PayPal payments left hanging and retries unpaid payouts. A restart or a lost connection can leave one half done
-public class PayoutWorker(IServiceScopeFactory scopes, IConnectGateway stripe, ILogger<PayoutWorker> logger) : BackgroundService
+// every 10 minutes: settles PayPal payments left hanging, retries unpaid payouts and asks PayPal how the sent ones went. A restart or a lost connection can leave one half done
+public class PayoutWorker(IServiceScopeFactory scopes, ILogger<PayoutWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -19,7 +19,6 @@ public class PayoutWorker(IServiceScopeFactory scopes, IConnectGateway stripe, I
                 {
                     logger.LogError(ex, "The PayPal check failed; trying again in 10 minutes");
                 }
-                if (!stripe.Enabled) continue;
                 try
                 {
                     using var scope = scopes.CreateScope();

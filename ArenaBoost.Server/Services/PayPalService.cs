@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace ArenaBoost.Server.Services;
 
 // PayPal and Venmo payments for tickets. Stripe can't take either for a US business, so the money goes to the site's PayPal
-// account: Stripe payouts don't apply to these tickets, and an admin pays the coaches themselves.
+// account, and PayoutService pays the coaches from there.
 public class PayPalService(
     IPayPalGateway paypal,
     IOptions<PayPalOptions> options,
@@ -18,6 +18,7 @@ public class PayPalService(
     CatalogService catalog,
     TicketEvidenceService evidence,
     NotificationService notify,
+    PayoutService payouts,
     ILogger<PayPalService> logger)
 {
     // how long a payment may be under way before a check may conclude that it never happened
@@ -46,7 +47,7 @@ public class PayPalService(
         try
         {
             id = await paypal.CreateOrder(order.TrackingCode, order.Reference,
-                $"{OrderService.Describe(order, service?.Kind)} (ticket {order.Reference})", order.QuotedPrice);
+                OrderService.PaymentItem(order, service), OrderService.PaymentLabel(order, service), order.QuotedPrice);
         }
         catch (PayPalException ex)
         {
@@ -210,6 +211,7 @@ public class PayPalService(
         var type = (string?)evt?["event_type"] ?? "";
         var resource = evt?["resource"];
         if (type.StartsWith("PAYMENT.CAPTURE.") && Guid.TryParse((string?)resource?["custom_id"], out var code)) await Sync(code);
+        else if (type.StartsWith("PAYMENT.PAYOUTS-ITEM.") && (string?)resource?["payout_batch_id"] is { } batch) await payouts.CheckPayPal(batch);
         else if (type.StartsWith("CUSTOMER.DISPUTE.") && resource is not null) await ApplyDispute(resource, type == "CUSTOMER.DISPUTE.CREATED");
         return true;
     }

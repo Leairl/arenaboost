@@ -85,7 +85,7 @@ public class PaymentService(
             {
                 // ties the payment to the transfers made from it
                 TransferGroup = $"ticket_{order.Reference}",
-                Description = $"ConquestCoaching ticket {order.Reference}{(order.CustomTitle is { } title ? $": {title}" : "")}",
+                Description = OrderService.PaymentLabel(order, service),
                 Metadata = new Dictionary<string, string> { ["tracking_code"] = code, ["ticket"] = order.Reference },
             },
             // big tickets: bank only (bank debits can't be charged back like cards); otherwise every method the

@@ -131,6 +131,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
 
+                    b.Property<bool>("KeepInBusiness")
+                        .HasColumnType("boolean")
+                        .HasColumnName("keep_in_business");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("lockout_enabled");
@@ -152,6 +156,16 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
+
+                    b.Property<string>("PayPalSendTo")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("pay_pal_send_to");
+
+                    b.Property<string>("PayPalWallet")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("pay_pal_wallet");
 
                     b.Property<string>("PhoneNumber")
                         .HasColumnType("text")
@@ -1553,6 +1567,30 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
+                    b.Property<string>("PayPalBatchId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("paypal_batch_id");
+
+                    b.Property<string>("PayPalPayoutId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("paypal_payout_id");
+
+                    b.Property<string>("PayPalSendTo")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("paypal_send_to");
+
+                    b.Property<DateTimeOffset?>("PayPalTriedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paypal_tried_at");
+
+                    b.Property<string>("PayPalWallet")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("paypal_wallet");
+
                     b.Property<long>("RecipientId")
                         .HasColumnType("bigint")
                         .HasColumnName("recipient_id");
@@ -1577,6 +1615,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("payout_status");
 
+                    b.Property<bool>("Stopped")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stopped");
+
                     b.Property<string>("StripeTransferId")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
@@ -1587,6 +1629,9 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PayPalBatchId")
+                        .IsUnique();
 
                     b.HasIndex("RecipientId");
 

@@ -90,7 +90,7 @@ export default function Advertiser() {
             <Paginator page={pager.page} pageSize={pager.pageSize} total={pager.total} onChange={pager.setPage} />
             </>
           )}
-          <Text size="1" color="gray">Open a ticket to message its customer.{data.earnings && " Until a ticket is completed, what you earn is an estimate before Stripe's fee."}</Text>
+          <Text size="1" color="gray">Open a ticket to message its customer.{data.earnings && " Until a ticket is completed, what you earn is an estimate before the card or PayPal fee."}</Text>
         </>
       )}
     </Flex>

@@ -45,18 +45,21 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
             });
     }
 
-    // a completed ticket's money is on its way to a coach's or referrer's Stripe account
+    // a completed ticket's money reached a coach's or referrer's Stripe, PayPal or Venmo account
     public async Task PayoutSent(Order order, TicketPayout payout)
     {
         if (!(await accounts.Contacts([payout.RecipientId])).TryGetValue(payout.RecipientId, out var to)) return;
+        // null for Stripe
+        var wallet = payout.PayPalWallet;
+        var account = $"{wallet?.ToString() ?? "Stripe"} account";
         Send(to.Email, $"You've been paid for ticket {order.Reference}", new EmailContent
         {
             Greeting = $"Hi {to.Name},",
             Heading = $"{payout.AmountCents / 100m:0.00} USD for ticket {order.Reference}",
             Paragraphs =
             [
-                $"Ticket {order.Reference} is completed, and we sent {payout.AmountCents / 100m:0.00} USD to your Stripe account. That's your share after Stripe's processing fee.",
-                "Stripe moves it on to your bank account. Your Stripe dashboard shows when it arrives.",
+                $"Ticket {order.Reference} is completed, and we sent {payout.AmountCents / 100m:0.00} USD to your {account}. That's your share after {(wallet is null ? "Stripe" : "PayPal")}'s processing fee.",
+                wallet is null ? "Stripe moves it on to your bank account. Your Stripe dashboard shows when it arrives." : $"It's in your {wallet} balance now.",
             ],
             ButtonLabel = "See your payouts",
             ButtonUrl = $"{Site}/payouts",
@@ -77,6 +80,44 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
                 "Open your Payouts page and finish what Stripe asks for. The money is sent automatically once Stripe approves your account.",
             ],
             ButtonLabel = "Finish setting up",
+            ButtonUrl = $"{Site}/payouts",
+        });
+    }
+
+    // the same for a ticket paid with PayPal: they haven't said where to send it
+    public async Task PayPalPayoutWaiting(Order order, TicketPayout payout)
+    {
+        if (!(await accounts.Contacts([payout.RecipientId])).TryGetValue(payout.RecipientId, out var to)) return;
+        Send(to.Email, $"Tell us where to send your pay for ticket {order.Reference}", new EmailContent
+        {
+            Greeting = $"Hi {to.Name},",
+            Heading = $"{payout.AmountCents / 100m:0.00} USD is waiting for you",
+            Paragraphs =
+            [
+                $"Ticket {order.Reference} is completed. The customer paid with PayPal or Venmo, so your {payout.AmountCents / 100m:0.00} USD goes to your PayPal or Venmo too, and we don't have yours yet.",
+                "Add your PayPal email or your Venmo on your Payouts page.",
+            ],
+            ButtonLabel = "Add PayPal or Venmo",
+            ButtonUrl = $"{Site}/payouts",
+        });
+    }
+
+    // someone's payouts go somewhere else from now on
+    public async Task PayPalPayoutChanged(long userId, PayPalPayoutWallet? wallet, string? sendTo, bool keep)
+    {
+        if (!(await accounts.Contacts([userId])).TryGetValue(userId, out var to)) return;
+        Send(to.Email, "Your payout details were changed", new EmailContent
+        {
+            Greeting = $"Hi {to.Name},",
+            Heading = "Your payout details were changed",
+            Paragraphs =
+            [
+                keep ? "Your part of tickets paid with PayPal or Venmo now stays in the business account."
+                    : sendTo is null ? "Your PayPal or Venmo details were removed, so your part of tickets paid that way waits until you add new ones."
+                    : $"Your part of tickets paid with PayPal or Venmo now goes to {wallet}: {sendTo}.",
+                "If this wasn't you, change your password right away and message an admin.",
+            ],
+            ButtonLabel = "Check your payouts",
             ButtonUrl = $"{Site}/payouts",
         });
     }
