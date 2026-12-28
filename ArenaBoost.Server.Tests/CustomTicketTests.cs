@@ -119,24 +119,20 @@ public class CustomTicketTests(AppFactory app)
         var ticket = await Placed(admin);
         await Db(db => db.Orders.Where(o => o.TrackingCode == ticket.TrackingCode).ExecuteUpdateAsync(u => u
             .SetProperty(o => o.Status, OrderStatus.InProgress).SetProperty(o => o.PaidAt, DateTimeOffset.UtcNow.AddHours(-3))));
-        Task<HttpResponseMessage> Log(string? call, string? game = null) => admin.Http.PostAsJsonAsync("/api/TicketBoard/LogSession", new LogSessionRequest
+        Task<HttpResponseMessage> Log(string? screenshot) => admin.Http.PostAsJsonAsync("/api/TicketBoard/LogSession", new LogSessionRequest
         {
             Reference = ticket.Reference, HeldAt = DateTimeOffset.UtcNow.AddHours(-1), Minutes = 60,
-            Summary = "Positioning and cooldowns.", CallScreenshotUrl = call, GameScreenshotUrl = game,
+            Summary = "Positioning and cooldowns.", ScreenshotUrl = screenshot,
         }, TestPlayer.Json);
         var agreement = await TestPlayer.Read<AgreementDto>(await app.CreateClient().GetAsync($"/api/Order/Agreement?trackingCode={ticket.TrackingCode}"));
         Assert.Contains("Healer coaching package", agreement.Text);
         Assert.Contains("North American (NA) region", agreement.Text);
 
-        // the call is always needed; the last game only if there is one
-        const string call = "https://imgur.com/a/call123";
-        foreach (var (without, says) in new[] { (await Log(null), "Add a screenshot"), (await Log(call, "https://imgur.com.evil.com/a/game123"), "Imgur link") })
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, without.StatusCode);
-            Assert.Contains(says, await without.Content.ReadAsStringAsync());
-        }
-        var logged = await TestPlayer.Read<TicketSessionsDto>(await Log(call));
-        Assert.Equal((call, (string?)null), (Assert.Single(logged.Sessions).CallScreenshotUrl, logged.Sessions[0].GameScreenshotUrl));
+        // the screenshot is only a suggestion, but it has to be on Imgur
+        var wrong = await Log("https://imgur.com.evil.com/a/done123");
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Contains("Imgur link", await wrong.Content.ReadAsStringAsync());
+        Assert.Null(Assert.Single((await TestPlayer.Read<TicketSessionsDto>(await Log(null))).Sessions).ScreenshotUrl);
     }
 
     private static Task<HttpResponseMessage> Write(HttpClient http, Guid code) =>

@@ -40,9 +40,9 @@ export default function TicketEvidence() {
   const o = ev.order!;
   const a = ev.agreement;
   const disputeOpen = !!o.disputeStatus && !["won", "lost", "warning_closed", "under_review", "warning_under_review"].includes(o.disputeStatus);
-  // screenshots, or what older sessions were proven with
-  const proven = ev.sessions?.filter((s) => s.callScreenshotUrl || s.gameScreenshotUrl || s.vodUrl || s.discordUrl || s.discordLog).length ?? 0;
-  const confirmed = ev.sessions?.filter((s) => s.confirmedAt).length ?? 0;
+  // a screenshot, or what older sessions were proven with
+  const proven = ev.sessions?.filter((s) => s.screenshotUrl || s.vodUrl || s.discordUrl || s.discordLog).length ?? 0;
+  const reported = ev.sessions?.filter((s) => s.questionedAt).length ?? 0;
 
   return (
     <Flex direction="column" gap="4" className="evidence-page">
@@ -53,7 +53,7 @@ export default function TicketEvidence() {
           <Text size="2" color="gray">Generated {new Date().toLocaleString()} · status {o.status && statusLabel[o.status]}</Text>
         </div>
         <Flex gap="2" className="print:hidden">
-          {disputeOpen && (
+          {disputeOpen && !o.payPalCaptureId && (
             <Button color="red" disabled={busy} onClick={prepare}>{busy ? "Sending…" : "Fill in evidence in Stripe"}</Button>
           )}
           <Button variant="soft" onClick={() => window.print()}>Print / save as PDF</Button>
@@ -73,8 +73,10 @@ export default function TicketEvidence() {
       {o.disputeStatus && (
         <Callout.Root color={disputeOpen ? "red" : "gray"}>
           <Callout.Text>
-            Chargeback {o.disputeStatus.replace(/_/g, " ")} · {formatPrice(o.disputeAmount ?? 0)} · reason {o.disputeReason?.replace(/_/g, " ")}
+            {o.payPalCaptureId ? "PayPal dispute" : "Chargeback"} {o.disputeStatus.replace(/_/g, " ")} · {formatPrice(o.disputeAmount ?? 0)} · reason {o.disputeReason?.replace(/_/g, " ")}
             {o.disputeEvidenceDueBy && <> · evidence due {formatExact(o.disputeEvidenceDueBy)}</>}
+            {disputeOpen && o.payPalCaptureId && <>. Save this page as a PDF and attach it to your answer in{" "}
+              <Link href={o.disputeUrl} target="_blank" rel="noopener noreferrer">PayPal's Resolution Center ↗</Link></>}
           </Callout.Text>
         </Callout.Root>
       )}
@@ -83,12 +85,12 @@ export default function TicketEvidence() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Check ok={!!a} label="Signed agreement" detail={a ? `as ${a.signedName}, ${formatExact(a.signedAt)}` : "not signed"} />
         <Check ok={o.threeDSecureResult === "authenticated"} label="3D Secure"
-          detail={o.paymentMethodType === "us_bank_account" ? "bank payment (ACH)" : o.threeDSecureResult?.replace(/_/g, " ") ?? "not used"} />
+          detail={o.paymentMethodType === "us_bank_account" ? "bank payment (ACH)" : o.payPalCaptureId ? "not used by PayPal" : o.threeDSecureResult?.replace(/_/g, " ") ?? "not used"} />
         <Check ok={!!o.policyAcceptedAt} label="Policy accepted"
           detail={!o.policyAcceptedAt ? "no" : `version ${o.policyVersion}${o.refundTermsAcceptedAt ? ", refund terms in their own box" : ""}`} />
-        <Check ok={confirmed > 0} label="Sessions confirmed"
-          detail={`${confirmed} of ${ev.sessions?.length ?? 0} by the customer`} />
-        <Check ok={proven > 0} label="Proof of delivery" detail={`${proven} of ${ev.sessions?.length ?? 0} with screenshots, a VOD or a Discord record`} />
+        <Check ok={!!ev.sessions?.length && reported === 0} label="No problems reported"
+          detail={!ev.sessions?.length ? "no sessions logged" : reported ? `${reported} of ${ev.sessions.length} reported by the customer` : "by the customer"} />
+        <Check ok={proven > 0} label="Proof of delivery" detail={`${proven} of ${ev.sessions?.length ?? 0} with a screenshot, a VOD or a Discord record`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2 items-start">
@@ -99,9 +101,10 @@ export default function TicketEvidence() {
           {o.customDescription && <Field label="What was sold"><span className="whitespace-pre-wrap">{o.customDescription}</span></Field>}
           <Field label="Paid">{o.paidAt ? `${formatPrice(o.quotedPrice)} on ${formatExact(o.paidAt)}` : "not paid"}</Field>
           {o.paymentMethodType && <Field label="Paid with"><PaymentMethod order={o} /></Field>}
-          <Field label="Cardholder">{o.billingName ?? <Text color="gray">not recorded</Text>}</Field>
+          <Field label={o.payPalCaptureId ? "Payer" : "Cardholder"}>{o.billingName ?? <Text color="gray">not recorded</Text>}</Field>
           {o.billingEmail && <Field label="Billing email">{o.billingEmail}</Field>}
           {o.stripePaymentIntentId && <Field label="Stripe payment"><Text className="font-mono text-xs">{o.stripePaymentIntentId}</Text></Field>}
+          {o.payPalCaptureId && <Field label="PayPal payment"><Text className="font-mono text-xs">{o.payPalCaptureId}</Text></Field>}
           {!!o.refundedAmount && <Field label="Refunded">{formatPrice(o.refundedAmount)} on {formatExact(o.refundedAt)}</Field>}
           <Field label="Coach">{o.boosterName ?? "none"}</Field>
         </Section>
@@ -110,7 +113,7 @@ export default function TicketEvidence() {
           {a ? (
             <>
               <Field label="Signed as">{a.signedName}</Field>
-              <Field label="Billing name">{a.billingName ?? <Text color="gray">not recorded (paid outside Stripe)</Text>}</Field>
+              <Field label="Billing name">{a.billingName ?? <Text color="gray">not recorded (paid outside the site)</Text>}</Field>
               <Field label="When">{formatExact(a.signedAt)}</Field>
               <Field label="IP">{a.ip ?? "unknown"}{a.signedInToAccount && <Text color="gray"> · signed in to their account</Text>}</Field>
               <Field label="Browser"><Text size="1" className="break-all">{a.userAgent}</Text></Field>
@@ -141,7 +144,7 @@ export default function TicketEvidence() {
                   <Table.Cell>{formatMinutes(s.minutes ?? 0)}</Table.Cell>
                   <Table.Cell>{s.coachName}</Table.Cell>
                   <Table.Cell className="whitespace-pre-wrap">{s.summary}{s.questionNote && <Text as="div" color="red">“{s.questionNote}”</Text>}<SessionProof s={s} printable /></Table.Cell>
-                  <Table.Cell><SessionStatus s={s} />{(s.confirmedAt ?? s.questionedAt) && <Text as="div" size="1" color="gray">{formatExact(s.confirmedAt ?? s.questionedAt)}</Text>}</Table.Cell>
+                  <Table.Cell><SessionStatus s={s} />{(s.questionedAt ?? s.confirmedAt) ? <Text as="div" size="1" color="gray">{formatExact(s.questionedAt ?? s.confirmedAt)}</Text> : <Text size="1" color="gray">No problem reported</Text>}</Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>

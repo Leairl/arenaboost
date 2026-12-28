@@ -112,12 +112,10 @@ export default function Policy() {
             except on custom tickets, in the messages on your ticket. Start times depend on coach availability.
           </p>
           <p>
-            Your coach logs every session on your ticket: the date and time, how long it was, what it covered, and proof
-            that it took place. The proof is links to screenshots on Imgur: one of the Discord call showing its length, and
-            one of the last game's win or loss, which is optional for VOD reviews and custom tickets. Sessions logged
-            before December 28, 2026 may have other proof, such as a recording link or the Discord record. We ask you to
-            confirm each session, or tell us if something isn't right. We keep these records in case a payment is ever
-            questioned.
+            Your coach logs every session on your ticket: the date and time, how long it was and what it covered, often with a
+            screenshot of the completed service on Imgur. Sessions logged before December 28, 2026 may have a recording link
+            or the Discord record instead. You don't have to confirm anything. If something isn't right, report it on your
+            ticket and our admins will look into it. We keep these records in case a payment is ever questioned.
           </p>
         </Section>
 
@@ -181,7 +179,7 @@ export default function Policy() {
           <p>
             To cancel or ask for a refund, use the refund request on your ticket page, or email{" "}
             <a href={`mailto:${business.contactEmail}`}>{business.contactEmail}</a>. Approved refunds go back to
-            your original payment method through Stripe.
+            your original payment method.
           </p>
         </Section>
 

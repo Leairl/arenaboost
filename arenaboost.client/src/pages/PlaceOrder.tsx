@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   Button, Callout, Flex, SegmentedControl, Text, TextArea, TextField,
 } from "@radix-ui/themes";
@@ -11,11 +11,13 @@ import { describeTicket } from "../tickets";
 import { ASIDE, COLUMNS, PANEL, SOFT } from "../components/bookingPanel";
 import { Choice, Row, SecurePayment, SummaryLine, SummaryService, Total } from "../components/bookingForm";
 import BookingPage from "../components/BookingPage";
+import PayPalButtons from "../components/PayPalButtons";
 import PaymentLink from "../components/PaymentLink";
 import PolicyConsent from "../components/PolicyConsent";
 import { isFullName, NO_CONSENT } from "../consent";
 import AgreementSignature from "../components/AgreementSignature";
 import { useAgreementPreview } from "../hooks/useAgreementPreview";
+import { usePayPal } from "../hooks/usePayPal";
 import ServiceIncludes from "../components/ServiceIncludes";
 import { serviceBenefits, serviceDetails, serviceIntro } from "../benefits";
 import { CUSTOM_LOOK, serviceLook, variantLabel, type ServiceLook } from "../serviceLook";
@@ -30,6 +32,11 @@ export default function PlaceOrder() {
   // anyone can look at what a service includes and costs; ordering takes an account
   const guest = !user?.signedIn;
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const payPal = usePayPal();
+  const form = useRef<HTMLFormElement>(null);
+  // the ticket opened for a PayPal payment that isn't finished
+  const payPalTicket = useRef<OrderStatusDto | null>(null);
   const canSelf = can(P.ticketsCreate);
   const canCatalogCustomer = can(P.ticketsCreateForCustomer);
   const canCustom = can(P.adminCustomTickets);
@@ -106,6 +113,38 @@ export default function PlaceOrder() {
     setDiscordId(m === "self" ? user?.discordId ?? "" : "");
   }
 
+  const ticketRequest = () => ({
+    serviceId: Number(serviceId),
+    hours: Number(hours),
+    currentRating: currentRating === "" ? undefined : Number(currentRating),
+    discordId,
+    characterUrl,
+    customerName: mode === "customer" ? customerName : undefined,
+    notes: notes || undefined,
+  });
+
+  // a PayPal button opens the ticket, then the order at PayPal
+  async function startPayPal() {
+    setError(null);
+    setSubmitting(true);
+    const order = await orderClient.place(ticketRequest());
+    payPalTicket.current = order;
+    const { orderId } = await paymentClient.startPayPal({
+      trackingCode: order.trackingCode, acceptPolicy: consent.policy, acceptRefunds: consent.refunds,
+      signedName, agreementSha256: agreement?.textSha256,
+    });
+    return { trackingCode: order.trackingCode!, orderId: orderId! };
+  }
+
+  // the ticket exists by now, unless placing it was what failed
+  function payPalStopped(message?: string) {
+    setSubmitting(false);
+    if (payPalTicket.current) {
+      setPlaced(payPalTicket.current);
+      setPayError(message ?? null);
+    } else if (message) setError(message);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     // guests have no submit button, but Enter in a lone field would still submit
@@ -132,15 +171,7 @@ export default function PlaceOrder() {
       return;
     }
 
-    const request = {
-      serviceId: Number(serviceId),
-      hours: Number(hours),
-      currentRating: currentRating === "" ? undefined : Number(currentRating),
-      discordId,
-      characterUrl,
-      customerName: mode === "customer" ? customerName : undefined,
-      notes: notes || undefined,
-    };
+    const request = ticketRequest();
 
     if (mode === "customer") {
       try {
@@ -170,7 +201,7 @@ export default function PlaceOrder() {
       window.location.assign(checkout.url!);
     } catch (err) {
       setPlaced(order);
-      setPayError(errorMessage(err));
+      setPayError(`We couldn't open the payment page: ${errorMessage(err)} You can pay later from the ticket page.`);
       setSubmitting(false);
     }
   }
@@ -208,7 +239,7 @@ export default function PlaceOrder() {
         lines={[["Session", describeTicket(placed)]]} total={placed.quotedPrice}>
         {payError && (
           <Callout.Root color="amber">
-            <Callout.Text>We couldn't open the payment page: {payError} You can pay later from the ticket page.</Callout.Text>
+            <Callout.Text>{payError}</Callout.Text>
           </Callout.Root>
         )}
         <Flex>
@@ -219,6 +250,7 @@ export default function PlaceOrder() {
   }
 
   const forCustomer = mode === "customer";
+  const takesPayPal = !!payPal && paysHere && (payPal.priceLimit == null || (total ?? 0) < payPal.priceLimit);
   const picked = custom || !!service;
   const look = service ? serviceLook(service.kind) : CUSTOM_LOOK;
   const naOnly = service?.kind === "Hourly";
@@ -228,7 +260,7 @@ export default function PlaceOrder() {
       subtitle={forCustomer
         ? "Fill in the details, then send your customer the link to review and pay."
         : "Choose your session, add your details, and pay online."}>
-      <form onSubmit={submit} className={`${PANEL} ${COLUMNS}`}>
+      <form ref={form} onSubmit={submit} className={`${PANEL} ${COLUMNS}`}>
         <div className="min-w-0 p-5 sm:p-8 lg:p-7">
           <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4">
             <h2 className="text-base font-semibold text-white">Session</h2>
@@ -381,10 +413,15 @@ export default function PlaceOrder() {
               </>
             ) : (
               <Button type="submit" size="3" disabled={submitting || !picked || (!forCustomer && !readyToPay)}>
-                {submitting ? "Opening ticket…" : forCustomer ? "Open ticket for customer" : "Continue to payment"}
+                {submitting ? "Opening ticket…" : forCustomer ? "Open ticket for customer" : takesPayPal ? "Pay by card" : "Continue to payment"}
               </Button>
             )}
-            <SecurePayment />
+            {takesPayPal && (
+              <PayPalButtons config={payPal} disabled={!readyToPay || submitting}
+                check={() => form.current?.reportValidity() ?? false}
+                start={startPayPal} onPaid={(code) => navigate(`/track/${code}`)} onStopped={payPalStopped} />
+            )}
+            <SecurePayment payPal={takesPayPal} />
           </div>
         </div>
       </form>

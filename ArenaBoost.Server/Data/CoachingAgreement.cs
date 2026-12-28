@@ -37,8 +37,8 @@ public static class CoachingAgreement
             .. (order.PaidAt is null ? Array.Empty<string>() : new[] { $"Ticket: {order.Reference}" }),
             $"Service: {(order.IsCustom && !string.IsNullOrWhiteSpace(order.CustomTitle) ? order.CustomTitle.Trim() : serviceName)}: {what}.",
             .. (string.IsNullOrWhiteSpace(order.CharacterUrl) ? Array.Empty<string>() : new[] { $"Character: {order.CharacterUrl}" }),
-            order.PaidAt is null ? $"Price: {price} USD, charged once through Stripe when the Client completes checkout."
-                : $"Price: {price} USD, paid{paid}{(order.StripePaymentIntentId is null ? "" : " through Stripe")}.",
+            order.PaidAt is null ? $"Price: {price} USD, charged once when the Client completes checkout."
+                : $"Price: {price} USD, paid{paid}{(order.StripePaymentIntentId is not null ? " through Stripe" : order.PayPalCaptureId is not null ? " through PayPal" : "")}.",
             $"Client (the person who {(order.PaidAt is null ? "pays" : "paid")}): {(string.IsNullOrWhiteSpace(signerName) ? "the person signing below" : signerName)}",
             "",
             (order.PaidAt is null
@@ -47,7 +47,7 @@ public static class CoachingAgreement
                 + (outcome || vod || !currentPolicy ? ""
                     : order.IsCustom ? " Sessions where a coach plays with the Client are only available for World of Warcraft accounts in the North American (NA) region."
                     : " The service is only available for World of Warcraft accounts in the North American (NA) region, and the Client confirms that the account it is for is one."),
-            "2. The service is delivered online: sessions over Discord, arranged between the Client and the assigned coach. Each session is logged on the ticket with its date and length, and the Client can confirm it there.",
+            "2. The service is delivered online: sessions over Discord, arranged between the Client and the assigned coach. Each session is logged on the ticket with its date and length, and the Client can report any problem with it there.",
             !outcome
                 ? "3. The Client pays for the coach's time and teaching. No rating, title or other result is promised."
                 : "3. Results in rated play depend on the Client's own play and on matchmaking, so a rating or title is a goal of the sessions, not a promise, except where the service is sold as a guaranteed rating.",

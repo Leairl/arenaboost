@@ -8,12 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArenaBoost.Server.Tests;
 
-// every session a coach logs carries Imgur screenshots that prove it took place, and a ticket can't be finished without one
+// a coach logs each session, with a suggested Imgur screenshot, and a ticket can't be finished without a logged session
 [Collection(AppCollection.Name)]
 public class SessionProofTests(AppFactory app)
 {
-    private const string Call = "https://imgur.com/a/call123";
-    private const string Game = "https://i.imgur.com/game123.png";
+    private const string Done = "https://imgur.com/a/done123";
 
     // a paid ticket this coach is working on, hourly unless said otherwise
     private async Task<(TestPlayer Coach, OrderStatusDto Ticket)> Job(ServiceKind kind = ServiceKind.Hourly)
@@ -42,15 +41,14 @@ public class SessionProofTests(AppFactory app)
         return (coach, ticket);
     }
 
-    private static Task<HttpResponseMessage> Log(TestPlayer coach, string reference, string? call = null, string? game = null) =>
+    private static Task<HttpResponseMessage> Log(TestPlayer coach, string reference, string? screenshot = null) =>
         coach.Http.PostAsJsonAsync("/api/TicketBoard/LogSession", new LogSessionRequest
         {
             Reference = reference,
             HeldAt = DateTimeOffset.UtcNow.AddHours(-1),
             Minutes = 60,
             Summary = "Worked on opener timing and trades.",
-            CallScreenshotUrl = call,
-            GameScreenshotUrl = game,
+            ScreenshotUrl = screenshot,
         }, TestPlayer.Json);
 
     // a session as it was logged before screenshots were asked for
@@ -80,32 +78,15 @@ public class SessionProofTests(AppFactory app)
         return await response.Content.ReadAsStringAsync();
     }
 
-    // the refusal, in the same words the coach reads
-    private static void StartsWith(string start, string problem) => Assert.StartsWith(start, problem.Trim('"'));
-
     [Theory]
     [InlineData(null, null)]
-    [InlineData("  ", " ")]
-    [InlineData(null, Game)]
-    [InlineData(Call, null)]
-    [InlineData(Call, "  ")]
-    public async Task An_hourly_session_needs_both_screenshots(string? call, string? game)
+    [InlineData("  ", null)]
+    [InlineData($" {Done} ", Done)]
+    public async Task The_screenshot_is_a_suggestion(string? link, string? kept)
     {
         var (coach, ticket) = await Job();
-        StartsWith("Add a screenshot", await Problem(await Log(coach, ticket.Reference, call, game)));
-        Assert.Empty(await SeenByCustomer(ticket));
-    }
-
-    [Fact]
-    public async Task A_VOD_review_needs_only_the_call()
-    {
-        var (coach, ticket) = await Job(ServiceKind.VodReview);
-        StartsWith("Add a screenshot", await Problem(await Log(coach, ticket.Reference, game: Game)));
-        // optional, but still checked when it's there
-        Assert.Contains("Imgur link", await Problem(await Log(coach, ticket.Reference, Call, "https://example.com/game.png")));
-        await TestPlayer.Read<TicketSessionsDto>(await Log(coach, ticket.Reference, Call));
-        var session = Assert.Single(await SeenByCustomer(ticket));
-        Assert.Equal((Call, (string?)null), (session.CallScreenshotUrl, session.GameScreenshotUrl));
+        await TestPlayer.Read<TicketSessionsDto>(await Log(coach, ticket.Reference, link));
+        Assert.Equal(kept, Assert.Single(await SeenByCustomer(ticket)).ScreenshotUrl);
     }
 
     [Theory]
@@ -125,8 +106,7 @@ public class SessionProofTests(AppFactory app)
     public async Task A_screenshot_has_to_be_on_Imgur(string link)
     {
         var (coach, ticket) = await Job();
-        Assert.Contains("Imgur link", await Problem(await Log(coach, ticket.Reference, link, Game)));
-        Assert.Contains("Imgur link", await Problem(await Log(coach, ticket.Reference, Call, link)));
+        Assert.Contains("Imgur link", await Problem(await Log(coach, ticket.Reference, link)));
         Assert.Empty(await SeenByCustomer(ticket));
     }
 
@@ -139,46 +119,8 @@ public class SessionProofTests(AppFactory app)
     public async Task Any_Imgur_page_or_image_will_do(string link)
     {
         var (coach, ticket) = await Job();
-        await TestPlayer.Read<TicketSessionsDto>(await Log(coach, ticket.Reference, link, Game));
+        await TestPlayer.Read<TicketSessionsDto>(await Log(coach, ticket.Reference, link));
         Assert.Single(await SeenByCustomer(ticket));
-    }
-
-    [Theory]
-    [InlineData(ServiceKind.Hourly)]
-    [InlineData(ServiceKind.VodReview)]
-    public async Task One_screenshot_cant_stand_for_both(ServiceKind kind)
-    {
-        var (coach, ticket) = await Job(kind);
-        Assert.NotEmpty(await Problem(await Log(coach, ticket.Reference, Call, Call)));
-        Assert.NotEmpty(await Problem(await Log(coach, ticket.Reference, Call, $" {Call} ")));
-        // the same picture's page and file
-        Assert.NotEmpty(await Problem(await Log(coach, ticket.Reference, "https://imgur.com/game123", Game)));
-        Assert.Empty(await SeenByCustomer(ticket));
-    }
-
-    [Fact]
-    public async Task The_old_kinds_of_proof_are_no_longer_taken()
-    {
-        var (coach, ticket) = await Job();
-        var response = await coach.Http.PostAsJsonAsync("/api/TicketBoard/LogSession", new
-        {
-            ticket.Reference, HeldAt = DateTimeOffset.UtcNow.AddHours(-1), Minutes = 60, Summary = "Worked on opener timing and trades.",
-            VodUrl = "https://youtu.be/abc", DiscordUrl = "https://discord.com/channels/1/2/3", DiscordLog = "20:01 Coach joined the call",
-        }, TestPlayer.Json);
-        StartsWith("Add a screenshot", await Problem(response));
-        Assert.Empty(await SeenByCustomer(ticket));
-    }
-
-    [Fact]
-    public async Task The_customer_sees_the_proof()
-    {
-        var (coach, ticket) = await Job();
-        await TestPlayer.Read<TicketSessionsDto>(await Log(coach, ticket.Reference, $" {Call} ", Game));
-        var session = Assert.Single(await SeenByCustomer(ticket));
-        Assert.Equal((Call, Game), (session.CallScreenshotUrl, session.GameScreenshotUrl));
-        Assert.Null(session.VodUrl);
-        Assert.Null(session.DiscordUrl);
-        Assert.Null(session.DiscordLog);
     }
 
     [Fact]
@@ -190,8 +132,7 @@ public class SessionProofTests(AppFactory app)
         Assert.Equal("https://youtu.be/abc", session.VodUrl);
         Assert.Equal("https://discord.com/channels/1/2/3", session.DiscordUrl);
         Assert.Equal("20:01 Coach joined the call", session.DiscordLog);
-        Assert.Null(session.CallScreenshotUrl);
-        Assert.Null(session.GameScreenshotUrl);
+        Assert.Null(session.ScreenshotUrl);
     }
 
     [Fact]
@@ -204,7 +145,7 @@ public class SessionProofTests(AppFactory app)
         var (other, _) = await Job();
         Assert.Contains("isn't one of your tickets", await Problem(await Finish(other, ticket.Reference)));
 
-        await TestPlayer.Read<TicketSessionsDto>(await Log(coach, ticket.Reference, Call, Game));
+        await TestPlayer.Read<TicketSessionsDto>(await Log(coach, ticket.Reference));
         var jobs = await TestPlayer.Read<BoosterJobsDto>(await Finish(coach, ticket.Reference));
         Assert.NotNull(jobs.Jobs.Single(j => j.Reference == ticket.Reference).CoachFinishedAt);
     }

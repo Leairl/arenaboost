@@ -77,10 +77,9 @@ public static class DisputeEvidenceText
             sb.Append($"SESSIONS LOGGED BY THE COACH ({ev.Sessions.Count}, {ev.Sessions.Sum(s => s.Minutes)} minutes in all):\n");
             foreach (var s in ev.Sessions)
                 sb.Append($"{Time(s.HeldAt)} UTC, {s.Minutes} min with {s.CoachName}: {s.Summary}" +
-                    (s.ConfirmedAt is { } c ? $" [confirmed by the customer on {Time(c)}]"
-                        : s.QuestionedAt is { } q ? $" [questioned by the customer on {Time(q)}: {s.QuestionNote}]" : "")
-                    + (s.CallScreenshotUrl is null ? "" : $"\n    Screenshot of the Discord call and its length: {s.CallScreenshotUrl}")
-                    + (s.GameScreenshotUrl is null ? "" : $"\n    Screenshot of the last game's result: {s.GameScreenshotUrl}")
+                    (s.QuestionedAt is { } q ? $" [the customer reported a problem on {Time(q)}: {s.QuestionNote}]"
+                        : s.ConfirmedAt is { } c ? $" [confirmed by the customer on {Time(c)}]" : "")
+                    + (s.ScreenshotUrl is null ? "" : $"\n    Screenshot of the completed service: {s.ScreenshotUrl}")
                     + (s.VodUrl is null ? "" : $"\n    VOD: {s.VodUrl}")
                     + (s.DiscordUrl is null ? "" : $"\n    Discord: {s.DiscordUrl}")
                     + (s.DiscordLog is null ? "" : $"\n    Discord log on file, {s.DiscordLog.Length} characters (excerpt below)") + "\n");

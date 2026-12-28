@@ -12,7 +12,19 @@ export function Section({ title, action, children, className }: {
   children: ReactNode;
   className?: string;
 }) {
-  if (useFlatSections()) {
+  const flat = useFlatSections();
+  if (flat === "sheet") {
+    return (
+      <section className={`mt-9 ${className ?? ""}`}>
+        <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-white/35 pb-2">
+          <h2 className="text-[17px] font-semibold text-white">{title}</h2>
+          {action}
+        </div>
+        {children}
+      </section>
+    );
+  }
+  if (flat) {
     return (
       <section className={`border-t border-white/10 p-5 first:border-t-0 sm:px-8 sm:py-7 ${className ?? ""}`}>
         <Flex justify="between" align="center" gap="3" mb="4">

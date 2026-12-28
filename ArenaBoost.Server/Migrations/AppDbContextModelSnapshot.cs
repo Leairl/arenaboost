@@ -814,6 +814,20 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
+                    b.Property<string>("PayPalCaptureId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("paypal_capture_id");
+
+                    b.Property<DateTimeOffset?>("PayPalClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paypal_claimed_at");
+
+                    b.Property<string>("PayPalOrderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("paypal_order_id");
+
                     b.Property<string>("PaymentLast4")
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)")
@@ -888,6 +902,10 @@ namespace ArenaBoost.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("refunded_at");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
                     b.Property<long?>("SecondCoachId")
                         .HasColumnType("bigint")
                         .HasColumnName("second_coach_id");
@@ -960,6 +978,9 @@ namespace ArenaBoost.Server.Migrations
                     b.HasIndex("BoosterId");
 
                     b.HasIndex("BuyerId");
+
+                    b.HasIndex("PayPalCaptureId")
+                        .IsUnique();
 
                     b.HasIndex("Reference")
                         .IsUnique();
@@ -1638,11 +1659,6 @@ namespace ArenaBoost.Server.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<string>("CallScreenshotUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("call_screenshot_url");
-
                     b.Property<long>("CoachId")
                         .HasColumnType("bigint")
                         .HasColumnName("coach_id");
@@ -1664,11 +1680,6 @@ namespace ArenaBoost.Server.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("discord_url");
-
-                    b.Property<string>("GameScreenshotUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("game_screenshot_url");
 
                     b.Property<DateTimeOffset>("HeldAt")
                         .HasColumnType("timestamp with time zone")
@@ -1694,6 +1705,11 @@ namespace ArenaBoost.Server.Migrations
                     b.Property<DateTimeOffset?>("QuestionedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("questioned_at");
+
+                    b.Property<string>("ScreenshotUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("screenshot_url");
 
                     b.Property<string>("Summary")
                         .IsRequired()

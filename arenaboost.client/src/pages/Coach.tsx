@@ -154,7 +154,7 @@ function MyJobs() {
   }
 
   async function finish(reference: string) {
-    if (!confirm(`Mark ticket ${reference} as finished? You need at least one session logged. An admin will check with the customer and complete it.`)) return;
+    if (!confirm(`Mark ticket ${reference} as finished? You need at least one session logged. An admin will check it and complete the ticket.`)) return;
     setError(null);
     setBusy(reference);
     try {
@@ -322,8 +322,7 @@ function JobTicket({ job, showEarning, error, busy, onFinish }: {
             {error && <Text as="p" size="1" color="red" mt="2">{error}</Text>}
           </Section>
 
-          <TicketSessions mode="coach" reference={job.reference!} gameOptional={job.isCustom || job.serviceKind === "VodReview"}
-            canLog={job.status === "Open" || job.status === "InProgress" || job.status === "Completed"} onCount={setLogged} />
+          <TicketSessions mode="coach" reference={job.reference!} canLog={job.status === "Open" || job.status === "InProgress" || job.status === "Completed"} onCount={setLogged} />
         </Flex>
 
         {!job.isCustom && (

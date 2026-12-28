@@ -73,7 +73,7 @@ public static class TicketEventKinds
     public const string EvidencePrepared = "dispute_evidence_prepared";
 }
 
-// a session the coach says took place; the client confirms it (or says it didn't happen) on their ticket page
+// a session the coach logged; the client can report a problem with it on their ticket page
 public class TicketSession
 {
     public long Id { get; set; }
@@ -87,13 +87,10 @@ public class TicketSession
     public int Minutes { get; set; }
     // what was covered; also rating before/after when it applies
     public string Summary { get; set; } = "";
-    // proof that it took place, as Imgur links: the Discord call with how long it lasted, and the last game's win or loss
-    // (null when no game was played)
-    [Column("call_screenshot_url"), MaxLength(500)]
-    public string? CallScreenshotUrl { get; set; }
-    [Column("game_screenshot_url"), MaxLength(500)]
-    public string? GameScreenshotUrl { get; set; }
-    // the proof on sessions logged before the screenshots: a recording, a Discord link, or a pasted chat or call log.
+    // an Imgur screenshot of the completed service; suggested, not required
+    [Column("screenshot_url"), MaxLength(500)]
+    public string? ScreenshotUrl { get; set; }
+    // the proof on sessions logged before the screenshot: a recording, a Discord link, or a pasted chat or call log.
     // The oldest sessions may have none
     [Column("vod_url"), MaxLength(500)]
     public string? VodUrl { get; set; }
@@ -102,8 +99,9 @@ public class TicketSession
     [Column("discord_log"), MaxLength(8000)]
     public string? DiscordLog { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    // the client confirmed it; asked for until 2026-12-28
     public DateTimeOffset? ConfirmedAt { get; set; }
-    // the client said this session didn't happen as logged, with their note
+    // the client reported a problem with this session, with their note. It doesn't hold up the coach's pay by itself
     public DateTimeOffset? QuestionedAt { get; set; }
     public string? QuestionNote { get; set; }
 }

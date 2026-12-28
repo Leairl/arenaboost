@@ -30,6 +30,10 @@ optional Admin__Email "${ADMIN_EMAIL:-}"
 optional Stripe__SecretKey "${STRIPE_SECRET_KEY:-}"
 optional Stripe__WebhookSecret "${STRIPE_WEBHOOK_SECRET:-}"
 optional Stripe__ConnectWebhookSecret "${STRIPE_CONNECT_WEBHOOK_SECRET:-}"
+optional PayPal__ClientId "${PAYPAL_CLIENT_ID:-}"
+optional PayPal__ClientSecret "${PAYPAL_CLIENT_SECRET:-}"
+optional PayPal__WebhookId "${PAYPAL_WEBHOOK_ID:-}"
+optional PayPal__Sandbox "${PAYPAL_SANDBOX:-}"
 
 # Resend over SMTP; without a key, emails are only written to the log
 if [ -n "${RESEND_API_KEY:-}" ]; then

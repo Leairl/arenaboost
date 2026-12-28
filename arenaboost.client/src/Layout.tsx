@@ -126,7 +126,7 @@ function Footer() {
               {business.contactEmail}
             </a>
             <Text size="1" color="gray">{business.location}</Text>
-            <Text size="1" color="gray">Prices in US dollars (USD). Secure payment through Stripe.</Text>
+            <Text size="1" color="gray">Prices in US dollars (USD). Secure online payment.</Text>
           </Flex>
           {columns.map((c) => (
             <Flex key={c.title} direction="column" gap="2">

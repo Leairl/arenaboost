@@ -50,6 +50,10 @@ public class AdminOrderDto : OrderStatusDto
     public string DiscordId { get; set; } = "";
     public string? Notes { get; set; }
     public string? StripePaymentIntentId { get; set; }
+    // set when it was paid with PayPal or Venmo: Stripe can't pay its coaches
+    public string? PayPalCaptureId { get; set; }
+    // set while it's removed from the ticket list
+    public DateTimeOffset? RemovedAt { get; set; }
     // the payment in the Stripe dashboard
     public string? StripePaymentUrl { get; set; }
     public string? BuyerName { get; set; }
@@ -252,6 +256,8 @@ public class AdminOrderSummaryDto
     public decimal AdvertiserEarnings { get; set; }
     public decimal SiteEarnings { get; set; }
     public decimal Refunded { get; set; }
+    // tickets of this kind an admin removed from the list; not in the figures above
+    public int Removed { get; set; }
     // refund requests waiting for an admin
     public int PendingRefundRequests { get; set; }
 }

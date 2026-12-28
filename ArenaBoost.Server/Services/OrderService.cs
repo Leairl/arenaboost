@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArenaBoost.Server.Data;
 using ArenaBoost.Server.Models;
 using Microsoft.EntityFrameworkCore;
@@ -175,15 +176,18 @@ public class OrderService(
     public Task<Order?> FindByReference(string reference) =>
         db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Reference == reference.Trim().ToUpper());
 
+    // a removed ticket that was never paid is gone for everyone; a paid one stays on its customer's and coach's lists
+    private static readonly Expression<Func<Order, bool>> Shown = o => o.RemovedAt == null || o.PaidAt != null;
+
     public async Task<List<OrderStatusDto>> ListMine(long buyerId)
     {
-        var (list, services) = await Load(db.Orders.Where(o => o.BuyerId == buyerId));
+        var (list, services) = await Load(db.Orders.Where(o => o.BuyerId == buyerId).Where(Shown));
         return list.Select(o => Fill(new OrderStatusDto(), o, services.GetValueOrDefault(o.ServiceId))).ToList();
     }
 
     public async Task<(List<AdvertisedTicketDto> Tickets, EarningsDto Earnings)> ListAdvertised(long advertiserId, bool includeEarnings)
     {
-        var (list, services) = await Load(db.Orders.Where(o => o.AdvertiserId == advertiserId));
+        var (list, services) = await Load(db.Orders.Where(o => o.AdvertiserId == advertiserId).Where(Shown));
         var paid = await PaidOut(advertiserId);
         decimal Mine(Order o) => o.NetCents is null ? o.AdvertiserEarning : paid.GetValueOrDefault((o.Id, PayoutRole.Referrer));
         var tickets = list.Select(o =>
@@ -209,7 +213,7 @@ public class OrderService(
             && (o.BoosterId == null || o.BoosterId != coachId) && (o.SecondCoachId == null || o.SecondCoachId != coachId)), newestFirst: false);
         var ids = list.Select(o => o.Id).ToList();
         var payouts = await Payouts(ids);
-        var held = await db.TicketSessions.Where(s => ids.Contains(s.OrderId) && s.QuestionedAt == null)
+        var held = await db.TicketSessions.Where(s => ids.Contains(s.OrderId))
             .GroupBy(s => s.OrderId).Select(g => new { g.Key, Minutes = g.Sum(s => s.Minutes) }).ToDictionaryAsync(x => x.Key, x => x.Minutes);
         return list.Select(o =>
         {
@@ -225,7 +229,7 @@ public class OrderService(
 
     // minutes logged per ticket and coach; a session logged by one of two coaches counts for both
     private async Task<Dictionary<(long OrderId, long CoachId), int>> MinutesHeld(List<long> orderIds) =>
-        (await db.TicketSessions.AsNoTracking().Where(s => orderIds.Contains(s.OrderId) && s.QuestionedAt == null)
+        (await db.TicketSessions.AsNoTracking().Where(s => orderIds.Contains(s.OrderId))
             .Select(s => new { s.OrderId, s.CoachId, s.OtherCoachId, s.Minutes }).ToListAsync())
         .SelectMany(s => new[] { (s.OrderId, Coach: (long?)s.CoachId, s.Minutes), (s.OrderId, Coach: s.OtherCoachId, s.Minutes) })
         .Where(x => x.Coach is not null)
@@ -236,7 +240,7 @@ public class OrderService(
 
     public async Task<(List<BoosterJobDto> Jobs, List<PastJobDto> Past, EarningsDto Earnings)> ListAssigned(long boosterId, bool includeEarnings)
     {
-        var (list, services) = await Load(db.Orders.Where(o => o.BoosterId == boosterId || o.SecondCoachId == boosterId));
+        var (list, services) = await Load(db.Orders.Where(o => o.BoosterId == boosterId || o.SecondCoachId == boosterId).Where(Shown));
         var payouts = await Payouts(list.Select(o => o.Id).ToList());
         var paid = await PaidOut(boosterId);
         decimal Mine(Order o) => o.NetCents is null ? CoachPay.Left(o, SlotOf(o, boosterId), payouts)
@@ -269,9 +273,9 @@ public class OrderService(
 
     // one page of tickets for the admin area; requests are filled in by TicketRequestService
     public async Task<(List<(Order Order, AdminOrderDto Dto)> Items, int Total)> PageForAdmin(
-        OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize, bool refundRequestsOnly = false)
+        OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize, bool refundRequestsOnly = false, bool removed = false)
     {
-        var query = await AdminQuery(status, kind, refundRequestsOnly);
+        var query = await AdminQuery(status, kind, refundRequestsOnly, removed);
         var total = await query.CountAsync();
         query = sort switch
         {
@@ -290,9 +294,9 @@ public class OrderService(
     }
 
     // ticket counts per status and money totals, over every ticket of that kind
-    public async Task<AdminOrderSummaryDto> AdminSummary(ServiceKind? kind, bool refundRequestsOnly = false)
+    public async Task<AdminOrderSummaryDto> AdminSummary(ServiceKind? kind, bool refundRequestsOnly = false, bool removed = false)
     {
-        var query = await AdminQuery(null, kind, refundRequestsOnly);
+        var query = await AdminQuery(null, kind, refundRequestsOnly, removed);
         var counts = await query.GroupBy(o => o.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
         var paid = query.Where(o => o.PaidAt != null && o.Status != OrderStatus.Cancelled);
         var money = await paid.GroupBy(_ => 1).Select(g => new
@@ -310,14 +314,15 @@ public class OrderService(
             AdvertiserEarnings = money?.Advertiser ?? 0,
             SiteEarnings = money?.Site ?? 0,
             Refunded = await query.SumAsync(o => o.RefundedAmount),
+            Removed = await (await AdminQuery(null, kind, false, true)).CountAsync(),
             // over every kind and status, so the admin sees requests waiting whatever the filter
             PendingRefundRequests = await db.Orders.CountAsync(o => o.RefundRequestStatus == RefundRequestStatus.Pending),
         };
     }
 
-    private async Task<IQueryable<Order>> AdminQuery(OrderStatus? status, ServiceKind? kind, bool refundRequestsOnly)
+    private async Task<IQueryable<Order>> AdminQuery(OrderStatus? status, ServiceKind? kind, bool refundRequestsOnly, bool removed)
     {
-        var query = db.Orders.AsNoTracking();
+        var query = db.Orders.AsNoTracking().Where(o => o.RemovedAt != null == removed);
         if (refundRequestsOnly) query = query.Where(o => o.RefundRequestStatus == RefundRequestStatus.Pending);
         if (status is not null) query = query.Where(o => o.Status == status);
         if (kind is not null)
@@ -387,6 +392,14 @@ public class OrderService(
             // completing one of these pays people, so it has its own step (PayoutService.Complete)
             if (status == OrderStatus.Completed && order.StripePaymentIntentId is not null)
                 throw new OrderValidationException("This ticket was paid through Stripe. Use the complete button, which also pays its coaches.");
+            // paid with PayPal: completing sends no money, but the same things hold it up
+            if (status == OrderStatus.Completed && order.PayPalCaptureId is not null)
+            {
+                if (order.DisputeStatus is not (null or "won"))
+                    throw new OrderValidationException("There's a PayPal dispute on this ticket. Settle that before you complete it.");
+                if (order.RefundRequestStatus == RefundRequestStatus.Pending)
+                    throw new OrderValidationException("The customer asked for a refund. Answer that first.");
+            }
             if (await db.TicketPayouts.AnyAsync(p => p.OrderId == order.Id))
                 throw new OrderValidationException("This ticket's payouts are already set up, so its status can't change any more.");
         }
@@ -401,6 +414,32 @@ public class OrderService(
         await db.SaveChangesAsync();
         return order;
     }
+
+    // why a ticket can't be removed from the list yet: something on it still needs an admin
+    public async Task<string?> RemoveBlocker(Order o)
+    {
+        if (o.PaymentProcessingAt is not null) return "A payment for this ticket is on its way. Wait until it's done.";
+        if (o.Status is OrderStatus.Open or OrderStatus.InProgress) return "This ticket is paid and still open. Complete or cancel it first.";
+        if (o.DisputeStatus is not (null or "won" or "lost" or "warning_closed")) return "There's an open payment dispute on this ticket. Settle that first.";
+        if (o.RefundRequestStatus == RefundRequestStatus.Pending) return "The customer asked for a refund. Answer that first.";
+        if (await db.TicketPayouts.AnyAsync(p => p.OrderId == o.Id && p.Status != PayoutStatus.Paid && p.Status != PayoutStatus.PaidOutside))
+            return "Someone on this ticket still has to be paid.";
+        return null;
+    }
+
+    // takes a ticket off the list; an unpaid one is cancelled, so its link can't be paid any more. False when it changed meanwhile
+    public async Task<bool> Remove(Order order)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return await db.Orders.Where(o => o.Id == order.Id && o.Status == order.Status && o.PaymentProcessingAt == null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.RemovedAt, now)
+                .SetProperty(o => o.Status, o => o.Status == OrderStatus.AwaitingPayment ? OrderStatus.Cancelled : o.Status)
+                .SetProperty(o => o.UpdatedAt, now)) > 0;
+    }
+
+    public Task PutBack(long orderId) => db.Orders.Where(o => o.Id == orderId)
+        .ExecuteUpdateAsync(u => u.SetProperty(o => o.RemovedAt, (DateTimeOffset?)null).SetProperty(o => o.UpdatedAt, DateTimeOffset.UtcNow));
 
     // gives a place on an open ticket to a coach, and starts it once every place is taken; false when it's no longer
     // open or already has its coaches. Call it in a transaction.
@@ -501,7 +540,7 @@ public class OrderService(
     public async Task<Order> RequestRefund(Guid trackingCode, string reason)
     {
         var order = await db.Orders.FirstOrDefaultAsync(o => o.TrackingCode == trackingCode) ?? throw new OrderNotFoundException();
-        if (order.PaidAt is null || order.StripePaymentIntentId is null)
+        if (order.PaidAt is null || (order.StripePaymentIntentId ?? order.PayPalCaptureId) is null)
             throw new OrderValidationException("This ticket hasn't been paid online, so there's nothing to refund.");
         if (order.Status == OrderStatus.Cancelled)
             throw new OrderValidationException("This ticket is cancelled. Email support@conquestcoaching.io if something's wrong with your refund.");
@@ -513,6 +552,7 @@ public class OrderService(
         // a new request replaces the last one's answer (after a decline, or a partial refund)
         var now = DateTimeOffset.UtcNow;
         order.RefundRequestStatus = RefundRequestStatus.Pending;
+        order.RemovedAt = null;
         order.RefundRequestReason = reason.Trim();
         order.RefundRequestedAt = now;
         order.RefundRequestDecidedAt = null;
@@ -599,7 +639,43 @@ public class OrderService(
         return updated > 0;
     }
 
-    // what Stripe recorded about the payment, kept for chargebacks
+    public async Task<bool> MarkPaidByPayPal(Guid trackingCode, string payPalOrderId, string captureId)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (!await MarkPaid(trackingCode, null, null)) return false;
+        await db.Orders.Where(o => o.TrackingCode == trackingCode).ExecuteUpdateAsync(u => u
+            .SetProperty(o => o.PayPalOrderId, payPalOrderId)
+            .SetProperty(o => o.PayPalCaptureId, captureId));
+        await tx.CommitAsync();
+        return true;
+    }
+
+    // holds an unpaid ticket while PayPal takes the money, so nothing else can be paid on it; false when it's paid or held
+    public async Task<bool> ClaimForPayPal(long orderId, string payPalOrderId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return await db.Orders.Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment && o.PaymentProcessingAt == null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.PaymentProcessingAt, now)
+                .SetProperty(o => o.PayPalClaimedAt, now)
+                .SetProperty(o => o.PayPalOrderId, payPalOrderId)
+                .SetProperty(o => o.UpdatedAt, now)) > 0;
+    }
+
+    public Task ReleasePayPal(long orderId, string payPalOrderId) =>
+        db.Orders.Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment && o.PayPalOrderId == payPalOrderId && o.PayPalClaimedAt != null)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.PaymentProcessingAt, (DateTimeOffset?)null)
+                .SetProperty(o => o.PayPalClaimedAt, (DateTimeOffset?)null)
+                .SetProperty(o => o.UpdatedAt, DateTimeOffset.UtcNow));
+
+    public Task<List<Guid>> WaitingOnPayPal() =>
+        db.Orders.Where(o => o.Status == OrderStatus.AwaitingPayment && o.PayPalClaimedAt != null).Select(o => o.TrackingCode).ToListAsync();
+
+    public Task<Order?> FindByPayPalCapture(string captureId) =>
+        db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.PayPalCaptureId == captureId);
+
+    // what Stripe or PayPal recorded about the payment, kept for chargebacks
     public async Task RecordPaymentDetails(long orderId, PaymentDetails d)
     {
         var order = await db.Orders.FirstAsync(o => o.Id == orderId);
@@ -626,6 +702,8 @@ public class OrderService(
     public async Task RecordDispute(long orderId, string disputeId, string status, string reason, decimal amount, DateTimeOffset? dueBy)
     {
         var order = await db.Orders.FirstAsync(o => o.Id == orderId);
+        // something to deal with, so it's back on the list
+        order.RemovedAt = null;
         if (order.DisputeId != disputeId) order.DisputedAt = DateTimeOffset.UtcNow;
         order.DisputeId = disputeId;
         order.DisputeStatus = Cut(status, 40);
@@ -757,6 +835,8 @@ public class OrderService(
         dto.DiscordId = o.DiscordId;
         dto.Notes = o.Notes;
         dto.StripePaymentIntentId = o.StripePaymentIntentId;
+        dto.PayPalCaptureId = o.PayPalCaptureId;
+        dto.RemovedAt = o.RemovedAt;
         dto.DiscordChannelUrl = discord.ChannelUrl(o.DiscordChannelId);
         dto.CoachFinishedAt = o.CoachFinishedAt;
         // test-mode payments live under /test in the dashboard
@@ -789,7 +869,7 @@ public class OrderService(
         dto.DisputedAt = o.DisputedAt;
         dto.DisputeEvidenceDueBy = o.DisputeEvidenceDueBy;
         if (o.DisputeId is { } dispute)
-            dto.DisputeUrl = (stripe.Value.SecretKey ?? "").StartsWith("sk_test_")
+            dto.DisputeUrl = o.PayPalCaptureId is not null ? "https://www.paypal.com/resolutioncenter" : (stripe.Value.SecretKey ?? "").StartsWith("sk_test_")
                 ? $"https://dashboard.stripe.com/test/disputes/{dispute}"
                 : $"https://dashboard.stripe.com/disputes/{dispute}";
         return dto;
@@ -827,6 +907,7 @@ public class OrderService(
         dto.PolicyAcceptedAt = o.PolicyAcceptedAt;
         dto.RefundTermsAcceptedAt = o.RefundTermsAcceptedAt;
         dto.PaymentProcessing = o.PaymentProcessingAt is not null && o.Status == OrderStatus.AwaitingPayment;
+        dto.PayPalPending = dto.PaymentProcessing && o.PayPalClaimedAt is not null;
         dto.CreatedAt = o.CreatedAt;
         dto.UpdatedAt = o.UpdatedAt;
         return dto;

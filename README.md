@@ -54,7 +54,7 @@ At sign-up, people can ask to be a Coach or an Advertiser. They stay Buyers unti
 **The first admin.** Put your email in `Admin__Email` (in `.env` locally, in the server's env file in production), sign up with it and click the link in the confirmation email: the account becomes an admin once its email is confirmed, so nobody else can claim the address. Locally, without an email server, the link is in the API log. Once you're an admin, you can promote others on the Users tab.
 
 **Admin area** (`/admin`), each tab needing its permission:
-- **Tickets:** every ticket. **Manage** shows contact details, coach requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
+- **Tickets:** every ticket. **Remove** takes an unpaid, cancelled or completed one off the list and out of the figures (an unpaid one is cancelled too); its records are kept, and **Show → Removed** puts it back. A new dispute or refund request puts it back by itself. **Manage** shows contact details, coach requests (approve/decline), the Discord group step, and the status. Moving an unpaid ticket forward records it as paid outside Stripe.
 - **Services:** hourly coaching (price per hour, with a higher price from a set rating: $25 for 2v2 and $50 for 3v3, or $30 and $60 from 2300; the coach plays alongside the customer) and VOD reviews (price per hour). Add, edit, or take off sale. Guaranteed rating, pilots and Road to Gladiator are retired: the server refuses new orders for them, and older tickets still show what was sold.
 - **Custom tickets:** an admin opens one for a customer with its own description and price, and sends them the link to pay. Custom tickets have no messages; customers write to support@conquestcoaching.io instead. The admin who opened it earns all of it, less Stripe's fee.
 - **Users:** change roles and approve role requests.
@@ -66,9 +66,21 @@ Placing an order sends the customer to Stripe Checkout. Orders start as **Awaiti
 
 Stripe reports a payment in two ways. The webhook (`/api/Payment/Webhook`) is the main one. When the customer comes back from Stripe, the tracking page also asks the server to check the session, so orders open locally without a webhook.
 
+### PayPal and Venmo
+
+Stripe can't take either for a US business, so they go through the site's own PayPal Business account. PayPal's and Venmo's buttons appear beside the card button on the order and ticket pages once `PayPal__ClientId` and `PayPal__ClientSecret` are set; without them nothing shows. PayPal shows its Venmo button only to people in the US.
+
+- **Same rules as a card:** both boxes and the signed agreement come first. Tickets big enough to be paid by bank can't use PayPal, and Matchmaking subscriptions stay on Stripe.
+- **No double payments:** before taking the money the server checks that the PayPal order is for this ticket and price, closes any open Stripe page and holds the ticket. If PayPal's answer gets lost, the ticket says "confirming" and the webhook, the ticket page or a check every 10 minutes settles it.
+- **Coaches aren't paid automatically:** the money is in PayPal, not Stripe, so completing the ticket sends nothing. Pay the coaches and the advertiser yourself; the ticket in Admin says so.
+- **Refunds** work from the ticket as usual. A refund made on PayPal's own site isn't recorded here.
+- **Disputes** mark the ticket and email admins. Answer them in PayPal's Resolution Center with the ticket's Evidence page as a PDF.
+
+Locally, use a sandbox app's keys with `PayPal__Sandbox=true`. PayPal can't reach localhost, so the webhook doesn't run there; payments still complete.
+
 ### Paying coaches and advertisers (Stripe Connect)
 
-Customers pay the site's own Stripe account. When the coaching is done, the coach logs the sessions with proof, and an admin presses the complete button on the ticket. The site then sends each person's share to their own Stripe account.
+Customers pay the site's own Stripe account. When the coaching is done, the coach logs the sessions, and an admin presses the complete button on the ticket. The site then sends each person's share to their own Stripe account.
 
 - **Setup for each person:** coaches and advertisers open `/payouts` and follow the link to Stripe, which collects their identity and US bank details. The site keeps only the account id and whether it can be paid. If they stop halfway, the same page takes them back to it. Once it's ready, the page has a button to their Stripe dashboard (a new single-use link each time).
 - **Before asking for tickets:** coaches must finish that setup (`Stripe__RequireSetupToClaim`, default `true`).
@@ -77,7 +89,7 @@ Customers pay the site's own Stripe account. When the coaching is done, the coac
 - **Someone isn't set up yet:** the ticket completes and their payout waits. It's sent when Stripe approves them, and the site tries again every 10 minutes. An admin can also retry, or mark it paid outside Stripe.
 - **Refunds after a payout aren't taken back automatically.** The refund comes out of the site's balance. To recover the coach's part, reverse the transfer in the Stripe dashboard. Refund first and complete afterwards whenever you can.
 - **Stripe's payout fees are the site's cost.** On top of the card fee, Stripe charges the platform $2 for each account in every month it's paid out to a bank, plus 0.25% + 25¢ per payout (https://stripe.com/connect/pricing, checked December 2026). The split doesn't take these off.
-- **Tickets completed before this was added aren't paid automatically.** Neither are tickets paid outside Stripe. Pay those yourself.
+- **Tickets completed before this was added aren't paid automatically.** Neither are tickets paid with PayPal or outside the site. Pay those yourself.
 
 **To turn it on**, in the Stripe dashboard (once in test mode, once live):
 1. Activate **Connect** and complete the platform profile (https://dashboard.stripe.com/connect/registration).
@@ -95,7 +107,7 @@ Every ticket keeps a paper trail, so a disputed payment can be answered with rec
 - **3D Secure on cards** (`Stripe__RequestThreeDSecure`, default `automatic`): Stripe has the cardholder verified when the bank, the law or one of your Radar rules asks for it, for tickets and Matchmaking subscriptions alike. A verified payment generally shifts "I didn't authorize this" chargebacks to the bank; one that wasn't verified stays your risk. To verify more payments, add a "Request 3D Secure" rule in Radar (custom rules need a paid Radar plan). `any` asks on every card that supports it, and overrides those rules. In the Stripe dashboard (Radar → Rules) you can also block payments where 3D Secure fails.
 - **Big tickets are paid by bank, not card** (`Stripe__LargeOrderAmount`, default 500): Checkout then offers only `Stripe__LargeOrderPaymentMethods` (default `us_bank_account`, ACH Direct Debit; turn it on in Settings → Payment methods). Bank payments take up to 4 business days to clear: the ticket shows "clearing", can't be paid twice meanwhile, opens when Stripe reports the money arrived, and can be paid again if the debit fails. Set the amount to 0 to take cards for everything.
 - **Signed coaching agreement:** the payer signs a short agreement on the payment page by typing their full name; checkout doesn't open without it. Nothing is signed after payment; if the typed name differs from the billing name Stripe recorded, both are kept with the ticket's evidence. The exact text, its SHA-256, the typed name, the time, IP and browser are stored. Tickets marked paid outside Stripe have no signature. The wording is in `Data/CoachingAgreement.cs`; change its `Version` when you change it.
-- **Session log:** the coach logs each session (when, how long, what was covered, and proof) on their job. Proof is Imgur links to screenshots: the Discord call showing its length, and the last game's win or loss (optional for VOD reviews and custom tickets). Sessions logged earlier keep their Discord or VOD proof. Then the customer is emailed and confirms it, or says it didn't happen, which emails admins.
+- **Session log:** the coach logs each session (when, how long, and what was covered) on their job, with a suggested Imgur screenshot of the completed service. Sessions logged earlier keep their Discord or VOD proof. The customer is emailed about it and doesn't have to confirm anything. They can report a problem, which emails admins and shows on the ticket, but doesn't stop an admin from completing it and paying the coach. A refund request or a chargeback still does.
 - **Ticket timeline:** paying, signing, approvals, sessions, refunds, status changes and the customer opening their ticket page are logged with time, IP and browser.
 - **Chargebacks:** the `charge.dispute.*` webhooks mark the ticket and email admins. Admin → Tickets → a ticket → **Evidence & paper trail** shows everything on one printable page, and **Fill in evidence in Stripe** copies it into the dispute (customer, purchase IP, service date, activity log, agreement, sessions, messages) without submitting it. Check it in the dashboard, attach the page as a PDF, and submit.
 

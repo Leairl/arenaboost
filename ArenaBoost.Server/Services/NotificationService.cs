@@ -127,7 +127,7 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
             Paragraphs =
             [
                 $"Your custom ticket {order.Reference} ({OrderService.Describe(order)}) was paid: {order.QuotedPrice:0.00}.",
-                "Before the first session, check on your ticket that the coaching agreement is signed. Log each session with Imgur screenshots as proof: the Discord call showing its length, and the last game's result if a game was played.",
+                "Before the first session, check on your ticket that the coaching agreement is signed. Log each session on the ticket when it's done. We suggest adding an Imgur screenshot of the completed service: it helps you if the payment is ever disputed.",
             ],
             ButtonLabel = "See your jobs",
             ButtonUrl = $"{Site}/coach",
@@ -331,33 +331,33 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
         });
     }
 
-    // the coach logged a session: the customer confirms it on their ticket page
+    // the coach logged a session: the customer hears about it, with nothing to do unless something is wrong
     public async Task SessionLogged(Order order, DateTimeOffset heldAt, int minutes)
     {
         if (order.BuyerId is not { } buyerId || !(await accounts.Contacts([buyerId])).TryGetValue(buyerId, out var buyer)) return;
-        Send(buyer.Email, $"Confirm your session on ticket {order.Reference}", new EmailContent
+        Send(buyer.Email, $"Your session on ticket {order.Reference}", new EmailContent
         {
             Greeting = $"Hi {buyer.Name},",
             Heading = "How was your session?",
             Paragraphs =
             [
                 $"Your coach logged a {minutes}-minute session on {heldAt.UtcDateTime:MMMM d} (UTC) for ticket {order.Reference}.",
-                "Please confirm it on your ticket page, or tell us if it didn't happen as logged.",
+                "There's nothing you need to do. If something isn't right, report it on your ticket page and our team will look into it.",
             ],
-            ButtonLabel = "Confirm the session",
+            ButtonLabel = "See the session",
             ButtonUrl = TicketLink(order),
         });
     }
 
-    // the customer says a logged session didn't happen: admins look into it
+    // the customer reported a problem with a logged session: admins look into it
     public async Task SessionQuestioned(Order order, string note)
     {
         foreach (var (address, name) in await accounts.AdminContacts())
-            Send(address, $"Session questioned on ticket {order.Reference}", new EmailContent
+            Send(address, $"Problem reported on ticket {order.Reference}", new EmailContent
             {
                 Greeting = $"Hi {name},",
-                Heading = $"A customer questioned a session on {order.Reference}",
-                Paragraphs = ["The customer says a session their coach logged didn't happen as logged. Check with both before it turns into a chargeback."],
+                Heading = $"A customer reported a problem on {order.Reference}",
+                Paragraphs = ["The customer reported a problem with a session their coach logged. It doesn't stop you from completing the ticket and paying the coach, so check with both of them first."],
                 Quote = note,
                 QuoteBy = "The customer",
                 ButtonLabel = "Open Admin → Tickets",
@@ -375,9 +375,11 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
                 Heading = $"Chargeback on ticket {order.Reference}",
                 Paragraphs =
                 [
-                    $"The customer's bank opened a chargeback for {amount:0.00} (reason: {reason.Replace('_', ' ')}).",
-                    dueBy is { } d ? $"Evidence is due by {d.UtcDateTime:MMMM d, yyyy}." : "Answer it soon: Stripe gives a deadline for evidence.",
-                    "Open the ticket in Admin → Tickets → Evidence: it fills in the evidence in Stripe from the ticket's records for you to check and submit.",
+                    (order.PayPalCaptureId is null ? "The customer's bank opened a chargeback" : "The customer opened a PayPal dispute") + $" for {amount:0.00} (reason: {reason.Replace('_', ' ')}).",
+                    dueBy is { } d ? $"Evidence is due by {d.UtcDateTime:MMMM d, yyyy}." : "Answer it soon: there's a deadline for evidence.",
+                    order.PayPalCaptureId is not null
+                        ? "Answer it in PayPal's Resolution Center. The ticket's Evidence page has the records: save it as a PDF and attach it."
+                        : "Open the ticket in Admin → Tickets → Evidence: it fills in the evidence in Stripe from the ticket's records for you to check and submit.",
                 ],
                 ButtonLabel = "Open Admin → Tickets",
                 ButtonUrl = $"{Site}/admin",

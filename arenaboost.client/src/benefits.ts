@@ -56,7 +56,7 @@ const hourlyDetails = (threes: boolean): DetailSection[] => [
         : "We match you with a coach whose class pairs well with yours.",
       `Your ${threes ? "coaches reach" : "coach reaches"} out through the messages on your ticket and ${threes ? "set" : "sets"} times that best fit your schedule.`,
       `You play your own character, and your ${threes ? "coaches play" : "coach plays"} in your group with you, talking you through it on a private Discord call.`,
-      "Every session is logged on your ticket with its date, length and screenshots of the call and the last game's result, for you to confirm.",
+      "Every session is logged on your ticket with its date, length and what it covered.",
     ],
   },
   {

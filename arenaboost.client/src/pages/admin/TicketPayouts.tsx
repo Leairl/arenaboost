@@ -9,7 +9,7 @@ import { formatDate } from "../../tickets";
 
 type Run = (action: () => Promise<AdminOrderDto>) => Promise<void>;
 
-// on a ticket paid through Stripe: check the proof, then complete it, which pays everyone
+// on a ticket paid through Stripe: check the sessions, then complete it, which pays everyone
 export function CompletePanel({ order, busy, onDone }: { order: AdminOrderDto; busy: boolean; onDone: (o: AdminOrderDto) => void }) {
   const [open, setOpen] = useState(false);
   const blocked = order.completeBlocker;
@@ -18,7 +18,7 @@ export function CompletePanel({ order, busy, onDone }: { order: AdminOrderDto; b
       <Flex align="center" justify="between" gap="3" wrap="wrap" width="100%">
         <Callout.Text className="min-w-0 flex-1 basis-52">
           {order.coachFinishedAt && <>{order.boosterName} marked this finished on {formatDate(order.coachFinishedAt)}. </>}
-          {blocked ?? "Check the proof of each session, then complete the ticket to pay the coaching."}
+          {blocked ?? "Check the logged sessions, then complete the ticket to pay the coaching."}
         </Callout.Text>
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Trigger><Button size="1" disabled={busy || !!blocked}>{completeLabel(order)}…</Button></Dialog.Trigger>
@@ -58,9 +58,12 @@ function CompleteDialog({ order, onDone }: { order: AdminOrderDto; onDone: (o: A
       <Dialog.Title size="5" mb="1">Complete ticket {order.reference}?</Dialog.Title>
       <Dialog.Description size="2" color="gray">Check that the coaching was delivered. Completing it pays everyone below.</Dialog.Description>
       <Flex direction="column" gap="4" mt="4">
-        <Section title="Sessions and proof">
+        <Section title="Sessions">
           {!sessions && !error && <Text size="2" color="gray">Loading…</Text>}
           <Flex direction="column" gap="2">
+            {sessions?.some((s) => s.questionedAt) && (
+              <Callout.Root color="amber"><Callout.Text>The customer reported a problem below. Look into it before you pay; the site won't stop you.</Callout.Text></Callout.Root>
+            )}
             {sessions?.map((s) => <SessionRow key={s.id} session={s} />)}
           </Flex>
         </Section>

@@ -16,7 +16,7 @@ public class AdminController(
     PermissionService permissions,
     ReviewService reviews,
     RoleApplicationService applications,
-    PaymentService payments,
+    PaymentService payments, PayPalService payPal,
     NotificationService notify,
     TicketMessageService messages,
     TicketEvidenceService evidence,
@@ -47,10 +47,10 @@ public class AdminController(
     [HttpGet("GetOrders")]
     [HasPermission(Permissions.AdminTickets)]
     public Task<ActionResult<AdminOrderPageDto>> GetOrders(OrderStatus? status, ServiceKind? kind,
-        TicketSort sort = TicketSort.Newest, int page = 1, int pageSize = 50, bool refundRequestsOnly = false) =>
+        TicketSort sort = TicketSort.Newest, int page = 1, int pageSize = 50, bool refundRequestsOnly = false, bool removed = false) =>
         Run<AdminOrderPageDto>(async () =>
         {
-            var result = await requests.AdminPage(status, kind, sort, page, pageSize, refundRequestsOnly);
+            var result = await requests.AdminPage(status, kind, sort, page, pageSize, refundRequestsOnly, removed);
             var unread = await messages.Unread(result.Items.Select(o => o.Reference), MyId(), TicketMessageService.ForAdmins);
             foreach (var o in result.Items) o.UnreadMessages = unread.GetValueOrDefault(o.Reference);
             return Ok(result);
@@ -58,8 +58,8 @@ public class AdminController(
 
     [HttpGet("GetOrderSummary")]
     [HasPermission(Permissions.AdminTickets)]
-    public Task<ActionResult<AdminOrderSummaryDto>> GetOrderSummary(ServiceKind? kind, bool refundRequestsOnly = false) =>
-        Run<AdminOrderSummaryDto>(async () => Ok(await orders.AdminSummary(kind, refundRequestsOnly)), "load the order summary");
+    public Task<ActionResult<AdminOrderSummaryDto>> GetOrderSummary(ServiceKind? kind, bool refundRequestsOnly = false, bool removed = false) =>
+        Run<AdminOrderSummaryDto>(async () => Ok(await orders.AdminSummary(kind, refundRequestsOnly, removed)), "load the order summary");
 
     [HttpPost("SetOrderStatus")]
     [HasPermission(Permissions.AdminTickets)]
@@ -75,6 +75,35 @@ public class AdminController(
             if (before == OrderStatus.AwaitingPayment) await agreements.ConfirmAfterPayment(o.Id);
             return Ok(await requests.AdminOne(o));
         }, "change an order's status");
+
+    // takes a ticket nobody needs off the list; its records are kept, and it can be put back
+    [HttpPost("RemoveOrder")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> RemoveOrder(TicketActionRequest request) =>
+        Run<AdminOrderDto>(async () =>
+        {
+            if (await orders.Find(request.TrackingCode) is not { } order) return NotFound();
+            if (await orders.RemoveBlocker(order) is { } reason) throw new OrderValidationException(reason);
+            // an open card page could still be paid
+            if (order.Status == OrderStatus.AwaitingPayment && !await payments.CloseCheckout(order))
+                throw new OrderValidationException("The customer is paying for this ticket right now. Refresh the list.");
+            if (!await orders.Remove(order)) throw new OrderValidationException("This ticket just changed. Refresh the list and try again.");
+            await evidence.Record(order.Id, TicketEventKinds.StatusChanged,
+                order.Status == OrderStatus.AwaitingPayment ? "Cancelled the unpaid ticket and removed it from the ticket list" : "Removed the ticket from the ticket list",
+                TicketEvidenceService.AdminRole, MyId());
+            return Ok(await requests.AdminOne((await orders.Find(request.TrackingCode))!));
+        }, "remove a ticket");
+
+    [HttpPost("PutBackOrder")]
+    [HasPermission(Permissions.AdminTickets)]
+    public Task<ActionResult<AdminOrderDto>> PutBackOrder(TicketActionRequest request) =>
+        Run<AdminOrderDto>(async () =>
+        {
+            if (await orders.Find(request.TrackingCode) is not { RemovedAt: not null } order) return NotFound();
+            await orders.PutBack(order.Id);
+            await evidence.Record(order.Id, TicketEventKinds.StatusChanged, "Put the ticket back on the ticket list", TicketEvidenceService.AdminRole, MyId());
+            return Ok(await requests.AdminOne((await orders.Find(request.TrackingCode))!));
+        }, "put a ticket back");
 
     // the coaching was delivered: completes the ticket and pays its coaches and referrer through Stripe
     [HttpPost("CompleteOrder")]
@@ -101,7 +130,9 @@ public class AdminController(
     public Task<ActionResult<AdminOrderDto>> RefundOrder(RefundOrderRequest request) =>
         Run<AdminOrderDto>(async () =>
         {
-            await payments.Refund(request.TrackingCode, request.Amount, request.Cancel, MyId());
+            if ((await orders.Find(request.TrackingCode))?.PayPalCaptureId is not null)
+                await payPal.Refund(request.TrackingCode, request.Amount, request.Cancel, MyId());
+            else await payments.Refund(request.TrackingCode, request.Amount, request.Cancel, MyId());
             var order = (await orders.Find(request.TrackingCode))!;
             await notify.Refunded(order, Math.Round(request.Amount, 2));
             return Ok(await requests.AdminOne(order));

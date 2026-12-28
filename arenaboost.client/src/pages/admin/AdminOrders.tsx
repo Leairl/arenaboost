@@ -22,11 +22,12 @@ const serverSort: Record<PriceSort, TicketSort> = { none: "Newest", desc: "Price
 // every ticket, in one section per status; each section pages through its tickets 50 at a time on the server
 export default function AdminOrders() {
   const { can } = useAuth();
-  const [filter, setFilter] = useState<OrderStatus | "all">("all");
+  const [filter, setFilter] = useState<OrderStatus | "all" | "removed">("all");
   const [kind, setKind] = useState<KindFilter>("all");
   const [sort, setSort] = useState<PriceSort>("none");
   // only tickets with a refund request waiting for an answer
   const [refundsOnly, setRefundsOnly] = useState(false);
+  const removed = filter === "removed";
   const [summary, setSummary] = useState<AdminOrderSummaryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<AdminOrderDto | null>(null);
@@ -34,10 +35,10 @@ export default function AdminOrders() {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    adminClient.getOrderSummary(kind === "all" ? null : kind, refundsOnly)
+    adminClient.getOrderSummary(kind === "all" ? null : kind, refundsOnly, removed)
       .then((s) => { setSummary(s); setError(null); })
       .catch((e) => setError(errorMessage(e)));
-  }, [kind, refundsOnly, version]);
+  }, [kind, refundsOnly, removed, version]);
 
   const refresh = () => setVersion((v) => v + 1);
   const changed = (updated: AdminOrderDto) => {
@@ -45,8 +46,15 @@ export default function AdminOrders() {
     refresh();
   };
 
+  // straight from the list, without opening the ticket
+  function remove(o: AdminOrderDto) {
+    if (!confirmRemove(o)) return;
+    setError(null);
+    adminClient.removeOrder({ trackingCode: o.trackingCode }).then(refresh).catch((e) => setError(errorMessage(e)));
+  }
+
   const count = (s: OrderStatus) => summary?.counts?.[s] ?? 0;
-  const sections = orderStatuses.filter((s) => (filter === "all" || filter === s) && count(s) > 0);
+  const sections = orderStatuses.filter((s) => (filter === "all" || removed || filter === s) && count(s) > 0);
   const total = orderStatuses.reduce((n, s) => n + count(s), 0);
   const totals = [
     { label: "Paid revenue", value: summary?.paidRevenue },
@@ -60,11 +68,12 @@ export default function AdminOrders() {
     <Flex direction="column" gap="4">
       <Flex gap="3" align="center" wrap="wrap">
         <Text size="2">Show</Text>
-        <Select.Root value={filter} onValueChange={(v) => setFilter(v as OrderStatus | "all")}>
+        <Select.Root value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
           <Select.Trigger />
           <Select.Content>
             <Select.Item value="all">All tickets</Select.Item>
-            {orderStatuses.map((s) => <Select.Item key={s} value={s}>{statusLabel[s]} ({count(s)})</Select.Item>)}
+            {orderStatuses.map((s) => <Select.Item key={s} value={s}>{statusLabel[s]} {!removed && ` (${count(s)})`}</Select.Item>)}
+            <Select.Item value="removed">Removed ({summary?.removed ?? 0})</Select.Item>
           </Select.Content>
         </Select.Root>
         <KindFilterControl value={kind} onChange={setKind} />
@@ -89,7 +98,9 @@ export default function AdminOrders() {
         </Callout.Root>
       )}
 
-      {total > 0 && (
+      {removed && <Text size="2" color="gray">Tickets you removed. Their records are kept; open one to put it back.</Text>}
+
+      {total > 0 && !removed && (
         <Flex gap="3" wrap="wrap">
           {totals.map((t) => (
             <Card key={t.label} size="1" className="min-w-40">
@@ -109,7 +120,7 @@ export default function AdminOrders() {
 
       {sections.map((s) => (
         <StatusSection key={s} status={s} total={count(s)} kind={kind} sort={sort} onSort={setSort} refundsOnly={refundsOnly}
-          version={version} onManage={setOpen} />
+          removed={removed} version={version} onManage={setOpen} onRemove={remove} />
       ))}
 
       <Dialog.Root open={open !== null} onOpenChange={(v) => { if (!v) setOpen(null); }}>
@@ -122,8 +133,9 @@ export default function AdminOrders() {
 }
 
 // one status's tickets, a page at a time
-function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version, onManage }: {
+function StatusSection({ status, total, kind, sort, onSort, refundsOnly, removed, version, onManage, onRemove }: {
   status: OrderStatus;
+  removed: boolean;
   refundsOnly: boolean;
   total: number;
   kind: KindFilter;
@@ -131,12 +143,13 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
   onSort: (s: PriceSort) => void;
   version: number;
   onManage: (o: AdminOrderDto) => void;
+  onRemove: (o: AdminOrderDto) => void;
 }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<AdminOrderPageDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   // a new filter or sort starts again from the first page
-  const filterKey = `${kind}|${sort}|${refundsOnly}`;
+  const filterKey = `${kind}|${sort}|${refundsOnly}|${removed}`;
   const [shownFor, setShownFor] = useState(filterKey);
   if (shownFor !== filterKey) {
     setShownFor(filterKey);
@@ -147,10 +160,10 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
   const current = Math.min(page, lastPage);
 
   const load = useCallback(() => {
-    adminClient.getOrders(status, kind === "all" ? null : kind, serverSort[sort], current, PAGE_SIZE, refundsOnly)
+    adminClient.getOrders(status, kind === "all" ? null : kind, serverSort[sort], current, PAGE_SIZE, refundsOnly, removed)
       .then((d) => { setData(d); setError(null); })
       .catch((e) => setError(errorMessage(e)));
-  }, [status, kind, sort, current, refundsOnly]);
+  }, [status, kind, sort, current, refundsOnly, removed]);
 
   useEffect(load, [load, version]);
 
@@ -228,6 +241,9 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
                     <Button size="1" variant="soft" onClick={(e) => { e.stopPropagation(); manage(o); }}>Open</Button>
                     {/* the opened ticket shows the whole link, to copy by hand */}
                     {needsPaymentLink(o) && <CopyLink trackingCode={o.trackingCode!} onRefused={() => manage(o)} />}
+                    {!removed && (o.status === "AwaitingPayment" || o.status === "Cancelled") && (
+                      <Button size="1" variant="ghost" color="red" onClick={(e) => { e.stopPropagation(); onRemove(o); }}>Remove</Button>
+                    )}
                   </Flex>
                 </Table.Cell>
               </Table.Row>
@@ -238,6 +254,12 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
       <Paginator page={current} pageSize={PAGE_SIZE} total={data?.total ?? total} onChange={setPage} />
     </Flex>
   );
+}
+
+function confirmRemove(o: AdminOrderDto) {
+  return confirm(`Remove ticket ${o.reference} (${o.customerName}) from the list?${o.status === "AwaitingPayment"
+    ? " It's unpaid, so it's cancelled and its payment link stops working."
+    : o.paidAt ? " It also leaves the revenue figures. The customer still sees it." : ""} You can put it back from Show → Removed.`);
 }
 
 function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o: AdminOrderDto) => void }) {
@@ -259,9 +281,9 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
   function changeStatus(status: OrderStatus) {
     if (status === order.status) return;
     if (order.status === "AwaitingPayment" && status !== "Cancelled"
-        && !confirm("This ticket hasn't been paid through Stripe. Mark it as paid outside the site?")) return;
+        && !confirm("This ticket hasn't been paid on the site. Mark it as paid outside the site?")) return;
     if (status === "Cancelled" && refundable(order) > 0
-        && !confirm("This ticket was paid through Stripe. Use Refund below to give the money back. Cancel it without a refund?")) return;
+        && !confirm("This ticket was paid online. Use Refund below to give the money back. Cancel it without a refund?")) return;
     run(() => adminClient.setOrderStatus({ trackingCode: order.trackingCode, status }));
   }
 
@@ -279,6 +301,15 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           <RouterLink to={`/admin/tickets/${order.trackingCode}/evidence`} target="_blank" className="text-sm underline text-white/70">
             Evidence &amp; paper trail ↗
           </RouterLink>
+          {order.removedAt ? (
+            <Flex mt="2" gap="3" align="center" wrap="wrap">
+              <Badge color="gray">Removed {formatDate(order.removedAt)}</Badge>
+              <Button size="1" variant="soft" disabled={busy} onClick={() => run(() => adminClient.putBackOrder({ trackingCode: order.trackingCode }))}>Put back on the list</Button>
+            </Flex>
+          ) : order.status !== "Open" && order.status !== "InProgress" && (
+            <Button size="1" variant="ghost" color="red" ml="4" disabled={busy}
+              onClick={() => { if (confirmRemove(order)) run(() => adminClient.removeOrder({ trackingCode: order.trackingCode })); }}>Remove ticket</Button>
+          )}
         </div>
         <Flex direction="column" gap="1" align="end">
           <Text size="1" color="gray" className="uppercase tracking-wider">Status</Text>
@@ -378,12 +409,15 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
             )}
           </Field>
           {order.stripePaymentIntentId && (
-            <Field label="Stripe"><StripePayment id={order.stripePaymentIntentId} url={order.stripePaymentUrl} /></Field>
+            <Field label="Stripe"><PaymentId id={order.stripePaymentIntentId} url={order.stripePaymentUrl} /></Field>
+          )}
+          {order.payPalCaptureId && (
+            <Field label="PayPal"><PaymentId id={order.payPalCaptureId} /></Field>
           )}
           {order.paymentMethodType && (
             <Field label="Paid with"><PaymentMethod order={order} /></Field>
           )}
-          {order.billingName && <Field label="Cardholder">{order.billingName}</Field>}
+          {order.billingName && <Field label={order.payPalCaptureId ? "Payer" : "Cardholder"}>{order.billingName}</Field>}
           <Field label="Policy">
             {order.policyAcceptedAt
               ? <>Accepted {formatDate(order.policyAcceptedAt)} <Text color="gray">(version {order.policyVersion}{order.refundTermsAcceptedAt && ", refund terms ticked separately"})</Text></>
@@ -391,8 +425,18 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           </Field>
         </div>
 
-        {order.stripePaymentIntentId && left > 0 && <RefundPanel order={order} busy={busy} run={run} />}
+        {left > 0 && <RefundPanel order={order} busy={busy} run={run} />}
       </Section>
+
+      {order.payPalCaptureId && !!order.boosterName && order.status !== "Cancelled" && (
+        <Callout.Root color="amber">
+          <Callout.Text>
+            Paid with {order.paymentMethodType === "venmo" ? "Venmo" : "PayPal"}, so the money is in your PayPal account and
+            the site can't pay {order.isCustom ? "whoever opened it" : "the coach or advertiser"} automatically. Send them their part yourself
+            {" "}(PayPal's fee isn't taken off the amounts above).
+          </Callout.Text>
+        </Callout.Root>
+      )}
 
       <PayoutsSection order={order} busy={busy} run={run} />
 
@@ -602,6 +646,8 @@ function ChangeCoach({ order, coach, busy, run }: {
 export function PaymentMethod({ order }: { order: AdminOrderDto }) {
   if (order.paymentMethodType === "us_bank_account")
     return <Text size="2">Bank account •••• {order.paymentLast4} <Text color="gray">(ACH)</Text></Text>;
+  if (order.paymentMethodType === "paypal" || order.paymentMethodType === "venmo")
+    return <Text size="2">{order.paymentMethodType === "venmo" ? "Venmo" : "PayPal"}</Text>;
   if (order.paymentMethodType !== "card") return <Text size="2">{order.paymentMethodType}</Text>;
   const secure = order.threeDSecureResult === "authenticated" || order.threeDSecureResult === "attempt_acknowledged";
   return (
@@ -621,19 +667,19 @@ function DisputeBanner({ order }: { order: AdminOrderDto }) {
   return (
     <Callout.Root color={open ? "red" : order.disputeStatus === "won" ? "green" : "gray"}>
       <Callout.Text>
-        <strong>Chargeback: {order.disputeStatus?.replace(/_/g, " ")}</strong> · {formatPrice(order.disputeAmount ?? 0)} ·
+        <strong>{order.payPalCaptureId ? "PayPal dispute" : "Chargeback"}: {order.disputeStatus?.replace(/_/g, " ")}</strong> · {formatPrice(order.disputeAmount ?? 0)} ·
         reason {order.disputeReason?.replace(/_/g, " ")}
         {open && order.disputeEvidenceDueBy && <> · evidence due {formatDate(order.disputeEvidenceDueBy)}</>}
         {" "}·{" "}
         <RouterLink className="underline" to={`/admin/tickets/${order.trackingCode}/evidence`} target="_blank">Evidence</RouterLink>
-        {order.disputeUrl && <> · <Link href={order.disputeUrl} target="_blank" rel="noopener noreferrer">Open in Stripe ↗</Link></>}
+        {order.disputeUrl && <> · <Link href={order.disputeUrl} target="_blank" rel="noopener noreferrer">Open in {order.payPalCaptureId ? "PayPal" : "Stripe"} ↗</Link></>}
       </Callout.Text>
     </Callout.Root>
   );
 }
 
-// the Stripe payment id, shortened, with copy and a link to it in the Stripe dashboard
-function StripePayment({ id, url }: { id: string; url?: string }) {
+// the Stripe or PayPal payment id, shortened, with copy; Stripe's also links to it in the dashboard
+function PaymentId({ id, url }: { id: string; url?: string }) {
   const [copied, setCopied] = useState(false);
   const short = id.length > 18 ? `${id.slice(0, 10)}…${id.slice(-6)}` : id;
   return (
@@ -651,11 +697,11 @@ function StripePayment({ id, url }: { id: string; url?: string }) {
   );
 }
 
-// what's left to refund on a Stripe-paid ticket
+// what's left to refund on a ticket paid through Stripe or PayPal
 const refundable = (o: AdminOrderDto) =>
-  o.paidAt && o.stripePaymentIntentId ? Math.round(((o.quotedPrice ?? 0) - (o.refundedAmount ?? 0)) * 100) / 100 : 0;
+  o.paidAt && (o.stripePaymentIntentId || o.payPalCaptureId) ? Math.round(((o.quotedPrice ?? 0) - (o.refundedAmount ?? 0)) * 100) / 100 : 0;
 
-// refund all or part of a Stripe payment, optionally cancelling the ticket
+// refund all or part of a payment, optionally cancelling the ticket
 function RefundPanel({ order, busy, run }: {
   order: AdminOrderDto;
   busy: boolean;
@@ -663,6 +709,7 @@ function RefundPanel({ order, busy, run }: {
 }) {
   const left = refundable(order);
   const [amount, setAmount] = useState(left.toFixed(2));
+  const to = !order.payPalCaptureId ? "card" : order.paymentMethodType === "venmo" ? "Venmo account" : "PayPal account";
   const [cancel, setCancel] = useState(order.status !== "Cancelled");
 
   const sent = (order.payouts ?? []).filter((p) => p.status !== "Pending").reduce((n, p) => n + (p.amount ?? 0), 0);
@@ -674,7 +721,7 @@ function RefundPanel({ order, busy, run }: {
   function submit() {
     const value = Number(amount);
     if (!(value > 0) || value > left) return;
-    if (!confirm(`Refund ${formatPrice(value)} to the customer's card through Stripe${cancel ? " and cancel the ticket" : ""}?${sent > 0 ? ` The ${formatPrice(sent)} already paid out isn't taken back.` : ""} This can't be undone.`)) return;
+    if (!confirm(`Refund ${formatPrice(value)} to the customer's ${to} through ${order.payPalCaptureId ? "PayPal" : "Stripe"}${cancel ? " and cancel the ticket" : ""}?${sent > 0 ? ` The ${formatPrice(sent)} already paid out isn't taken back.` : ""} This can't be undone.`)) return;
     run(() => adminClient.refundOrder({ trackingCode: order.trackingCode, amount: value, cancel }));
   }
 
@@ -682,7 +729,7 @@ function RefundPanel({ order, busy, run }: {
     <Flex direction="column" gap="2" mt="4" pt="4" className="border-t border-white/10">
       <Text size="2" weight="bold">Refund</Text>
       <Text size="2" color="gray">
-        Up to {formatPrice(left)} can go back to the customer's card. Refund part of it for unused hours or rating points
+        Up to {formatPrice(left)} can go back to the customer's {to}. Refund part of it for unused hours or rating points
         not reached.
       </Text>
       {sent > 0 && (

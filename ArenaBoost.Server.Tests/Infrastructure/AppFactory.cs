@@ -18,6 +18,8 @@ public class AppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     // stands in for Stripe Connect; off until a test turns it on
     public FakeConnectGateway Stripe { get; } = new();
+    // stands in for PayPal; off until a test turns it on
+    public FakePayPalGateway PayPal { get; } = new();
 
     private readonly string connectionString;
     private readonly string database = $"arenaboost_test_{Guid.NewGuid():N}";
@@ -40,7 +42,10 @@ public class AppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             s.RemoveAll<IConnectGateway>();
             s.AddSingleton<IConnectGateway>(Stripe);
+            s.RemoveAll<IPayPalGateway>();
+            s.AddSingleton<IPayPalGateway>(PayPal);
         });
+        builder.UseSetting("PayPal:ClientId", "test-client");
         builder.UseSetting("Discord:BotToken", "");
         builder.UseSetting("Admin:Email", "");
         builder.UseSetting("App:PublicUrl", "");
