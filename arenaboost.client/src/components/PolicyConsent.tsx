@@ -18,11 +18,11 @@ export default function PolicyConsent({ value, onChange, monthlyPrice, naOnly, c
   const subscription = monthlyPrice !== undefined;
   return (
     <div className="flex flex-col gap-4">
-      <Box checked={value.policy} onChange={(policy) => onChange({ ...value, policy })}
+      <Box large={custom} checked={value.policy} onChange={(policy) => onChange({ ...value, policy })}
         terms={custom ? "If the service includes playing with a coach, your World of Warcraft account must be a North American (NA) account." : undefined}>
         I accept the <PolicyLink to="/policy">service policy</PolicyLink>{naOnly && " and confirm this is a North American (NA) account"}.
       </Box>
-      <Box checked={value.refunds} onChange={(refunds) => onChange({ ...value, refunds })}
+      <Box large={custom} checked={value.refunds} onChange={(refunds) => onChange({ ...value, refunds })}
         terms={subscription
           ? "Cancel at any time on this page. You keep access until the end of the month you paid for; a month you've paid for isn't refundable."
           : `Full refund if you cancel before the first session. After that, ${custom ? "any part not yet delivered" : "unused hours"} will be refunded; completed sessions are non-refundable unless a session was not delivered as described.`}>
@@ -34,22 +34,23 @@ export default function PolicyConsent({ value, onChange, monthlyPrice, naOnly, c
 }
 
 // one box, with its terms in view under it before payment, not only behind the link
-function Box({ checked, onChange, terms, children }: {
+function Box({ checked, onChange, terms, large, children }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   terms?: string;
+  large?: boolean;
   children: ReactNode;
 }) {
   const termsId = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <Text as="label" size="2">
-        <Flex gap="2" align="start">
-          <Checkbox mt="1" checked={checked} onCheckedChange={(v) => onChange(v === true)} required aria-describedby={terms && termsId} />
+      <Text as="label" size={large ? "3" : "2"}>
+        <Flex gap={large ? "3" : "2"} align="start">
+          <Checkbox size={large ? "3" : "2"} mt={large ? "2px" : "1"} checked={checked} onCheckedChange={(v) => onChange(v === true)} required aria-describedby={terms && termsId} />
           <span>{children}</span>
         </Flex>
       </Text>
-      {terms && <p id={termsId} className="pl-6 text-xs leading-5 text-white/60 text-pretty">{terms}</p>}
+      {terms && <p id={termsId} className={`${large ? "pl-8 text-sm" : "pl-6 text-xs"} leading-5 text-white/60 text-pretty`}>{terms}</p>}
     </div>
   );
 }

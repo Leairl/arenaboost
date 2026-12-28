@@ -73,6 +73,11 @@ public class Order
     // the latest Stripe Checkout session started for this order
     public string? StripeCheckoutSessionId { get; set; }
     public string? StripePaymentIntentId { get; set; }
+    // the PayPal order the customer last approved, and the payment taken for it (PayPal or Venmo)
+    public string? PayPalOrderId { get; set; }
+    public string? PayPalCaptureId { get; set; }
+    // PayPal is taking the money right now, or still reviewing it; set together with PaymentProcessingAt
+    public DateTimeOffset? PayPalClaimedAt { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
     // the payment's real figures from Stripe, in cents, stored when the ticket is completed and before anyone is paid;
     // the payouts (TicketPayout) split NetCents less PayoutRefundedCents
@@ -116,6 +121,8 @@ public class Order
     public DateTimeOffset? RefundRequestedAt { get; set; }
     public DateTimeOffset? RefundRequestDecidedAt { get; set; }
     public string? RefundRequestReply { get; set; }
+    // an admin removed it from the ticket list; its records stay, and it can be put back
+    public DateTimeOffset? RemovedAt { get; set; }
     // when an admin set up the Discord group chat for the customer and booster
     public DateTimeOffset? DiscordGroupReadyAt { get; set; }
     // the coach says the work is done; an admin confirms it by moving the ticket to Completed

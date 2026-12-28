@@ -48,25 +48,8 @@ public class PaymentService(
     public async Task<string> StartCheckout(StartCheckoutRequest request, string requestOrigin)
     {
         if (!Enabled) throw new PaymentUnavailableException();
-
-        var order = await orders.Find(request.TrackingCode)
-            ?? throw new OrderNotFoundException();
-        if (order.Status != OrderStatus.AwaitingPayment)
-            throw new OrderValidationException("This order doesn't need paying.");
-        if (order.PaymentProcessingAt is not null)
-            throw new OrderValidationException("Your bank payment is still clearing. That takes up to 4 business days; this page updates when it's done.");
+        var order = await CheckBeforePaying(request);
         var service = await catalog.Get(order.ServiceId);
-        // unpaid tickets from before these were taken off sale
-        if (order.IsRetiredSale || (service is not null && ServiceKinds.IsRetired(service.Kind)))
-            throw new OrderValidationException("We no longer offer this service, so this ticket can't be paid. Message us on the ticket, or open a new one for hourly coaching.");
-        // paying makes the ticket a binding agreement, so the payer has to accept the policy first
-        if (!request.AcceptPolicy)
-            throw new OrderValidationException("Please read and accept the service policy before paying.");
-        if (!request.AcceptRefunds)
-            throw new OrderValidationException("Please read and accept the cancellation and refund policy before paying.");
-        await agreements.SignBeforePaying(order, request.SignedName, request.AgreementSha256);
-        await orders.RecordPolicyAcceptance(order.Id);
-
         var sessions = new SessionService(Client);
 
         // reuse a session that is still open, so the customer can't end up paying twice
@@ -144,7 +127,8 @@ public class PaymentService(
         {
             // usually: ACH Direct Debit isn't turned on in the Stripe dashboard yet
             logger.LogError(ex, "Stripe refused a bank checkout ({Methods}) for ticket {Reference}", opt.LargeOrderPaymentMethods, order.Reference);
-            throw new OrderValidationException("Bank payment isn't available right now. Message us on the ticket and we'll send you payment details.");
+            throw new OrderValidationException("Bank payment isn't available right now. "
+                + (order.IsCustom ? "Email support@conquestcoaching.io" : "Message us on the ticket") + " and we'll send you payment details.");
         }
         await orders.SetCheckoutSession(order.Id, session.Id);
         await evidence.Record(order.Id, TicketEventKinds.CheckoutStarted,
@@ -152,6 +136,32 @@ public class PaymentService(
             (byBank ? $"bank payment only ({string.Join(", ", bankMethods)})" : $"card with 3D Secure ({opt.RequestThreeDSecure})"),
             TicketEvidenceService.CustomerRole);
         return session.Url;
+    }
+
+    // what has to be true before a ticket can be paid, whichever way: it's unpaid, still sold, both boxes are ticked and the
+    // agreement is signed
+    public async Task<Order> CheckBeforePaying(StartCheckoutRequest request)
+    {
+        var order = await orders.Find(request.TrackingCode)
+            ?? throw new OrderNotFoundException();
+        if (order.Status != OrderStatus.AwaitingPayment)
+            throw new OrderValidationException("This order doesn't need paying.");
+        if (order.PaymentProcessingAt is not null)
+            throw new OrderValidationException(order.PayPalClaimedAt is null
+                ? "Your bank payment is still clearing. That takes up to 4 business days; this page updates when it's done."
+                : "Your PayPal payment is still going through. This page updates when it's done.");
+        var service = await catalog.Get(order.ServiceId);
+        // unpaid tickets from before these were taken off sale
+        if (order.IsRetiredSale || (service is not null && ServiceKinds.IsRetired(service.Kind)))
+            throw new OrderValidationException("We no longer offer this service, so this ticket can't be paid. Message us on the ticket, or open a new one for hourly coaching.");
+        // paying makes the ticket a binding agreement, so the payer has to accept the policy first
+        if (!request.AcceptPolicy)
+            throw new OrderValidationException("Please read and accept the service policy before paying.");
+        if (!request.AcceptRefunds)
+            throw new OrderValidationException("Please read and accept the cancellation and refund policy before paying.");
+        await agreements.SignBeforePaying(order, request.SignedName, request.AgreementSha256);
+        await orders.RecordPolicyAcceptance(order.Id);
+        return order;
     }
 
     // called when the customer returns from Stripe: asks Stripe whether the order's session is paid,
@@ -209,11 +219,7 @@ public class PaymentService(
         if (order.PaidAt is null || order.StripePaymentIntentId is null)
             throw new OrderValidationException("This ticket wasn't paid through Stripe, so it can't be refunded here.");
         amount = Math.Round(amount, 2);
-        var left = order.QuotedPrice - order.RefundedAmount;
-        if (left <= 0) throw new OrderValidationException("This ticket is already fully refunded.");
-        if (amount <= 0) throw new OrderValidationException("Enter an amount to refund.");
-        if (amount > left)
-            throw new OrderValidationException($"You can refund at most {left:0.00} on this ticket.");
+        CheckRefund(order, amount);
 
         var cents = (long)Math.Round(amount * 100m);
         var already = (long)Math.Round(order.RefundedAmount * 100m);
@@ -240,6 +246,46 @@ public class PaymentService(
             $"Refunded {amount:0.00} through Stripe (refund {refund.Id}){(cancel ? " and cancelled the ticket" : "")}", TicketEvidenceService.AdminRole, adminId);
         logger.LogInformation("User {AdminId} refunded {Amount} on ticket {Reference} (refund {RefundId}, cancelled {Cancel})",
             adminId, amount, order.Reference, refund.Id, cancel);
+    }
+
+    public static void CheckRefund(Order order, decimal amount)
+    {
+        var left = order.QuotedPrice - order.RefundedAmount;
+        if (left <= 0) throw new OrderValidationException("This ticket is already fully refunded.");
+        if (amount <= 0) throw new OrderValidationException("Enter an amount to refund.");
+        if (amount > left)
+            throw new OrderValidationException($"You can refund at most {left:0.00} on this ticket.");
+    }
+
+    // a ticket was just paid, through Stripe or PayPal: keep the details, start the agreement and tell people
+    public async Task AfterPaid(Order order, PaymentDetails details, string paid, string role)
+    {
+        await orders.RecordPaymentDetails(order.Id, details);
+        await evidence.Record(order.Id, TicketEventKinds.Paid, paid, role);
+        await agreements.ConfirmAfterPayment(order.Id);
+        await notify.PaymentReceived(order);
+        if (order.IsCustom)
+        {
+            await notify.CustomTicketPaid(order);
+            await requests.OpenChannelForCustomTicket(order);
+        }
+    }
+
+    // the ticket is about to be paid through PayPal: closes its open Stripe page. False when Stripe already has a payment
+    public async Task<bool> CloseCheckout(Order order)
+    {
+        if (!Enabled || order.StripeCheckoutSessionId is not { } id) return true;
+        var sessions = new SessionService(Client);
+        var session = await sessions.GetAsync(id);
+        if (session.Status == "open")
+        {
+            // refused when the customer paid there this very moment
+            try { await sessions.ExpireAsync(id); return true; }
+            catch (StripeException ex) { logger.LogWarning(ex, "Couldn't close checkout {SessionId}", id); return false; }
+        }
+        if (session.Status != "complete") return true;
+        return session.PaymentStatus != "paid" && !(session.PaymentIntentId is { } pi
+            && (await new PaymentIntentService(Client).GetAsync(pi)).Status is "processing" or "requires_action");
     }
 
     private async Task ApplySession(Session session)
@@ -281,15 +327,7 @@ public class PaymentService(
         {
             logger.LogInformation("Order {TrackingCode} paid through Stripe session {SessionId}", trackingCode, session.Id);
             var details = await ReadPaymentDetails(session);
-            await orders.RecordPaymentDetails(order.Id, details);
-            await evidence.Record(order.Id, TicketEventKinds.Paid, DescribePayment(session, details), TicketEvidenceService.StripeRole);
-            await agreements.ConfirmAfterPayment(order.Id);
-            await notify.PaymentReceived(order);
-            if (order.IsCustom)
-            {
-                await notify.CustomTicketPaid(order);
-                await requests.OpenChannelForCustomTicket(order);
-            }
+            await AfterPaid(order, details, DescribePayment(session, details), TicketEvidenceService.StripeRole);
         }
         else if (order.Status != OrderStatus.AwaitingPayment && order.StripeCheckoutSessionId != session.Id)
             // a second session was paid for an order that was already paid; needs a refund in Stripe
@@ -373,6 +411,8 @@ public class PaymentService(
         if (!Enabled) throw new PaymentUnavailableException();
         var order = await orders.Find(ev.Order.TrackingCode) ?? throw new OrderNotFoundException();
         if (order.DisputeId is null) throw new OrderValidationException("This ticket has no chargeback.");
+        if (order.PayPalCaptureId is not null)
+            throw new OrderValidationException("This ticket was paid with PayPal. Answer the dispute in PayPal's Resolution Center and attach this page as a PDF.");
         if (order.DisputeStatus is "won" or "lost" or "under_review" or "warning_under_review" or "warning_closed")
             throw new OrderValidationException("Stripe isn't taking evidence for this chargeback any more.");
 

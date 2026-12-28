@@ -169,6 +169,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Notes).HasColumnName("notes").HasMaxLength(1000);
             e.Property(x => x.StripeCheckoutSessionId).HasColumnName("stripe_checkout_session_id").HasMaxLength(255);
             e.Property(x => x.StripePaymentIntentId).HasColumnName("stripe_payment_intent_id").HasMaxLength(255);
+            e.Property(x => x.PayPalOrderId).HasColumnName("paypal_order_id").HasMaxLength(64);
+            e.Property(x => x.PayPalCaptureId).HasColumnName("paypal_capture_id").HasMaxLength(64);
+            e.Property(x => x.PayPalClaimedAt).HasColumnName("paypal_claimed_at");
             e.Property(x => x.PaidAt).HasColumnName("paid_at");
             e.Property(x => x.BillingName).HasColumnName("billing_name").HasMaxLength(200);
             e.Property(x => x.BillingEmail).HasColumnName("billing_email").HasMaxLength(256);
@@ -183,6 +186,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.DisputeReason).HasColumnName("dispute_reason").HasMaxLength(60);
             e.Property(x => x.DisputeAmount).HasColumnName("dispute_amount").HasPrecision(10, 2);
             e.Property(x => x.DisputedAt).HasColumnName("disputed_at");
+            e.Property(x => x.RemovedAt).HasColumnName("removed_at");
             e.Property(x => x.DisputeEvidenceDueBy).HasColumnName("dispute_evidence_due_by");
             e.Property(x => x.RefundedAmount).HasColumnName("refunded_amount").HasPrecision(10, 2);
             e.Property(x => x.GrossCents).HasColumnName("gross_cents");
@@ -216,6 +220,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.SecondCoachId);
             e.HasIndex(x => x.RefundRequestStatus);
             e.HasIndex(x => x.StripePaymentIntentId);
+            e.HasIndex(x => x.PayPalCaptureId).IsUnique();
             e.HasOne<BoostService>().WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.AdvertiserId).OnDelete(DeleteBehavior.Restrict);

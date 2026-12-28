@@ -71,13 +71,13 @@ export function Total({ label, amount }: { label: string; amount: number | null 
   );
 }
 
-export function SecurePayment() {
+export function SecurePayment({ payPal = false }: { payPal?: boolean }) {
   return (
     <p className="flex items-center justify-center gap-1.5 text-xs text-white/60">
       <svg className="h-3.5 w-3.5 flex-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
         <rect x="3" y="7" width="10" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
       </svg>
-      Secure payment through Stripe
+      Secure payment through Stripe{payPal && " or PayPal"}
     </p>
   );
 }

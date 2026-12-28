@@ -85,7 +85,7 @@ public sealed class PayoutTests : IDisposable
                 db.TicketSessions.Add(new TicketSession
                 {
                     OrderId = order.Id, CoachId = coaches[0], OtherCoachId = order.SecondCoachId, HeldAt = DateTimeOffset.UtcNow.AddHours(-5),
-                    Minutes = 120, Summary = "Openers", DiscordLog = "20:01 joined", CreatedAt = DateTimeOffset.UtcNow,
+                    Minutes = 120, Summary = "Openers", CreatedAt = DateTimeOffset.UtcNow,
                 });
             return await db.SaveChangesAsync();
         });
@@ -176,8 +176,6 @@ public sealed class PayoutTests : IDisposable
     [Theory]
     [InlineData("coach")]
     [InlineData("session")]
-    [InlineData("questioned")]
-    [InlineData("no proof")]
     [InlineData("refund request")]
     [InlineData("chargeback")]
     [InlineData("refunded")]
@@ -198,8 +196,6 @@ public sealed class PayoutTests : IDisposable
             if (problem == "status") o.Status = OrderStatus.Open;
             if (problem == "outside") o.StripePaymentIntentId = null;
         });
-        if (problem == "questioned") await Db(db => db.TicketSessions.Where(s => s.OrderId == t.Id).ExecuteUpdateAsync(x => x.SetProperty(s => s.QuestionedAt, DateTimeOffset.UtcNow)));
-        if (problem == "no proof") await Db(db => db.TicketSessions.Where(s => s.OrderId == t.Id).ExecuteUpdateAsync(x => x.SetProperty(s => s.DiscordLog, (string?)null)));
         if (problem == "unsettled") app.Stripe.SetCharge(t.Intent, null);
         if (problem == "currency") app.Stripe.SetCharge(t.Intent, new ChargeMoney(t.Charge, 10000, 320, 9680, "eur", null));
         if (problem == "off") app.Stripe.Enabled = false;
@@ -214,11 +210,29 @@ public sealed class PayoutTests : IDisposable
         Assert.Empty(app.Stripe.Calls(t.Group));
 
         // the admin sees why beforehand (Stripe's own figures are only asked for on the click)
-        if (problem is "coach" or "session" or "questioned" or "no proof" or "refund request" or "chargeback" or "refunded")
+        if (problem is "coach" or "session" or "refund request" or "chargeback" or "refunded")
         {
             var page = await TestPlayer.Read<AdminOrderPageDto>(await admin.Http.GetAsync("/api/Admin/GetOrders?pageSize=100"));
             Assert.False(string.IsNullOrWhiteSpace(page.Items.Single(o => o.Reference == t.Reference).CompleteBlocker));
         }
+    }
+
+    // the customer doesn't have to confirm anything, and reporting a problem leaves the decision to the admin
+    [Fact]
+    public async Task A_problem_the_customer_reports_doesnt_stop_the_pay()
+    {
+        var admin = await Player(RoleNames.Admin);
+        var t = await Paid([(await Payee()).Id]);
+        var id = await Db(db => db.TicketSessions.Where(s => s.OrderId == t.Id).Select(s => s.Id).SingleAsync());
+        Task<HttpResponseMessage> Report(string note) => app.CreateClient().PostAsJsonAsync("/api/Order/ReportSession",
+            new ReportSessionRequest { TrackingCode = t.Code, SessionId = id, Note = note }, TestPlayer.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Report(" ")).StatusCode);
+        var session = Assert.Single((await TestPlayer.Read<TicketSessionsDto>(await Report("We only played an hour"))).Sessions);
+        Assert.Equal("We only played an hour", session.QuestionNote);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Report("Again")).StatusCode);
+
+        Assert.Equal(OrderStatus.Completed, (await Complete(admin, t)).Status);
+        Assert.Single(app.Stripe.Made(t.Group));
     }
 
     [Theory]

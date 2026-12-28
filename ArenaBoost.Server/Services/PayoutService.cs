@@ -352,16 +352,15 @@ public class PayoutService(AppDbContext db, IConnectGateway stripe, CatalogServi
         if (DisputeOpen(order)) return "There's an open chargeback on this ticket. Wait until it's settled.";
         if (order.RefundRequestStatus == RefundRequestStatus.Pending) return "The customer asked for a refund. Answer that first.";
         if (order.RefundedAmount >= order.QuotedPrice) return "This ticket was fully refunded, so there's nothing to pay out.";
-        if (!delivered) return "There's no session with proof yet. The coach logs it under My jobs.";
+        if (!delivered) return "No session is logged yet. The coach logs it under My jobs.";
         return null;
     }
 
     private static bool DisputeOpen(Order order) => order.DisputeStatus is not (null or "won" or "warning_closed");
 
-    // the tickets with a session on record that has proof and that the customer didn't question
+    // the tickets with a session on record. A problem the customer reported shows to the admin, who decides
     private async Task<HashSet<long>> DeliveredAmong(List<long> orderIds) =>
-        (await db.TicketSessions.Where(s => orderIds.Contains(s.OrderId) && s.QuestionedAt == null
-            && (s.VodUrl != null || s.DiscordUrl != null || s.DiscordLog != null)).Select(s => s.OrderId).Distinct().ToListAsync()).ToHashSet();
+        (await db.TicketSessions.Where(s => orderIds.Contains(s.OrderId)).Select(s => s.OrderId).Distinct().ToListAsync()).ToHashSet();
 
     private async Task<HashSet<long>> Ready(List<long> userIds) =>
         (await db.Users.Where(u => userIds.Contains(u.Id) && u.StripeAccountId != null && u.StripePayoutsEnabled && u.StripeTransfersActive)

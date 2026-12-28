@@ -7,7 +7,7 @@ namespace ArenaBoost.Server.Services;
 
 // the only class that reads and writes ticket_messages and ticket_message_reads. The tracking code is the key to a
 // ticket's conversation, so a customer without an account can still talk to their advertiser; the assigned coach
-// reaches it by reference instead.
+// reaches it by reference instead. Custom tickets take no new messages: those customers write to support.
 public class TicketMessageService(AppDbContext db, OrderService orders, AccountService accounts, PermissionService permissions)
 {
     // author roles, as stored on each message
@@ -58,10 +58,11 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
         return await Add(order, coach.Id, coach.DisplayName, CoachRole, request.Body);
     }
 
-    // per ticket reference: messages the viewer hasn't read yet, from the given author roles, never their own
+    // per ticket reference: messages the viewer hasn't read yet, from the given author roles, never their own; custom tickets
+    // are left out
     public async Task<Dictionary<string, int>> Unread(IEnumerable<string> references, long viewerId, string[] fromRoles)
     {
-        var ids = await orders.IdsByReference(references);
+        var ids = await orders.IdsTakingMessages(references);
         if (ids.Count == 0) return [];
         var orderIds = ids.Values.ToList();
         var counts = await db.TicketMessages.AsNoTracking()
@@ -120,6 +121,8 @@ public class TicketMessageService(AppDbContext db, OrderService orders, AccountS
 
     private async Task<TicketMessageDto> Add(Order order, long? authorId, string name, string role, string body)
     {
+        if (order.IsCustom)
+            throw new OrderValidationException("Custom tickets don't have messages. Email support@conquestcoaching.io and we'll help you there.");
         if (order.Status == OrderStatus.Cancelled)
             throw new OrderValidationException("This ticket is cancelled.");
         var message = new TicketMessage

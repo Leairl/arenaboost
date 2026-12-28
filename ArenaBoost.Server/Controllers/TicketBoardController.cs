@@ -62,13 +62,13 @@ public class TicketBoardController(
             // MarkFinishedByCoach, which refuses it without saying anything about it
             if (await orders.FindByReference(request.Reference) is { Status: OrderStatus.InProgress, CoachFinishedAt: null } job
                 && job.HasCoach(me.Id) && !await evidence.HasSession(job.Id))
-                throw new OrderValidationException("Log at least one session, with proof, before you mark this ticket finished.");
+                throw new OrderValidationException("Log at least one session before you mark this ticket finished.");
             var order = await orders.MarkFinishedByCoach(request.Reference, me.Id);
             await evidence.Record(order.Id, TicketEventKinds.CoachFinished, "Marked the work finished", TicketEvidenceService.CoachRole, me.Id);
             return Ok(await Jobs(me.Id));
         }, "mark a job finished");
 
-    // the coach logs a session they held; the customer is asked to confirm it
+    // the coach logs a session they held; the customer is told about it
     [HttpPost("LogSession")]
     [HasPermission(Permissions.TicketsViewAssigned)]
     public Task<ActionResult<TicketSessionsDto>> LogSession(LogSessionRequest request) =>

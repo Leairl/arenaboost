@@ -83,6 +83,9 @@ builder.Services.AddHostedService<EmailSender>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection("Stripe"));
 builder.Services.AddScoped<PaymentService>();
+builder.Services.Configure<PayPalOptions>(builder.Configuration.GetSection("PayPal"));
+builder.Services.AddHttpClient<IPayPalGateway, PayPalGateway>(c => c.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<PayPalService>();
 // coach and referrer payouts through Stripe Connect
 builder.Services.AddSingleton<IConnectGateway, StripeConnectGateway>();
 builder.Services.AddScoped<ConnectService>();

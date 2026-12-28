@@ -119,15 +119,114 @@ public class CustomTicketTests(AppFactory app)
         var ticket = await Placed(admin);
         await Db(db => db.Orders.Where(o => o.TrackingCode == ticket.TrackingCode).ExecuteUpdateAsync(u => u
             .SetProperty(o => o.Status, OrderStatus.InProgress).SetProperty(o => o.PaidAt, DateTimeOffset.UtcNow.AddHours(-3))));
-        Task<HttpResponseMessage> Log() => admin.Http.PostAsJsonAsync("/api/TicketBoard/LogSession", new LogSessionRequest
+        Task<HttpResponseMessage> Log(string? screenshot) => admin.Http.PostAsJsonAsync("/api/TicketBoard/LogSession", new LogSessionRequest
         {
             Reference = ticket.Reference, HeldAt = DateTimeOffset.UtcNow.AddHours(-1), Minutes = 60,
-            Summary = "Positioning and cooldowns.", VodUrl = "https://youtu.be/abc",
+            Summary = "Positioning and cooldowns.", ScreenshotUrl = screenshot,
         }, TestPlayer.Json);
         var agreement = await TestPlayer.Read<AgreementDto>(await app.CreateClient().GetAsync($"/api/Order/Agreement?trackingCode={ticket.TrackingCode}"));
         Assert.Contains("Healer coaching package", agreement.Text);
         Assert.Contains("North American (NA) region", agreement.Text);
-        await TestPlayer.Read<TicketSessionsDto>(await Log());
+
+        // the screenshot is only a suggestion, but it has to be on Imgur
+        var wrong = await Log("https://imgur.com.evil.com/a/done123");
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Contains("Imgur link", await wrong.Content.ReadAsStringAsync());
+        Assert.Null(Assert.Single((await TestPlayer.Read<TicketSessionsDto>(await Log(null))).Sessions).ScreenshotUrl);
+    }
+
+    private static Task<HttpResponseMessage> Write(HttpClient http, Guid code) =>
+        http.PostAsJsonAsync("/api/Order/PostMessage", new PostMessageRequest { TrackingCode = code, Body = "When do we start?" }, TestPlayer.Json);
+
+    private static Task<HttpResponseMessage> WriteAsCoach(TestPlayer coach, string reference) =>
+        coach.Http.PostAsJsonAsync("/api/TicketBoard/PostJobMessage", new PostJobMessageRequest { Reference = reference, Body = "Tonight at 8." }, TestPlayer.Json);
+
+    private Task<int> Messages(Guid code) =>
+        Db(db => db.TicketMessages.CountAsync(m => db.Orders.Any(o => o.Id == m.OrderId && o.TrackingCode == code)));
+
+    [Fact]
+    public async Task It_has_no_messages()
+    {
+        var admin = await Admin();
+        var otherAdmin = await Admin();
+        var buyer = await TestPlayer.Create(app);
+        var buyerId = await app.UserId(buyer);
+        var ticket = await Placed(admin);
+        await Db(db => db.Orders.Where(o => o.TrackingCode == ticket.TrackingCode).ExecuteUpdateAsync(u => u.SetProperty(o => o.BuyerId, buyerId)));
+
+        // from the link alone, as the customer with an account, as an admin, and as its coach
+        foreach (var refused in new[]
+        {
+            await Write(app.CreateClient(), ticket.TrackingCode), await Write(buyer.Http, ticket.TrackingCode),
+            await Write(otherAdmin.Http, ticket.TrackingCode), await Write(admin.Http, ticket.TrackingCode),
+            await WriteAsCoach(admin, ticket.Reference),
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("support@conquestcoaching.io", await refused.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(0, await Messages(ticket.TrackingCode));
+    }
+
+    // what each side's lists count as new on a ticket
+    private static async Task<(int Customer, int Coach, int Admin)> Unread(TestPlayer buyer, TestPlayer coach, TestPlayer admin, string reference)
+    {
+        var mine = await TestPlayer.Read<List<OrderStatusDto>>(await buyer.Http.GetAsync("/api/Order/Mine"));
+        var page = await TestPlayer.Read<AdminOrderPageDto>(await admin.Http.GetAsync("/api/Admin/GetOrders?pageSize=100"));
+        return (mine.Single(o => o.Reference == reference).UnreadMessages, (await Jobs(coach)).Jobs.Single(j => j.Reference == reference).UnreadMessages,
+            page.Items.Single(o => o.Reference == reference).UnreadMessages);
+    }
+
+    // two paid tickets for the same buyer with the same coach, alike except that one is custom
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Messages_from_before_dont_count_as_new_but_a_normal_tickets_do(bool custom)
+    {
+        var coach = await Admin();
+        var admin = await Admin();
+        var buyer = await TestPlayer.Create(app);
+        var (coachId, buyerId) = (await app.UserId(coach), await app.UserId(buyer));
+        var ticket = await Placed(coach);
+        await Db(async db =>
+        {
+            var order = await db.Orders.SingleAsync(o => o.TrackingCode == ticket.TrackingCode);
+            order.BuyerId = buyerId;
+            (order.Status, order.PaidAt) = (OrderStatus.InProgress, DateTimeOffset.UtcNow.AddHours(-3));
+            if (!custom)
+            {
+                order.ServiceId = await db.Services.Where(s => s.Kind == ServiceKind.Hourly && s.IsActive).Select(s => s.Id).FirstAsync();
+                (order.CustomTitle, order.CustomDescription, order.Hours) = (null, null, 2);
+            }
+            db.TicketMessages.AddRange(
+                new TicketMessage { OrderId = order.Id, AuthorId = buyerId, AuthorName = buyer.Name, AuthorRole = "Customer", Body = "Hi", CreatedAt = DateTimeOffset.UtcNow.AddHours(-2) },
+                new TicketMessage { OrderId = order.Id, AuthorId = coachId, AuthorName = coach.Name, AuthorRole = "Coach", Body = "Hello", CreatedAt = DateTimeOffset.UtcNow.AddHours(-1) });
+            return await db.SaveChangesAsync();
+        });
+        Assert.Equal(custom ? (0, 0, 0) : (1, 1, 2), await Unread(buyer, coach, admin, ticket.Reference));
+    }
+
+    [Fact]
+    public async Task A_normal_ticket_still_has_messages()
+    {
+        var coach = await Admin();
+        var admin = await Admin();
+        var buyer = await TestPlayer.Create(app);
+        var coachId = await app.UserId(coach);
+        var serviceId = await Db(db => db.Services.Where(s => s.Kind == ServiceKind.Hourly && s.IsActive).Select(s => s.Id).FirstAsync());
+        var ticket = await TestPlayer.Read<OrderStatusDto>(await buyer.Http.PostAsJsonAsync("/api/Order/Place", new PlaceOrderRequest
+        {
+            ServiceId = serviceId, Hours = 2, CurrentRating = 1800, DiscordId = "buyer",
+            CharacterUrl = "https://worldofwarcraft.blizzard.com/en-us/character/us/stormrage/brannoc",
+        }, TestPlayer.Json));
+        await Db(db => db.Orders.Where(o => o.TrackingCode == ticket.TrackingCode).ExecuteUpdateAsync(u => u
+            .SetProperty(o => o.Status, OrderStatus.InProgress).SetProperty(o => o.PaidAt, DateTimeOffset.UtcNow).SetProperty(o => o.BoosterId, coachId)));
+
+        Assert.Equal("Customer", (await TestPlayer.Read<TicketMessageDto>(await Write(buyer.Http, ticket.TrackingCode))).AuthorRole);
+        Assert.Equal("Coach", (await TestPlayer.Read<TicketMessageDto>(await WriteAsCoach(coach, ticket.Reference))).AuthorRole);
+        Assert.Equal("Admin", (await TestPlayer.Read<TicketMessageDto>(await Write(admin.Http, ticket.TrackingCode))).AuthorRole);
+        Assert.Equal(3, await Messages(ticket.TrackingCode));
+        Assert.Equal((2, 2, 2), await Unread(buyer, coach, admin, ticket.Reference));
     }
 
     [Fact]

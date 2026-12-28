@@ -58,9 +58,9 @@ public class TicketRequestService(AppDbContext db, OrderService orders, AccountS
 
     // one page of tickets for the admin area, each with its coach requests
     public async Task<AdminOrderPageDto> AdminPage(OrderStatus? status, ServiceKind? kind, TicketSort sort, int page, int pageSize,
-        bool refundRequestsOnly = false)
+        bool refundRequestsOnly = false, bool removed = false)
     {
-        var (items, total) = await orders.PageForAdmin(status, kind, sort, page, pageSize, refundRequestsOnly);
+        var (items, total) = await orders.PageForAdmin(status, kind, sort, page, pageSize, refundRequestsOnly, removed);
         var requests = await RequestsFor(items.Select(x => x.Order.Id).ToList());
         var signed = await agreements.SignedFor(items.Select(x => x.Order.Id));
         await payouts.FillAdmin(items);

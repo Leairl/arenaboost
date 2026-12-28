@@ -9,7 +9,7 @@ public static class ApplicationTerms
     // coaches need several Rank 1 titles; staff check the claim during review
     public const int MinimumRank1Titles = 2;
 
-    public const string RulesVersion = "2026-12-24";
+    public const string RulesVersion = "2026-12-28";
 
     public static readonly IReadOnlyList<ComplianceRule> Rules =
     [
@@ -18,7 +18,7 @@ public static class ApplicationTerms
         new("Never log in to a customer's game account or ask for their login. Customers always play their own character.", false),
         new("Never promise a customer a rating, title or reward.", false),
         new("Keep customers' characters and personal details private.", false),
-        new("Log every session on its ticket: when it took place, how long it was, what it covered, and proof such as the Discord record. A VOD isn't required.", true),
+        new("Log every session on its ticket: when it took place, how long it was, and what it covered. We suggest adding an Imgur screenshot of the completed service. Share that link only on the ticket.", true),
         new("Follow the communication standards and order-handling rules in the study guide staff give you on Discord.", false),
         new("Set up your payout account with Stripe before you ask for tickets. We can't pay you without it.", true),
         new("Take the skill tests staff run from time to time, and keep your play at the level you applied with.", true),

@@ -4,6 +4,7 @@ import type { OrderStatusDto } from "../clients/ArenaBoost";
 import { errorMessage, formatPrice, orderClient } from "../api";
 import { formatDate } from "../tickets";
 import { Section } from "../components/TicketParts";
+import { useFlatSections } from "../components/flatSections";
 import { SOFT } from "../components/bookingPanel";
 
 // the customer asks for their money back on a paid ticket; an admin refunds through Stripe or replies with a no
@@ -11,6 +12,7 @@ export default function TicketRefundRequest({ order, onChange }: {
   order: OrderStatusDto;
   onChange: (o: OrderStatusDto) => void;
 }) {
+  const sheet = useFlatSections() === "sheet";
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
@@ -21,6 +23,15 @@ export default function TicketRefundRequest({ order, onChange }: {
     && order.refundRequestStatus !== "Pending";
   const status = order.refundRequestStatus;
   if (!canAsk && !status) return null;
+
+  const terms = (
+    <Text as="p" size="2" color="gray">
+      Not happy, or can't continue? You can ask for a refund under our{" "}
+      <a href="/policy#refunds" className="underline">refund policy</a>: a full refund before your coaching starts,
+      and {order.isCustom ? "the part we haven't delivered" : "unused hours"} after that. Delivered sessions aren't
+      refundable, unless one wasn't delivered as described.
+    </Text>
+  );
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -35,6 +46,11 @@ export default function TicketRefundRequest({ order, onChange }: {
     } finally {
       setSending(false);
     }
+  }
+
+  // a custom ticket's page only has the button until it's needed
+  if (sheet && !status && !open) {
+    return <Button variant="ghost" color="gray" size="3" mt="6" onClick={() => setOpen(true)}>Request a refund</Button>;
   }
 
   return (
@@ -69,12 +85,7 @@ export default function TicketRefundRequest({ order, onChange }: {
 
         {canAsk && !open && (
           <Flex direction="column" gap="4">
-            <Text size="2" color="gray">
-              Not happy, or can't continue? You can ask for a refund under our{" "}
-              <a href="/policy#refunds" className="underline">refund policy</a>: a full refund before your coaching starts,
-              and {order.isCustom ? "the part we haven't delivered" : "unused hours"} after that. Delivered sessions aren't
-              refundable, unless one wasn't delivered as described.
-            </Text>
+            {terms}
             <Button variant="soft" color="gray" className="!self-start" onClick={() => setOpen(true)}>
               {status ? "Ask for a refund again" : "Request a refund"}
             </Button>
@@ -84,6 +95,7 @@ export default function TicketRefundRequest({ order, onChange }: {
         {canAsk && open && (
           <form onSubmit={submit}>
             <Flex direction="column" gap="2">
+              {sheet && !status && terms}
               <Text as="label" size="2" weight="medium" htmlFor="refund-reason">Why would you like a refund?</Text>
               <TextArea {...SOFT} id="refund-reason" minLength={10} maxLength={1000} rows={4} required value={reason}
                 placeholder="For example: my coach couldn't make our sessions, or I only used 2 of my 4 hours."

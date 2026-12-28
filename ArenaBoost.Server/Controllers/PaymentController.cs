@@ -7,7 +7,7 @@ namespace ArenaBoost.Server.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class PaymentController(PaymentService payments, OrderService orders, ConnectService connect, ILogger<PaymentController> logger) : ControllerBase
+public class PaymentController(PaymentService payments, PayPalService payPal, OrderService orders, ConnectService connect, ILogger<PaymentController> logger) : ControllerBase
 {
     // starts (or resumes) Stripe Checkout for an order and returns the page to send the customer to, once
     // they've ticked both boxes and signed the coaching agreement
@@ -38,6 +38,70 @@ public class PaymentController(PaymentService payments, OrderService orders, Con
         }
     }
 
+    [HttpGet("PayPalConfig")]
+    public ActionResult<PayPalConfigDto> PayPalConfig() => Ok(payPal.Config());
+
+    // the PayPal or Venmo button was pressed: opens an order at PayPal, after the same checks as StartCheckout
+    [HttpPost("StartPayPal")]
+    public Task<ActionResult<PayPalOrderDto>> StartPayPal(StartCheckoutRequest request) =>
+        PayPal<PayPalOrderDto>(request.TrackingCode, async () => new PayPalOrderDto { OrderId = await payPal.Start(request) });
+
+    // the customer approved it in PayPal's window: take the money
+    [HttpPost("CapturePayPal")]
+    public Task<ActionResult<PayPalResultDto>> CapturePayPal(CapturePayPalRequest request) =>
+        PayPal<PayPalResultDto>(request.TrackingCode, async () =>
+            new PayPalResultDto { TryAnotherMethod = !await payPal.Capture(request.TrackingCode, request.OrderId) });
+
+    private async Task<ActionResult<T>> PayPal<T>(Guid trackingCode, Func<Task<T>> action)
+    {
+        try
+        {
+            return Ok(await action());
+        }
+        catch (OrderNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (OrderValidationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (PaymentUnavailableException ex)
+        {
+            return StatusCode(503, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "PayPal payment failed for {TrackingCode}", trackingCode);
+            return StatusCode(500, "An error occurred while processing your request.");
+        }
+    }
+
+    // PayPal calls this; register https://<site>/api/Payment/PayPalWebhook in the PayPal app
+    [HttpPost("PayPalWebhook")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public async Task<IActionResult> PayPalWebhook()
+    {
+        using var reader = new StreamReader(Request.Body);
+        var body = await reader.ReadToEndAsync();
+        try
+        {
+            if (await payPal.HandleWebhook(body, Request.Headers)) return Ok();
+            logger.LogWarning("Rejected a PayPal webhook that didn't check out");
+            return BadRequest();
+        }
+        catch (PaymentUnavailableException)
+        {
+            return StatusCode(503);
+        }
+        catch (Exception ex)
+        {
+            // a 500 makes PayPal retry later
+            logger.LogError(ex, "Failed to handle PayPal webhook");
+            return StatusCode(500);
+        }
+    }
+
     // the customer is back from Stripe: check the payment and return the order's current status
     [HttpPost("Confirm")]
     public async Task<ActionResult<OrderStatusDto>> Confirm(Guid trackingCode)
@@ -45,6 +109,7 @@ public class PaymentController(PaymentService payments, OrderService orders, Con
         try
         {
             await payments.Confirm(trackingCode);
+            await payPal.Sync(trackingCode);
             var order = await orders.GetByTrackingCode(trackingCode);
             return order is null ? NotFound() : Ok(order);
         }

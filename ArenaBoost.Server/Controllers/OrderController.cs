@@ -94,7 +94,7 @@ public class OrderController(
         Run<AgreementDto>(async () => Ok(await agreements.Preview(request, await Me())), "load the agreement");
 
 
-    // the sessions the coach logged, for the customer to confirm
+    // the sessions the coach logged
     [HttpGet("Sessions")]
     public Task<ActionResult<TicketSessionsDto>> Sessions(Guid trackingCode) =>
         Run<TicketSessionsDto>(async () =>
@@ -103,15 +103,15 @@ public class OrderController(
             return Ok(new TicketSessionsDto { Sessions = await evidence.Sessions(order.Id) });
         }, "load sessions");
 
-    [HttpPost("AnswerSession")]
-    public Task<ActionResult<TicketSessionsDto>> AnswerSession(AnswerSessionRequest request) =>
+    [HttpPost("ReportSession")]
+    public Task<ActionResult<TicketSessionsDto>> ReportSession(ReportSessionRequest request) =>
         Run<TicketSessionsDto>(async () =>
         {
             var order = await orders.Find(request.TrackingCode) ?? throw new OrderNotFoundException();
-            await evidence.AnswerSession(order, request);
-            if (!request.Confirm) await notify.SessionQuestioned(order, request.Note?.Trim() ?? "");
+            await evidence.ReportSession(order, request);
+            await notify.SessionQuestioned(order, request.Note.Trim());
             return Ok(new TicketSessionsDto { Sessions = await evidence.Sessions(order.Id) });
-        }, "answer a session");
+        }, "report a session");
 
     [HttpGet("GetMessages")]
     public Task<ActionResult<List<TicketMessageDto>>> GetMessages(Guid trackingCode) =>

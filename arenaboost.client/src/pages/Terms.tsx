@@ -38,9 +38,9 @@ export default function Terms() {
 
       <LegalSection title="3. Payments">
         <p>
-          Prices are shown before you pay and are charged in US dollars (USD) through Stripe, which handles your payment
-          details over an encrypted connection and is certified to the card industry's security standard (PCI DSS). We don't
-          see or store your full card details. Matchmaking renews monthly until you cancel, and a month you've paid for isn't refundable. Refunds follow the <Link to="/policy#refunds">service policy</Link> and go back to the card or bank account you paid with.
+          Prices are shown before you pay and are charged in US dollars (USD) through Stripe or, where we offer it, PayPal (which also runs Venmo
+          payments). They handle your payment details over an encrypted connection and are certified to the card industry's security standard (PCI DSS). We don't
+          see or store your full card details. Matchmaking renews monthly until you cancel, and a month you've paid for isn't refundable. Refunds follow the <Link to="/policy#refunds">service policy</Link> and go back to the card, bank account, PayPal or Venmo account you paid with.
         </p>
       </LegalSection>
 
@@ -91,7 +91,7 @@ export default function Terms() {
 
       <LegalSection title="9. Contact">
         <p>{b.legalName}, {b.location}.</p>
-        <p>Questions about these terms: <a href={`mailto:${b.contactEmail}`}>{b.contactEmail}</a>, or message us on any ticket.</p>
+        <p>Questions about these terms: <a href={`mailto:${b.contactEmail}`}>{b.contactEmail}</a>.</p>
       </LegalSection>
     </LegalPage>
   );

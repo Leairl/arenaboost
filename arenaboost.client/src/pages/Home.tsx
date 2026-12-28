@@ -13,7 +13,7 @@ import "./home.css";
 
 const steps = [
   { title: "Pick a service", text: "Live coaching or a VOD review." },
-  { title: "Pay securely", text: "Sign the coaching agreement and check out with Stripe." },
+  { title: "Pay securely", text: "Sign the coaching agreement and check out securely online." },
   { title: "Get matched", text: "We assign a coach suited to your class and goals." },
   { title: "Play and learn", text: "Meet your coach on Discord at a time you agree on." },
 ];

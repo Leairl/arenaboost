@@ -50,7 +50,9 @@ public class TicketSessionDto
     public DateTimeOffset HeldAt { get; set; }
     public int Minutes { get; set; }
     public string Summary { get; set; } = "";
-    // proof that it took place
+    // the completed service, on Imgur
+    public string? ScreenshotUrl { get; set; }
+    // the proof on sessions logged before the screenshot
     public string? VodUrl { get; set; }
     public string? DiscordUrl { get; set; }
     public string? DiscordLog { get; set; }
@@ -73,29 +75,19 @@ public class LogSessionRequest
     [Required, StringLength(1000, MinimumLength = 10)]
     public string Summary { get; set; } = "";
 
-    // proof that it took place; at least one of these three is needed
-    // a recording, such as a YouTube or Twitch link
+    // an Imgur link to a screenshot of the completed service; suggested, not required
     [StringLength(500)]
-    public string? VodUrl { get; set; }
-
-    // a link to the session's message or channel on Discord
-    [StringLength(500)]
-    public string? DiscordUrl { get; set; }
-
-    // the chat or call log, pasted from Discord
-    [StringLength(8000)]
-    public string? DiscordLog { get; set; }
+    public string? ScreenshotUrl { get; set; }
 }
 
-// the customer confirms a logged session, or says it didn't happen as logged
-public class AnswerSessionRequest
+// the customer reports a problem with a logged session
+public class ReportSessionRequest
 {
     public Guid TrackingCode { get; set; }
     public long SessionId { get; set; }
-    public bool Confirm { get; set; }
 
-    [StringLength(1000)]
-    public string? Note { get; set; }
+    [Required, StringLength(1000)]
+    public string Note { get; set; } = "";
 }
 
 public class TicketEventDto

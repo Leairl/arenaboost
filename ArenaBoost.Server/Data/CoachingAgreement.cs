@@ -9,7 +9,7 @@ namespace ArenaBoost.Server.Data;
 // Change Version whenever the wording changes.
 public static class CoachingAgreement
 {
-    public const string Version = "2026-12-24";
+    public const string Version = "2026-12-28";
 
     // signerName is empty until it is signed; the stored text has the name that was typed
     public static string Render(Order order, string serviceName, ServiceKind? kind, string signerName)
@@ -37,8 +37,8 @@ public static class CoachingAgreement
             .. (order.PaidAt is null ? Array.Empty<string>() : new[] { $"Ticket: {order.Reference}" }),
             $"Service: {(order.IsCustom && !string.IsNullOrWhiteSpace(order.CustomTitle) ? order.CustomTitle.Trim() : serviceName)}: {what}.",
             .. (string.IsNullOrWhiteSpace(order.CharacterUrl) ? Array.Empty<string>() : new[] { $"Character: {order.CharacterUrl}" }),
-            order.PaidAt is null ? $"Price: {price} USD, charged once through Stripe when the Client completes checkout."
-                : $"Price: {price} USD, paid{paid}{(order.StripePaymentIntentId is null ? "" : " through Stripe")}.",
+            order.PaidAt is null ? $"Price: {price} USD, charged once when the Client completes checkout."
+                : $"Price: {price} USD, paid{paid}{(order.StripePaymentIntentId is not null ? " through Stripe" : order.PayPalCaptureId is not null ? " through PayPal" : "")}.",
             $"Client (the person who {(order.PaidAt is null ? "pays" : "paid")}): {(string.IsNullOrWhiteSpace(signerName) ? "the person signing below" : signerName)}",
             "",
             (order.PaidAt is null
@@ -47,7 +47,7 @@ public static class CoachingAgreement
                 + (outcome || vod || !currentPolicy ? ""
                     : order.IsCustom ? " Sessions where a coach plays with the Client are only available for World of Warcraft accounts in the North American (NA) region."
                     : " The service is only available for World of Warcraft accounts in the North American (NA) region, and the Client confirms that the account it is for is one."),
-            "2. The service is delivered online: sessions over Discord, arranged between the Client and the assigned coach. Each session is logged on the ticket with its date and length, and the Client can confirm it there.",
+            "2. The service is delivered online: sessions over Discord, arranged between the Client and the assigned coach. Each session is logged on the ticket with its date and length, and the Client can report any problem with it there.",
             !outcome
                 ? "3. The Client pays for the coach's time and teaching. No rating, title or other result is promised."
                 : "3. Results in rated play depend on the Client's own play and on matchmaking, so a rating or title is a goal of the sessions, not a promise, except where the service is sold as a guaranteed rating.",
@@ -57,7 +57,8 @@ public static class CoachingAgreement
             !outcome && currentPolicy
                 ? "5. Cancellations and refunds follow the service policy (ConquestCoaching.io/policy): a full refund if the Client cancels before the first session, and a refund of " + (order.IsCustom ? "the part not yet delivered" : "unused time") + " after that. Sessions already delivered are not refundable, except a session that wasn't delivered as described. The Client asks for a refund on the ticket page."
                 : "5. Refunds follow the service policy the Client accepted at checkout (ConquestCoaching.io/policy). Unused hours or unreached rating points can be refunded on request through the ticket page.",
-            "6. The Client agrees to raise any problem on the ticket first, so it can be fixed or refunded, before disputing the payment with their bank.",
+            // custom tickets have no messages, so they name the support address too
+            $"6. The Client agrees to raise any problem {(order.IsCustom ? "on the ticket page or at support@conquestcoaching.io" : "on the ticket")} first, so it can be fixed or refunded, before disputing the payment with their bank.",
             "7. Typing the Client's full name to sign is the Client's electronic signature (US ESIGN Act / UETA). The date, time, IP address and browser of the signature are recorded with it.",
         ];
         return string.Join("\n", lines);

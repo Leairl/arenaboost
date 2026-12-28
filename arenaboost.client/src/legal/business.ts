@@ -10,5 +10,5 @@ export const business = {
   // where people can reach you about privacy, refunds and the terms
   contactEmail: "support@conquestcoaching.io",
   // when the terms and privacy policy last changed
-  updated: "December 24, 2026",
+  updated: "December 28, 2026",
 };
