@@ -12,7 +12,7 @@ export default function TicketRefundRequest({ order, onChange }: {
   order: OrderStatusDto;
   onChange: (o: OrderStatusDto) => void;
 }) {
-  const sheet = useFlatSections() === "sheet";
+  const sheet = useFlatSections();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
@@ -48,7 +48,7 @@ export default function TicketRefundRequest({ order, onChange }: {
     }
   }
 
-  // a custom ticket's page only has the button until it's needed
+  // a ticket's sheet only has the button until it's needed
   if (sheet && !status && !open) {
     return <Button variant="ghost" color="gray" size="3" mt="6" onClick={() => setOpen(true)}>Request a refund</Button>;
   }

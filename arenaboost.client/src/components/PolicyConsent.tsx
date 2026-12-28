@@ -6,7 +6,7 @@ import type { Consent } from "../consent";
 // the payer accepts the service policy and, in a box of its own, the cancellation and refund policy: never ticked for
 // them, and the server refuses to start checkout without both. With a monthly price it's the Matchmaking
 // subscription's version, which says it renews.
-export default function PolicyConsent({ value, onChange, monthlyPrice, naOnly, custom }: {
+export default function PolicyConsent({ value, onChange, monthlyPrice, naOnly, custom, large }: {
   value: Consent;
   onChange: (v: Consent) => void;
   monthlyPrice?: number;
@@ -14,15 +14,17 @@ export default function PolicyConsent({ value, onChange, monthlyPrice, naOnly, c
   naOnly?: boolean;
   // a custom ticket: may not be sold by the hour, and may or may not include playing together
   custom?: boolean;
+  // bigger text and boxes, on a ticket's sheet
+  large?: boolean;
 }) {
   const subscription = monthlyPrice !== undefined;
   return (
     <div className="flex flex-col gap-4">
-      <Box large={custom} checked={value.policy} onChange={(policy) => onChange({ ...value, policy })}
+      <Box large={large} checked={value.policy} onChange={(policy) => onChange({ ...value, policy })}
         terms={custom ? "If the service includes playing with a coach, your World of Warcraft account must be a North American (NA) account." : undefined}>
         I accept the <PolicyLink to="/policy">service policy</PolicyLink>{naOnly && " and confirm this is a North American (NA) account"}.
       </Box>
-      <Box large={custom} checked={value.refunds} onChange={(refunds) => onChange({ ...value, refunds })}
+      <Box large={large} checked={value.refunds} onChange={(refunds) => onChange({ ...value, refunds })}
         terms={subscription
           ? "Cancel at any time on this page. You keep access until the end of the month you paid for; a month you've paid for isn't refundable."
           : `Full refund if you cancel before the first session. After that, ${custom ? "any part not yet delivered" : "unused hours"} will be refunded; completed sessions are non-refundable unless a session was not delivered as described.`}>

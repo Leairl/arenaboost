@@ -56,7 +56,7 @@ export default function TicketSessions(props:
 // where the session can be checked: a screenshot of the completed service.
 // Older sessions have a recording, a Discord link or a pasted Discord log instead.
 export function SessionProof({ s, printable }: { s: TicketSessionDto; printable?: boolean }) {
-  const size = useFlatSections() === "sheet" ? "2" : "1";
+  const size = useFlatSections() ? "2" : "1";
   if (!s.screenshotUrl && !s.vodUrl && !s.discordUrl && !s.discordLog) return null;
   // on paper a link needs its address written out
   const link = (label: string, url: string) => (
@@ -97,7 +97,7 @@ export function SessionRow({ session: s, report }: {
   session: TicketSessionDto;
   report?: (note: string) => Promise<void>;
 }) {
-  const sheet = useFlatSections() === "sheet";
+  const sheet = useFlatSections();
   const [reporting, setReporting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
