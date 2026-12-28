@@ -102,11 +102,18 @@ body {
 }
 
 /* printing a page (the ticket evidence page is printed to PDF for chargebacks): no site chrome, dark text on white */
+@page statement { size: landscape; margin: 12mm; }
 @media print {
   body > #root header, body > #root footer { display: none !important; }
   html, body, .radix-themes { background: #fff !important; color: #000 !important; }
   .panel { background: #fff !important; border-color: #ccc !important; break-inside: avoid; }
   .evidence-page .text-white, .evidence-page h1 { color: #000 !important; }
+  /* the business statement: a wide table, so on its side */
+  html:has(.statement-page) { page: statement; }
+  .statement-page, .statement-page * { color: #000 !important; border-color: #ccc !important; }
+  .statement-page :is(.rt-TableRoot, .rt-TableRow, .rt-TableCell, .rt-Badge) { background: #fff !important; box-shadow: none !important; }
+  .statement-page .rt-TableCell { border-bottom: 1px solid #ccc; }
+  .statement-page .rt-TableRow { break-inside: avoid; }
 }
 
 /* the reviews carousel: swipe or use the arrows; no scrollbar */

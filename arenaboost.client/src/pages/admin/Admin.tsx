@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/context";
 import { P } from "../../permissions";
 import AdminOrders from "./AdminOrders";
 import AdminRoles from "./AdminRoles";
+import AdminStatement from "./AdminStatement";
 import AdminServices from "./AdminServices";
 import AdminUsers from "./AdminUsers";
 import AdminApplications from "./AdminApplications";
@@ -16,6 +17,7 @@ export default function Admin() {
   const [search] = useSearchParams();
   const tabs = [
     { value: "tickets", label: "Tickets", show: can(P.adminTickets), el: <AdminOrders /> },
+    { value: "statement", label: "Statement", show: can(P.adminTickets), el: <AdminStatement /> },
     { value: "services", label: "Services", show: can(P.adminServices), el: <AdminServices /> },
     { value: "applications", label: "Applications", show: can(P.adminUsers), el: <AdminApplications /> },
     { value: "users", label: "Users", show: can(P.adminUsers), el: <AdminUsers /> },
@@ -26,10 +28,12 @@ export default function Admin() {
 
   return (
     <Flex direction="column" gap="4">
-      <PageHeader eyebrow="Admin" title="Control panel" subtitle="Tickets, services, applications, users, reviews, Matchmaking and what each role may do." />
+      <div className="print:hidden">
+        <PageHeader eyebrow="Admin" title="Control panel" subtitle="Tickets, the business statement, services, applications, users, reviews, Matchmaking and what each role may do." />
+      </div>
       {/* emails link straight to a tab, such as ?tab=matchmaking */}
       <Tabs.Root defaultValue={tabs.find((t) => t.value === search.get("tab"))?.value ?? tabs[0]?.value}>
-        <Tabs.List>
+        <Tabs.List className="print:hidden!">
           {tabs.map((t) => <Tabs.Trigger key={t.value} value={t.value}>{t.label}</Tabs.Trigger>)}
         </Tabs.List>
         {tabs.map((t) => <Tabs.Content key={t.value} value={t.value} className="pt-4">{t.el}</Tabs.Content>)}

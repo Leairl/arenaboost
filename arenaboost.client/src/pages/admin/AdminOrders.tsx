@@ -13,6 +13,7 @@ import UnreadBadge from "../../components/UnreadBadge";
 import TicketMessages from "../TicketMessages";
 import { Field, Money, Section } from "../../components/TicketParts";
 import { CompletePanel, PayoutsSection } from "./TicketPayouts";
+import { feeOwner } from "../../payouts";
 import { KindFilterControl, PriceHeader } from "./listControls";
 import type { KindFilter, PriceSort } from "./listSort";
 
@@ -109,7 +110,7 @@ export default function AdminOrders() {
             </Card>
           ))}
           <Text size="1" color="gray" className="self-end">
-            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kindLabel[kind]} only)`}. Earnings are before Stripe's fees.
+            Paid, not cancelled tickets{kind === "all" ? "" : ` (${kindLabel[kind]} only)`}. Earnings are before Stripe's and PayPal's fees.
           </Text>
         </Flex>
       )}
@@ -387,7 +388,7 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
           <Money label="Customer pays" value={order.quotedPrice} strong />
           {!order.money && <>
           <div className="border-t border-white/10 my-1" />
-          {order.paysOut && <Text size="1" color="gray">Estimated split, before Stripe's fee</Text>}
+          {order.paysOut && <Text size="1" color="gray">Estimated split, before {feeOwner(order)} fee</Text>}
           <Money label={order.isCustom ? "Whoever opened it (full price)" : order.coachCount === 2 ? "Coaches (half each)" : "Coach"} value={order.boosterEarning} />
           <Money label={order.advertiserName ? `Advertiser · ${order.advertiserName}` : "Advertiser · none (came directly)"}
             value={order.advertiserEarning} muted={!order.advertiserName} />
@@ -427,16 +428,6 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
 
         {left > 0 && <RefundPanel order={order} busy={busy} run={run} />}
       </Section>
-
-      {order.payPalCaptureId && !!order.boosterName && order.status !== "Cancelled" && (
-        <Callout.Root color="amber">
-          <Callout.Text>
-            Paid with {order.paymentMethodType === "venmo" ? "Venmo" : "PayPal"}, so the money is in your PayPal account and
-            the site can't pay {order.isCustom ? "whoever opened it" : "the coach or advertiser"} automatically. Send them their part yourself
-            {" "}(PayPal's fee isn't taken off the amounts above).
-          </Callout.Text>
-        </Callout.Root>
-      )}
 
       <PayoutsSection order={order} busy={busy} run={run} />
 
@@ -578,10 +569,11 @@ function CoachOnTicket({ order, coach, busy, run }: {
       <Field label="Coach">{coach.name}</Field>
       <Field label="Discord"><Code variant="ghost" size="2">{coach.discordId ?? "not set"}</Code></Field>
       <Field label="Earns">
-        {formatPrice(coach.share ?? 0)}{order.paysOut && !order.money && <Text color="gray"> before Stripe's fee</Text>}
+        {formatPrice(coach.share ?? 0)}{order.paysOut && !order.money && <Text color="gray"> before {feeOwner(order)} fee</Text>}
         {!!coach.minutesHeld && <Text color="gray"> · {formatMinutes(coach.minutesHeld)} logged so far</Text>}
       </Field>
-      {order.paysOut && order.status !== "Completed" && order.status !== "Cancelled" && !coach.payoutsReady && (
+      {/* only about Stripe; a PayPal ticket's parts go to the coach's PayPal or Venmo */}
+      {order.paysOut && !order.payPalCaptureId && order.status !== "Completed" && order.status !== "Cancelled" && !coach.payoutsReady && (
         <Field label="Payouts"><Badge color="amber">Stripe setup not finished</Badge></Field>
       )}
       {(order.status === "Open" || order.status === "InProgress") && !order.isCustom && (
@@ -712,7 +704,7 @@ function RefundPanel({ order, busy, run }: {
   const to = !order.payPalCaptureId ? "card" : order.paymentMethodType === "venmo" ? "Venmo account" : "PayPal account";
   const [cancel, setCancel] = useState(order.status !== "Cancelled");
 
-  const sent = (order.payouts ?? []).filter((p) => p.status !== "Pending").reduce((n, p) => n + (p.amount ?? 0), 0);
+  const sent = (order.payouts ?? []).filter((p) => p.status !== "Pending" && p.status !== "KeptInBusiness").reduce((n, p) => n + (p.amount ?? 0), 0);
 
   if (left <= 0) {
     return <Text size="2" color="gray">{order.refundedAmount ? "Fully refunded." : "Nothing to refund."}</Text>;
@@ -735,7 +727,7 @@ function RefundPanel({ order, busy, run }: {
       {sent > 0 && (
         <Text size="2" color="amber" className="text-pretty">
           {formatPrice(sent)} was already paid to the coaches or advertiser. A refund doesn't take that back, so it comes out
-          of the site's balance. To get it back, reverse the transfers in Stripe.
+          of the site's balance. {order.payPalCaptureId ? "PayPal payouts can't be reversed, so ask them to send it back." : "To get it back, reverse the transfers in Stripe."}
         </Text>
       )}
       <Flex gap="3" align="center" wrap="wrap">

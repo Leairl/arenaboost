@@ -11,6 +11,7 @@ export const payoutStatusLabel: Record<PayoutStatus, string> = {
   Processing: "Sending",
   Paid: "Paid",
   PaidOutside: "Paid another way",
+  KeptInBusiness: "Kept in the business",
 };
 
 export const payoutStatusColor: Record<PayoutStatus, "amber" | "blue" | "green"> = {
@@ -18,4 +19,8 @@ export const payoutStatusColor: Record<PayoutStatus, "amber" | "blue" | "green">
   Processing: "blue",
   Paid: "green",
   PaidOutside: "green",
+  KeptInBusiness: "green",
 };
+
+// whose fee came off a ticket's payment
+export const feeOwner = (o: { payPalCaptureId?: string }) => (o.payPalCaptureId ? "PayPal's" : "Stripe's");

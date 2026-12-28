@@ -350,6 +350,8 @@ public class OrderService(
         var coachIds = items.SelectMany(x => x.Order.CoachIds).Distinct().ToList();
         var ready = (await db.Users.Where(u => coachIds.Contains(u.Id) && u.StripeAccountId != null && u.StripePayoutsEnabled && u.StripeTransfersActive)
             .Select(u => u.Id).ToListAsync()).ToHashSet();
+        // a ticket paid with PayPal is paid out there, so for those it's about having said where
+        var payPalReady = (await db.PayPalPayable().Where(u => coachIds.Contains(u.Id)).Select(u => u.Id).ToListAsync()).ToHashSet();
         var names = await accounts.Names(items.SelectMany(x => x.Order.CoachIds).Concat(payouts.Select(p => p.CoachId)).Select(id => (long?)id));
         foreach (var (order, dto) in items)
         {
@@ -366,7 +368,7 @@ public class OrderService(
                     Share = CoachPay.Left(order, slot, payouts),
                     MinutesHeld = held,
                     CompletedPay = CoachPay.Completed(order, slot, held, payouts),
-                    PayoutsReady = ready.Contains(id),
+                    PayoutsReady = (order.PayPalCaptureId is null ? ready : payPalReady).Contains(id),
                 };
             }).ToList();
             dto.FormerCoaches = payouts.Where(p => p.OrderId == order.Id).Select(p => new FormerCoachDto
@@ -392,14 +394,8 @@ public class OrderService(
             // completing one of these pays people, so it has its own step (PayoutService.Complete)
             if (status == OrderStatus.Completed && order.StripePaymentIntentId is not null)
                 throw new OrderValidationException("This ticket was paid through Stripe. Use the complete button, which also pays its coaches.");
-            // paid with PayPal: completing sends no money, but the same things hold it up
             if (status == OrderStatus.Completed && order.PayPalCaptureId is not null)
-            {
-                if (order.DisputeStatus is not (null or "won"))
-                    throw new OrderValidationException("There's a PayPal dispute on this ticket. Settle that before you complete it.");
-                if (order.RefundRequestStatus == RefundRequestStatus.Pending)
-                    throw new OrderValidationException("The customer asked for a refund. Answer that first.");
-            }
+                throw new OrderValidationException("This ticket was paid through PayPal. Use the complete button, which also pays its coaches.");
             if (await db.TicketPayouts.AnyAsync(p => p.OrderId == order.Id))
                 throw new OrderValidationException("This ticket's payouts are already set up, so its status can't change any more.");
         }
@@ -422,7 +418,7 @@ public class OrderService(
         if (o.Status is OrderStatus.Open or OrderStatus.InProgress) return "This ticket is paid and still open. Complete or cancel it first.";
         if (o.DisputeStatus is not (null or "won" or "lost" or "warning_closed")) return "There's an open payment dispute on this ticket. Settle that first.";
         if (o.RefundRequestStatus == RefundRequestStatus.Pending) return "The customer asked for a refund. Answer that first.";
-        if (await db.TicketPayouts.AnyAsync(p => p.OrderId == o.Id && p.Status != PayoutStatus.Paid && p.Status != PayoutStatus.PaidOutside))
+        if (await db.TicketPayouts.AnyAsync(p => p.OrderId == o.Id && (p.Status == PayoutStatus.Pending || p.Status == PayoutStatus.Processing)))
             return "Someone on this ticket still has to be paid.";
         return null;
     }
@@ -731,6 +727,12 @@ public class OrderService(
         }
         : $"Rating {o.CurrentRating} to {o.TargetRating}"
           + (o.GuaranteedHours is { } g ? $", within {g:0.#} hours of play or a full refund" : "");
+
+    // what a payment is called at Stripe and PayPal, so it's clear there what was sold and where it came from
+    public static string PaymentLabel(Order o, BoostService? s) => $"ConquestCoaching ticket {o.Reference}: {Sold(o, s)}";
+    public static string PaymentItem(Order o, BoostService? s) => $"ConquestCoaching: {Sold(o, s)}";
+    private static string Sold(Order o, BoostService? s) =>
+        o.CustomTitle ?? (s is null ? Describe(o) : $"{s.Name}, {Describe(o, s.Kind)}");
 
     private async Task<(Order Order, BoostService Service)> Build(
         PlaceOrderRequest request, string customerName, long? buyerId, long? advertiserId)

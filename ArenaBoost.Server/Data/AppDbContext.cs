@@ -28,6 +28,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TicketCoachPayout> TicketCoachPayouts => Set<TicketCoachPayout>();
     public DbSet<TicketPayout> TicketPayouts => Set<TicketPayout>();
 
+    // admins who keep their part of PayPal tickets in the business account; the choice counts only while they're an admin
+    public IQueryable<AppUser> KeepsInBusiness() => Users.Where(u => u.KeepInBusiness
+        && UserRoles.Any(ur => ur.UserId == u.Id && Roles.Any(r => r.Id == ur.RoleId && r.Name == RoleNames.Admin)));
+    // whose part of a PayPal ticket has somewhere to go
+    public IQueryable<AppUser> PayPalPayable() => Users.Where(u => u.PayPalSendTo != null || KeepsInBusiness().Any(k => k.Id == u.Id));
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -43,6 +49,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.StripeAccountId).HasMaxLength(64);
             e.HasIndex(x => x.StripeAccountId).IsUnique();
             e.Ignore(x => x.PayoutsReady);
+            e.Property(x => x.PayPalWallet).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.PayPalSendTo).HasMaxLength(254);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ReferredById).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<AppRole>(e =>
@@ -359,6 +367,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.AmountCents).HasColumnName("transfer_amount_cents");
             e.Property(x => x.Status).HasColumnName("payout_status").HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.StripeTransferId).HasColumnName("stripe_transfer_id").HasMaxLength(255);
+            e.Property(x => x.PayPalBatchId).HasColumnName("paypal_batch_id").HasMaxLength(64);
+            e.Property(x => x.PayPalPayoutId).HasColumnName("paypal_payout_id").HasMaxLength(64);
+            e.Property(x => x.PayPalWallet).HasColumnName("paypal_wallet").HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.PayPalSendTo).HasColumnName("paypal_send_to").HasMaxLength(254);
+            e.Property(x => x.PayPalTriedAt).HasColumnName("paypal_tried_at");
+            e.Property(x => x.Stopped).HasColumnName("stopped");
             e.Property(x => x.KeyVersion).HasColumnName("key_version");
             e.Property(x => x.Attempts).HasColumnName("attempts");
             e.Property(x => x.ClaimedAt).HasColumnName("claimed_at");
@@ -370,6 +384,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // nobody can have two payouts for the same place on a ticket
             e.HasIndex(x => new { x.OrderId, x.RecipientId, x.Role, x.Slot }).IsUnique();
             e.HasIndex(x => x.StripeTransferId).IsUnique();
+            e.HasIndex(x => x.PayPalBatchId).IsUnique();
             e.HasIndex(x => new { x.Status, x.RecipientId });
             // payment records: a ticket with payouts can't be deleted
             e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);

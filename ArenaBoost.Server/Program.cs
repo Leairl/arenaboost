@@ -90,6 +90,7 @@ builder.Services.AddScoped<PayPalService>();
 builder.Services.AddSingleton<IConnectGateway, StripeConnectGateway>();
 builder.Services.AddScoped<ConnectService>();
 builder.Services.AddScoped<PayoutService>();
+builder.Services.AddScoped<StatementService>();
 if (!isNswag) builder.Services.AddHostedService<PayoutWorker>();
 builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
 builder.Services.AddHttpClient<DiscordService>(c => c.Timeout = TimeSpan.FromSeconds(15));

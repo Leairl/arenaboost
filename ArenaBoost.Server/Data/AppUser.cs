@@ -17,6 +17,11 @@ public class AppUser : IdentityUser<long>
     public bool StripePayoutsEnabled { get; set; }
     public bool StripeTransfersActive { get; set; }
     public bool PayoutsReady => StripeAccountId is not null && StripePayoutsEnabled && StripeTransfersActive;
+    // where their part of a ticket paid with PayPal or Venmo goes: a PayPal email, or a Venmo phone, email or @username
+    public PayPalPayoutWallet? PayPalWallet { get; set; }
+    public string? PayPalSendTo { get; set; }
+    // the owner's part of those tickets stays in the site's PayPal account. Only counts while they're an admin
+    public bool KeepInBusiness { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     // set when the person deleted their account: their details are wiped and they can't sign in,
     // but the row stays because tickets and payments still point at it

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using ArenaBoost.Server.Data;
 using ArenaBoost.Server.Models;
 using Microsoft.EntityFrameworkCore;
@@ -7,23 +9,81 @@ using Stripe;
 namespace ArenaBoost.Server.Services;
 
 // connecting coaches' and advertisers' Stripe accounts, and knowing who can be paid
-public class ConnectService(AppDbContext db, IConnectGateway stripe, PayoutService payouts, IOptions<StripeOptions> options,
-    IConfiguration config, ILogger<ConnectService> logger)
+public partial class ConnectService(AppDbContext db, IConnectGateway stripe, IPayPalGateway payPal, PayoutService payouts, AccountService accounts,
+    NotificationService notify, IOptions<StripeOptions> options, IConfiguration config, ILogger<ConnectService> logger)
 {
     private readonly StripeOptions opt = options.Value;
 
     public async Task<PayoutsDto> Mine(long userId)
     {
         var user = await Find(userId);
+        var admin = await accounts.IsAdmin(user);
         return new PayoutsDto
         {
             Enabled = stripe.Enabled,
             Setup = user.PayoutsReady ? PayoutSetup.Ready : user.StripeAccountId is null ? PayoutSetup.NotStarted : PayoutSetup.Incomplete,
             InReview = user is { StripeAccountId: not null, StripeDetailsSubmitted: true, PayoutsReady: false },
             RequiredToClaim = stripe.Enabled && opt.RequireSetupToClaim,
+            PayPal = new PayPalPayoutDto
+            {
+                Enabled = payPal.Enabled,
+                Automatic = payPal.PayoutsEnabled,
+                Wallet = user.PayPalWallet,
+                SendTo = user.PayPalSendTo,
+                KeepInBusiness = admin && user.KeepInBusiness,
+                CanKeepInBusiness = admin,
+            },
             Payouts = await payouts.ListFor(userId),
         };
     }
+
+    // where their part of PayPal and Venmo tickets goes. Asked for with nothing in it, it's removed
+    public async Task<PayoutsDto> SavePayPal(long userId, SavePayPalPayoutRequest request)
+    {
+        if (!payPal.Enabled) throw new PaymentUnavailableException();
+        var user = await Find(userId);
+        if (request.KeepInBusiness && !await accounts.IsAdmin(user))
+            throw new OrderValidationException("Only admins can keep their part in the business account.");
+        var wallet = request.KeepInBusiness ? null : request.Wallet;
+        var sendTo = request.KeepInBusiness ? null : SendTo(request);
+        if (sendTo is null) wallet = null;
+        if ((user.PayPalWallet, user.PayPalSendTo, user.KeepInBusiness) != (wallet, sendTo, request.KeepInBusiness))
+        {
+            await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
+                .SetProperty(x => x.PayPalWallet, wallet).SetProperty(x => x.PayPalSendTo, sendTo).SetProperty(x => x.KeepInBusiness, request.KeepInBusiness));
+            logger.LogInformation("User {UserId} changed where their PayPal payouts go", userId);
+            // in case someone else did it from their account
+            await notify.PayPalPayoutChanged(userId, wallet, sendTo, request.KeepInBusiness);
+            await payouts.PayAfterChange(userId);
+        }
+        return await Mine(userId);
+    }
+
+    private static string? SendTo(SavePayPalPayoutRequest request)
+    {
+        var text = request.SendTo?.Trim() ?? "";
+        if (text.Length == 0)
+            return request.Wallet is null ? null : throw new OrderValidationException(request.Wallet == PayPalPayoutWallet.Venmo
+                ? "Enter your Venmo phone number, email or @username." : "Enter your PayPal email.");
+        if (request.Wallet is null) throw new OrderValidationException("Choose PayPal or Venmo.");
+        if (EmailShape().IsMatch(text) && new EmailAddressAttribute().IsValid(text)) return text.ToLowerInvariant();
+        if (request.Wallet == PayPalPayoutWallet.PayPal) throw new OrderValidationException("Enter the email address of your PayPal account.");
+        if (PhoneShape().IsMatch(text))
+        {
+            var digits = new string(text.Where(char.IsAsciiDigit).ToArray());
+            if (digits.Length == 11 && digits[0] == '1') digits = digits[1..];
+            if (digits.Length == 10 && digits[0] >= '2') return $"{digits[..3]}-{digits[3..6]}-{digits[6..]}";
+        }
+        else if (HandleShape().IsMatch(text)) return $"@{text.TrimStart('@')}";
+        throw new OrderValidationException("Enter a US phone number, the email of your Venmo account, or your @username.");
+    }
+
+    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s.]+$")]
+    private static partial Regex EmailShape();
+    [GeneratedRegex(@"^\+?[0-9()\s.\-]+$")]
+    private static partial Regex PhoneShape();
+    [GeneratedRegex(@"^@?[A-Za-z0-9_\-]{5,30}$")]
+    private static partial Regex HandleShape();
 
     // asks Stripe for the account's current state, for when someone comes back from onboarding
     public async Task<PayoutsDto> Refresh(long userId)

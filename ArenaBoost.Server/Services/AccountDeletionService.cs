@@ -39,6 +39,7 @@ public class AccountDeletionService(
         await membership.CancelNow(user.Id);
         await matchmaking.Forget(user.Id);
         await applications.Forget(user.Id);
+        await payouts.Forget(user);
         await accounts.Anonymize(user);
     }
 

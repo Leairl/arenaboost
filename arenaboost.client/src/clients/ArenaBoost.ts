@@ -3060,6 +3060,43 @@ export class PayoutClient {
         return Promise.resolve<StripeLinkDto>(null as any);
     }
 
+    savePayPal(request: SavePayPalPayoutRequest): Promise<PayoutsDto> {
+        let url_ = this.baseUrl + "/api/Payout/SavePayPal";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSavePayPal(_response);
+        });
+    }
+
+    protected processSavePayPal(response: Response): Promise<PayoutsDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PayoutsDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<PayoutsDto>(null as any);
+    }
+
     dashboardLink(): Promise<StripeLinkDto> {
         let url_ = this.baseUrl + "/api/Payout/DashboardLink";
         url_ = url_.replace(/[?&]$/, "");
@@ -3283,6 +3320,58 @@ export class ReviewClient {
             });
         }
         return Promise.resolve<ReviewDto>(null as any);
+    }
+}
+
+export class StatementClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    get(from: string | undefined, to: string | undefined): Promise<StatementDto> {
+        let url_ = this.baseUrl + "/api/Statement/Get?";
+        if (from === null)
+            throw new globalThis.Error("The parameter 'from' cannot be null.");
+        else if (from !== undefined)
+            url_ += "from=" + encodeURIComponent("" + from) + "&";
+        if (to === null)
+            throw new globalThis.Error("The parameter 'to' cannot be null.");
+        else if (to !== undefined)
+            url_ += "to=" + encodeURIComponent("" + to) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGet(_response);
+        });
+    }
+
+    protected processGet(response: Response): Promise<StatementDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as StatementDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<StatementDto>(null as any);
     }
 }
 
@@ -3830,7 +3919,7 @@ export interface FormerCoachDto {
 
 export interface TicketMoneyDto {
     gross?: number;
-    stripeFee?: number;
+    fee?: number;
     net?: number;
     refunded?: number;
 }
@@ -3844,12 +3933,17 @@ export interface AdminPayoutDto {
     recipientReady?: boolean;
     note?: string | undefined;
     stripeTransferId?: string | undefined;
+    payPalPayoutId?: string | undefined;
+    wallet?: PayPalPayoutWallet | undefined;
+    sendTo?: string | undefined;
     paidAt?: string | undefined;
 }
 
 export type PayoutRole = "Coach" | "FormerCoach" | "Referrer";
 
-export type PayoutStatus = "Pending" | "Processing" | "Paid" | "PaidOutside";
+export type PayoutStatus = "Pending" | "Processing" | "Paid" | "PaidOutside" | "KeptInBusiness";
+
+export type PayPalPayoutWallet = "PayPal" | "Venmo";
 
 export type OrderStatus = "AwaitingPayment" | "Open" | "InProgress" | "Completed" | "Cancelled";
 
@@ -4299,10 +4393,20 @@ export interface PayoutsDto {
     setup?: PayoutSetup;
     inReview?: boolean;
     requiredToClaim?: boolean;
+    payPal?: PayPalPayoutDto;
     payouts?: MyPayoutDto[];
 }
 
 export type PayoutSetup = "NotStarted" | "Incomplete" | "Ready";
+
+export interface PayPalPayoutDto {
+    enabled?: boolean;
+    automatic?: boolean;
+    wallet?: PayPalPayoutWallet | undefined;
+    sendTo?: string | undefined;
+    keepInBusiness?: boolean;
+    canKeepInBusiness?: boolean;
+}
 
 export interface MyPayoutDto {
     reference?: string;
@@ -4316,6 +4420,12 @@ export interface MyPayoutDto {
 
 export interface StripeLinkDto {
     url?: string;
+}
+
+export interface SavePayPalPayoutRequest {
+    wallet?: PayPalPayoutWallet | undefined;
+    sendTo?: string | undefined;
+    keepInBusiness?: boolean;
 }
 
 export interface ReviewSummaryDto {
@@ -4344,6 +4454,40 @@ export interface CreateInvitedReviewRequest {
     authorName?: string | undefined;
     rating?: number;
     body: string;
+}
+
+export interface StatementDto {
+    from?: string;
+    to?: string;
+    lines?: StatementLineDto[];
+    totals?: StatementTotalDto[];
+    notes?: string[];
+}
+
+export interface StatementLineDto {
+    at?: string;
+    kind?: StatementLineKind;
+    reference?: string | undefined;
+    service?: string;
+    details?: string;
+    person?: string;
+    method?: string;
+    account?: string;
+    amount?: number;
+    fee?: number | undefined;
+    net?: number | undefined;
+    providerId?: string | undefined;
+}
+
+export type StatementLineKind = "Payment" | "Refund" | "PaidOut";
+
+export interface StatementTotalDto {
+    account?: string;
+    payments?: number;
+    fees?: number;
+    refunds?: number;
+    paidOut?: number;
+    net?: number;
 }
 
 export interface AdvertiserDashboardDto {
