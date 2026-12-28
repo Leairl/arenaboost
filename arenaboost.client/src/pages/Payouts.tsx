@@ -176,7 +176,7 @@ function PayPalPanel({ payPal, onSaved }: { payPal: PayPalPayoutDto; onSaved: (d
     <Section title="Your PayPal or Venmo" action={<Badge color={saved ? "green" : "amber"}>{saved ? "Ready" : "Not set up"}</Badge>}>
       <Text as="p" size="2" color="gray" className="max-w-xl text-pretty">
         For tickets the customer paid with PayPal or Venmo.{" "}
-        {payPal.keepInBusiness ? "Nothing is sent to you. The money is already in the site's PayPal and goes to the business's bank account with PayPal's transfers."
+        {payPal.keepInBusiness ? "Nothing is sent to you."
           : payPal.automatic ? "Your part is sent here when an admin completes the ticket."
           : "An admin sends your part here by hand after the ticket is completed."}
       </Text>
@@ -249,7 +249,7 @@ function PayPalForm({ payPal, onSaved, onCancel }: {
       </RadioGroup.Root>
       {business ? (
         <Text as="p" size="2" color="gray" className="text-pretty">
-          Only choose this if you own the business. Nothing is sent: the money is already in the site's PayPal and goes to the business's bank account with PayPal's transfers.
+          Only choose this if you own the business.
         </Text>
       ) : (
         <div key={choice} className="grid gap-3 sm:grid-cols-2">

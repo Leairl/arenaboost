@@ -156,7 +156,7 @@ function PayoutRow({ payout: p, payPal, busy, run }: {
         </Flex>
       </Flex>
       {p.status === "KeptInBusiness" && (
-        <Text as="p" size="1" color="gray" mt="1" className="text-pretty">Nothing was sent: this part is already in the site's PayPal and goes to the business's bank account with PayPal's transfers.</Text>
+        <Text as="p" size="1" color="gray" mt="1" className="text-pretty">Nothing was sent.</Text>
       )}
       {p.sendTo && p.status !== "KeptInBusiness" && (
         <Text as="p" size="1" color="gray" mt="1" className="break-all">{p.wallet ?? "PayPal"}: {p.sendTo}</Text>
