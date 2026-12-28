@@ -9,7 +9,7 @@ namespace ArenaBoost.Server.Data;
 // Change Version whenever the wording changes.
 public static class CoachingAgreement
 {
-    public const string Version = "2026-12-24";
+    public const string Version = "2026-12-28";
 
     // signerName is empty until it is signed; the stored text has the name that was typed
     public static string Render(Order order, string serviceName, ServiceKind? kind, string signerName)
@@ -57,7 +57,8 @@ public static class CoachingAgreement
             !outcome && currentPolicy
                 ? "5. Cancellations and refunds follow the service policy (ConquestCoaching.io/policy): a full refund if the Client cancels before the first session, and a refund of " + (order.IsCustom ? "the part not yet delivered" : "unused time") + " after that. Sessions already delivered are not refundable, except a session that wasn't delivered as described. The Client asks for a refund on the ticket page."
                 : "5. Refunds follow the service policy the Client accepted at checkout (ConquestCoaching.io/policy). Unused hours or unreached rating points can be refunded on request through the ticket page.",
-            "6. The Client agrees to raise any problem on the ticket first, so it can be fixed or refunded, before disputing the payment with their bank.",
+            // custom tickets have no messages, so they name the support address too
+            $"6. The Client agrees to raise any problem {(order.IsCustom ? "on the ticket page or at support@conquestcoaching.io" : "on the ticket")} first, so it can be fixed or refunded, before disputing the payment with their bank.",
             "7. Typing the Client's full name to sign is the Client's electronic signature (US ESIGN Act / UETA). The date, time, IP address and browser of the signature are recorded with it.",
         ];
         return string.Join("\n", lines);

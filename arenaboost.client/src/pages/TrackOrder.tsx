@@ -9,6 +9,7 @@ import TicketMessages from "./TicketMessages";
 import TicketReview from "./TicketReview";
 import TicketRefundRequest from "./TicketRefundRequest";
 import PageHeader from "../components/PageHeader";
+import PaymentLink from "../components/PaymentLink";
 import PolicyConsent from "../components/PolicyConsent";
 import { isFullName, NO_CONSENT } from "../consent";
 import AgreementSignature from "../components/AgreementSignature";
@@ -16,10 +17,12 @@ import BookingPage from "../components/BookingPage";
 import { SecurePayment, SummaryLine, Total } from "../components/bookingForm";
 import { ASIDE, COLUMNS, PANEL } from "../components/bookingPanel";
 import { FlatSections } from "../components/flatSections";
+import { Section } from "../components/TicketParts";
 import TicketProgress from "../components/TicketProgress";
 import { useAuth } from "../auth/context";
 import { P } from "../permissions";
 import { serviceLook } from "../serviceLook";
+import { business } from "../legal/business";
 import TicketSessions from "../components/TicketSessions";
 
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -139,20 +142,36 @@ export default function TrackOrder() {
         <div className={`flex flex-col ${COLUMNS}`}>
           <FlatSections value={true}>
             <div className="min-w-0">
+              {/* whoever can open custom tickets sends the customer this link */}
+              {order.isCustom && canPay && can(P.adminCustomTickets) && (
+                <div className="p-5 sm:px-8 sm:py-7"><PaymentLink trackingCode={order.trackingCode} /></div>
+              )}
+              {order.isCustom && (
+                <Section title="What you get">
+                  {order.customDescription && (
+                    <p className="whitespace-pre-wrap break-words text-sm leading-6 text-white/90">{order.customDescription}</p>
+                  )}
+                  <p className="mt-4 text-sm leading-6 text-white/60">
+                    Questions about this ticket? Email{" "}
+                    <a href={`mailto:${business.contactEmail}`} className="inline-block max-w-full break-words underline">{business.contactEmail}</a>.
+                  </p>
+                </Section>
+              )}
               {order.status === "Completed" && <TicketReview trackingCode={order.trackingCode} />}
               {/* on an open ticket too: its coach may have changed after some sessions */}
               {(order.status === "Open" || order.status === "InProgress" || order.status === "Completed") && (
                 <TicketSessions mode="customer" trackingCode={order.trackingCode} />
               )}
-              <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"} />
+              {/* custom tickets have no messages: whoever opened one already talks with the customer */}
+              {!order.isCustom && <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"} />}
               <TicketRefundRequest order={order} onChange={setOrder} />
             </div>
           </FlatSections>
 
-          {/* on phones, a ticket that needs paying shows that first */}
-          <aside className={`${ASIDE} flex flex-col gap-5 ${canPay ? "order-first border-t-0 lg:order-none" : ""}`}>
+          {/* on phones, a ticket that needs paying shows that first; a custom one says what it is before that */}
+          <aside className={`${ASIDE} flex flex-col gap-5 ${canPay && !order.isCustom ? "order-first border-t-0 lg:order-none" : ""}`}>
             <h2 className="text-base font-semibold text-white">Order summary</h2>
-            <dl className="flex flex-col gap-2.5 text-sm tabular-nums">
+            <dl className="empty:hidden flex flex-col gap-2.5 text-sm tabular-nums">
               {!order.isCustom && <SummaryLine label={describeLabel(order)} value={describeTicket(order)} />}
               {!!order.guaranteedHours && <SummaryLine label="Time guarantee" value={timeGuarantee(order.guaranteedHours) ?? ""} />}
               {!!order.discountPercent && (
@@ -162,12 +181,6 @@ export default function TrackOrder() {
                 </>
               )}
             </dl>
-            {order.customDescription && (
-              <div className="text-sm leading-6">
-                <h3 className="mb-1 text-white/70">What you get</h3>
-                <p className="whitespace-pre-wrap break-words text-white/90">{order.customDescription}</p>
-              </div>
-            )}
             <Total label={order.paidAt ? "Total paid (USD)" : "Total (USD)"} amount={order.quotedPrice} />
 
             {(order.paidAt || order.policyAcceptedAt || !!order.refundedAmount || order.characterUrl) && (
@@ -226,7 +239,7 @@ function nextStep(order: OrderStatusDto, returnedFromStripe: boolean): string {
       return order.isCustom ? "Review the details and complete your payment to get started." : "Complete your payment and we'll assign your coach.";
     case "Open": return "Payment received. We're assigning your coach, and you'll get an email as soon as they're approved.";
     case "InProgress":
-      return order.isCustom ? "Payment received. We'll be in touch to plan your sessions; you can also message us here."
+      return order.isCustom ? `Payment received. We'll be in touch to plan your sessions; you can also email us at ${business.contactEmail}.`
         : "Your coaching is under way. Plan your sessions in your private Discord group or in the messages here.";
     case "Completed": return "Your coaching is complete. Thank you for training with us.";
     default: return "This ticket is cancelled.";

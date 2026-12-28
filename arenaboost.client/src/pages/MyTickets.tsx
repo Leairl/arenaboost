@@ -44,7 +44,7 @@ export default function MyTickets() {
                 <Table.Cell>
                   <Flex gap="2" align="center">
                     <Link className="underline" to={`/track/${t.trackingCode}`}>{t.reference}</Link>
-                    <UnreadBadge count={t.unreadMessages} />
+                    {!t.isCustom && <UnreadBadge count={t.unreadMessages} />}
                   </Flex>
                 </Table.Cell>
                 <Table.Cell>{t.serviceName}, {describeTicket(t)}</Table.Cell>

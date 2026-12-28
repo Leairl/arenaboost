@@ -144,7 +144,8 @@ public class PaymentService(
         {
             // usually: ACH Direct Debit isn't turned on in the Stripe dashboard yet
             logger.LogError(ex, "Stripe refused a bank checkout ({Methods}) for ticket {Reference}", opt.LargeOrderPaymentMethods, order.Reference);
-            throw new OrderValidationException("Bank payment isn't available right now. Message us on the ticket and we'll send you payment details.");
+            throw new OrderValidationException("Bank payment isn't available right now. "
+                + (order.IsCustom ? "Email support@conquestcoaching.io" : "Message us on the ticket") + " and we'll send you payment details.");
         }
         await orders.SetCheckoutSession(order.Id, session.Id);
         await evidence.Record(order.Id, TicketEventKinds.CheckoutStarted,

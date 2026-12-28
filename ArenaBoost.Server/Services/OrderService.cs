@@ -164,10 +164,12 @@ public class OrderService(
     }
 
     // order ids for public references, for looking up things keyed by order
-    public Task<Dictionary<string, long>> IdsByReference(IEnumerable<string> references)
+    // leaves out custom tickets, which have no messages
+    public Task<Dictionary<string, long>> IdsTakingMessages(IEnumerable<string> references)
     {
         var set = references.Distinct().ToList();
-        return db.Orders.AsNoTracking().Where(o => set.Contains(o.Reference)).ToDictionaryAsync(o => o.Reference, o => o.Id);
+        return db.Orders.AsNoTracking().Where(o => set.Contains(o.Reference) && o.CustomTitle == null)
+            .ToDictionaryAsync(o => o.Reference, o => o.Id);
     }
 
     public Task<Order?> FindByReference(string reference) =>

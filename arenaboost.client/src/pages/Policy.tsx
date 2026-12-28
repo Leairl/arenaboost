@@ -5,8 +5,8 @@ import PageHeader from "../components/PageHeader";
 import { business } from "../legal/business";
 
 // keep in step with ServicePolicy.Version on the server; change both whenever this text changes
-export const POLICY_VERSION = "2026-12-24";
-const updated = "December 24, 2026";
+export const POLICY_VERSION = "2026-12-28";
+const updated = "December 28, 2026";
 
 const contents = [
   { id: "customer-first", title: "Customer first" },
@@ -41,11 +41,15 @@ export default function Policy() {
         <Section id="customer-first" n={1} title="Customer first">
           <p>
             Every decision we make starts with the customer. You see the full price before you pay, with no hidden fees
-            and no price changes afterwards. You can message an admin on your ticket at any time, and in live coaching you
-            always play your own character alongside your coach.
+            and no price changes afterwards. You can message an admin on your ticket, or email us, at any time, and in live
+            coaching you always play your own character alongside your coach.
           </p>
           <p>
             If something isn't right, tell us on your ticket. We'd rather fix a problem early than have you leave unhappy.
+          </p>
+          <p>
+            Custom tickets don't have messages. For those, email <a href={`mailto:${business.contactEmail}`}>{business.contactEmail}</a>{" "}
+            wherever this policy says to tell us or message us on your ticket.
           </p>
         </Section>
 
@@ -104,13 +108,16 @@ export default function Policy() {
         <Section id="delivery" n={3} title="How sessions are delivered">
           <p>
             Everything is delivered online; nothing is shipped. You sign a short coaching agreement on the payment page.
-            Once you've paid and an admin approves a coach for your ticket, we set up a private Discord group with you and your coach (two coaches in 3v3), and you agree on times there or in the messages on your
-            ticket. Start times depend on coach availability.
+            Once you've paid and an admin approves a coach for your ticket, we set up a private Discord group with you and your coach (two coaches in 3v3), and you agree on times there or,
+            except on custom tickets, in the messages on your ticket. Start times depend on coach availability.
           </p>
           <p>
             Your coach logs every session on your ticket: the date and time, how long it was, what it covered, and proof
-            that it took place, such as a link to the recording or the Discord record. We ask you to confirm each one, or
-            tell us if something isn't right. We keep these records in case a payment is ever questioned.
+            that it took place. The proof is links to screenshots on Imgur: one of the Discord call showing its length, and
+            one of the last game's win or loss, which is optional for VOD reviews and custom tickets. Sessions logged
+            before December 28, 2026 may have other proof, such as a recording link or the Discord record. We ask you to
+            confirm each session, or tell us if something isn't right. We keep these records in case a payment is ever
+            questioned.
           </p>
         </Section>
 
@@ -172,8 +179,8 @@ export default function Policy() {
             </li>
           </ul>
           <p>
-            To cancel or ask for a refund, use the refund request on your ticket page or message us there. You can also
-            email <a href={`mailto:${business.contactEmail}`}>{business.contactEmail}</a>. Approved refunds go back to
+            To cancel or ask for a refund, use the refund request on your ticket page, or email{" "}
+            <a href={`mailto:${business.contactEmail}`}>{business.contactEmail}</a>. Approved refunds go back to
             your original payment method through Stripe.
           </p>
         </Section>
@@ -213,8 +220,7 @@ export default function Policy() {
       <Callout.Root mt="8" variant="surface">
         <Callout.Text>
           ConquestCoaching is based in the {business.location}. Questions about this policy? Email{" "}
-          <a href={`mailto:${business.contactEmail}`} className="underline">{business.contactEmail}</a> or message us on
-          your ticket. See also our <Link to="/terms" className="underline">terms of use</Link> and{" "}
+          <a href={`mailto:${business.contactEmail}`} className="underline">{business.contactEmail}</a>. See also our <Link to="/terms" className="underline">terms of use</Link> and{" "}
           <Link to="/privacy" className="underline">privacy policy</Link>.
         </Callout.Text>
       </Callout.Root>

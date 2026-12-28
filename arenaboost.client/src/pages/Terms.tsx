@@ -91,7 +91,7 @@ export default function Terms() {
 
       <LegalSection title="9. Contact">
         <p>{b.legalName}, {b.location}.</p>
-        <p>Questions about these terms: <a href={`mailto:${b.contactEmail}`}>{b.contactEmail}</a>, or message us on any ticket.</p>
+        <p>Questions about these terms: <a href={`mailto:${b.contactEmail}`}>{b.contactEmail}</a>.</p>
       </LegalSection>
     </LegalPage>
   );

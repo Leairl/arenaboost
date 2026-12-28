@@ -3738,6 +3738,8 @@ export interface TicketSessionDto {
     heldAt?: string;
     minutes?: number;
     summary?: string;
+    callScreenshotUrl?: string | undefined;
+    gameScreenshotUrl?: string | undefined;
     vodUrl?: string | undefined;
     discordUrl?: string | undefined;
     discordLog?: string | undefined;
@@ -4197,9 +4199,8 @@ export interface LogSessionRequest {
     heldAt?: string;
     minutes?: number;
     summary: string;
-    vodUrl?: string | undefined;
-    discordUrl?: string | undefined;
-    discordLog?: string | undefined;
+    callScreenshotUrl?: string | undefined;
+    gameScreenshotUrl?: string | undefined;
 }
 
 export interface PostJobMessageRequest {

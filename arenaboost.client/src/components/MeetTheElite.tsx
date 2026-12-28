@@ -89,11 +89,39 @@ const VIDEO_W = 840;
 const BAND_H = 240;
 // the band's last row is a bright edge left by compression: the upper canvas stops short of it, or it shows as a line
 const ABOVE_END = BAND_H - 1;
+// the only part of the band with anything in it (she stays inside it for the whole loop), plus the few rows below that
+// the upper canvas shows. Only these pixels have their black removed
+const KEY = { x: 316, y: 90, w: 392, h: 156 };
+
+// How each brightness becomes transparency: black is clear, KEY_SOLID and up is solid. In between, the colour is
+// brightened by as much as it's faded, so smoke and soft edges keep their look on a dark page.
+const KEY_CLEAR = 3, KEY_SOLID = 32;
+const keyAlpha = new Uint8ClampedArray(256);
+const keyGain = new Float32Array(256);
+for (let v = 0; v < 256; v++) {
+  const a = Math.min(1, Math.max(0, (v - KEY_CLEAR) / (KEY_SOLID - KEY_CLEAR)));
+  keyAlpha[v] = a * 255;
+  keyGain[v] = a ? 1 / a : 0;
+}
+
+function removeBlack({ data }: ImageData) {
+  for (let i = 0; i < data.length; i += 4) {
+    const v = Math.max(data[i], data[i + 1], data[i + 2]);
+    if (v >= KEY_SOLID) continue;
+    const gain = keyGain[v];
+    data[i] *= gain;
+    data[i + 1] *= gain;
+    data[i + 2] *= gain;
+    data[i + 3] = keyAlpha[v];
+  }
+}
 
 /**
  * Awaken's head rises above the card. One hidden <video> is painted into two canvases every frame: one above the card
  * (the band, where her head is) and one inside the rounded card (the scene). Drawing both from the same frame means
  * the two halves can never drift apart and tear across her figure, as two separate <video>s did.
+ * The band's black is made transparent here, pixel by pixel. It used to be hidden with mix-blend-mode, which phones
+ * don't always apply, leaving a black box around her head.
  */
 function AwakenMedia() {
   const video = useRef<HTMLVideoElement>(null);
@@ -103,49 +131,95 @@ function AwakenMedia() {
   useEffect(() => {
     const v = video.current, top = above.current, body = inside.current;
     if (!v || !top || !body) return;
-    v.muted = true;
-    v.play().catch(() => {});
+    const topCtx = top.getContext("2d"), bodyCtx = body.getContext("2d");
+    const keyed = document.createElement("canvas");
+    keyed.width = KEY.w;
+    keyed.height = KEY.h;
+    const keyedCtx = keyed.getContext("2d", { willReadFrequently: true });
+    if (!topCtx || !bodyCtx || !keyedCtx) return;
 
     let stopped = false;
+    let visible = true;
     let handle = 0;
-    // sizes a canvas to its box (sharp on high-DPI screens) and copies video rows sy..sy+sh into it at the video's
-    // own proportions, lined up with the canvas's bottom edge
-    const paint = (canvas: HTMLCanvasElement, sy: number, sh: number, scale: number) => {
-      const dpr = window.devicePixelRatio || 1;
-      const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-      if (!w || !h) return;
+    let still: HTMLImageElement | null = null;
+
+    // sizes a canvas to its box (sharp on high-DPI screens, up to twice the CSS size: the video has no more detail
+    // than that) and clears it. False while the box has no size
+    const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+    const fit = (ctx: CanvasRenderingContext2D) => {
+      const { canvas } = ctx;
+      const w = Math.round(canvas.clientWidth * dpr()), h = Math.round(canvas.clientHeight * dpr());
+      if (!w || !h) return false;
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      const dh = Math.round((sh / scale) * dpr);
       ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(v, 0, sy, VIDEO_W, sh, 0, h - dh, w, dh);
+      return true;
+    };
+    const paint = () => {
+      // the still stands in until the video has a frame
+      const source = v.readyState >= 2 ? v : still;
+      if (stopped || !visible || !source || !fit(topCtx) || !fit(bodyCtx)) return;
+      // video pixels per CSS pixel of card width
+      const scale = VIDEO_W / body.clientWidth;
+
+      // above the card: the band, lined up with the canvas's bottom edge. It reaches one CSS pixel into the card (see
+      // the CSS), so it shows one pixel's worth of extra rows and her face carries on without a gap
+      keyedCtx.drawImage(source, KEY.x, KEY.y, KEY.w, KEY.h, 0, 0, KEY.w, KEY.h);
+      const pixels = keyedCtx.getImageData(0, 0, KEY.w, KEY.h);
+      removeBlack(pixels);
+      keyedCtx.putImageData(pixels, 0, 0);
+      const zoom = top.width / VIDEO_W;
+      topCtx.drawImage(keyed, KEY.x * zoom, top.height - (ABOVE_END + scale - KEY.y) * zoom, KEY.w * zoom, KEY.h * zoom);
+
+      // inside the card: the scene, from its first row down
+      bodyCtx.drawImage(source, 0, BAND_H, VIDEO_W, body.clientHeight * scale, 0, 0, body.width, body.height);
+    };
+
+    const hasFrameCallback = "requestVideoFrameCallback" in v;
+    const schedule = () => {
+      handle = hasFrameCallback ? v.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
     };
     const draw = () => {
       if (stopped) return;
-      if (v.readyState >= 2) {
-        // video pixels per CSS pixel of card width
-        const scale = VIDEO_W / (body.clientWidth || 1);
-        // above the card: as much of the band as fits in its box. It reaches one CSS pixel into the card (see the
-        // CSS), so it shows one pixel's worth of extra rows and her face carries on without a gap
-        const end = ABOVE_END + scale;
-        const aboveH = Math.min(end, top.clientHeight * scale);
-        paint(top, end - aboveH, aboveH, scale);
-        // inside the card: the scene, from its first row down
-        paint(body, BAND_H, body.clientHeight * scale, scale);
-      }
+      paint();
       schedule();
     };
-    const schedule = () => {
-      handle = "requestVideoFrameCallback" in v
-        ? v.requestVideoFrameCallback(draw)
-        : requestAnimationFrame(draw);
+
+    // autoplay can be refused (iOS Low Power Mode): show a still, and start the video at the first tap
+    const play = () => { v.play().then(stopWaiting, () => {}); };
+    const stopWaiting = () => {
+      document.removeEventListener("touchend", play);
+      document.removeEventListener("click", play);
     };
+    v.muted = true;
+    v.play().catch(() => {
+      if (stopped) return;
+      const img = new Image();
+      img.onload = () => { still = img; paint(); };
+      img.src = "/coaches/awaken-still.webp";
+      document.addEventListener("touchend", play);
+      document.addEventListener("click", play);
+    });
+
+    // a video that isn't playing has no new frames to repaint it
+    v.addEventListener("loadeddata", paint);
+    const resized = new ResizeObserver(paint);
+    resized.observe(body);
+    // nothing is painted while she's off screen
+    const seen = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1].isIntersecting;
+      paint();
+    }, { rootMargin: "200px" });
+    seen.observe(body);
     schedule();
+
     return () => {
       stopped = true;
-      if ("cancelVideoFrameCallback" in v) v.cancelVideoFrameCallback(handle);
-      cancelAnimationFrame(handle);
+      stopWaiting();
+      v.removeEventListener("loadeddata", paint);
+      resized.disconnect();
+      seen.disconnect();
+      if (hasFrameCallback) v.cancelVideoFrameCallback(handle);
+      else cancelAnimationFrame(handle);
     };
   }, []);
 

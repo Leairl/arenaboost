@@ -87,8 +87,14 @@ public class TicketSession
     public int Minutes { get; set; }
     // what was covered; also rating before/after when it applies
     public string Summary { get; set; } = "";
-    // proof that it took place: a recording, a link to the session's Discord message or channel, and a pasted chat or
-    // call log. At least one is required when logging; sessions logged before 2026-12-24 may have none
+    // proof that it took place, as Imgur links: the Discord call with how long it lasted, and the last game's win or loss
+    // (null when no game was played)
+    [Column("call_screenshot_url"), MaxLength(500)]
+    public string? CallScreenshotUrl { get; set; }
+    [Column("game_screenshot_url"), MaxLength(500)]
+    public string? GameScreenshotUrl { get; set; }
+    // the proof on sessions logged before the screenshots: a recording, a Discord link, or a pasted chat or call log.
+    // The oldest sessions may have none
     [Column("vod_url"), MaxLength(500)]
     public string? VodUrl { get; set; }
     [Column("discord_url"), MaxLength(500)]

@@ -1638,6 +1638,11 @@ namespace ArenaBoost.Server.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("CallScreenshotUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("call_screenshot_url");
+
                     b.Property<long>("CoachId")
                         .HasColumnType("bigint")
                         .HasColumnName("coach_id");
@@ -1659,6 +1664,11 @@ namespace ArenaBoost.Server.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("discord_url");
+
+                    b.Property<string>("GameScreenshotUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("game_screenshot_url");
 
                     b.Property<DateTimeOffset>("HeldAt")
                         .HasColumnType("timestamp with time zone")

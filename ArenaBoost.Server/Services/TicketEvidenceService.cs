@@ -80,16 +80,18 @@ public class TicketEvidenceService(AppDbContext db, AccountService accounts, IHt
         if (request.Minutes is < 5 or > 600) throw new OrderValidationException("A session lasts between 5 minutes and 10 hours.");
         var summary = request.Summary.Trim();
         if (summary.Length < 10) throw new OrderValidationException("Say what the session covered, in a sentence or two.");
-        var vod = Blank(request.VodUrl);
-        var discord = Blank(request.DiscordUrl);
-        var log = Blank(request.DiscordLog);
-        if (vod is null && discord is null && log is null)
-            throw new OrderValidationException("Add proof of the session: a Discord link, or the Discord chat or call log. A VOD link works too, but isn't required.");
-        if (vod is not null && (vod.Length > 500 || !Uri.TryCreate(vod, UriKind.Absolute, out var vodUri) || vodUri.Scheme is not ("http" or "https")))
-            throw new OrderValidationException("The VOD link must be a web address starting with https://.");
-        if (discord is not null && (discord.Length > 500 || !IsDiscordLink(discord)))
-            throw new OrderValidationException("The Discord link must start with https://discord.com/. Right-click the session's message or channel and copy its link.");
-        if (log?.Length > 8000) throw new OrderValidationException("The Discord log can be at most 8,000 characters.");
+        var call = Blank(request.CallScreenshotUrl);
+        var game = Blank(request.GameScreenshotUrl);
+        if (call is null)
+            throw new OrderValidationException("Add a screenshot of the Discord call that shows how long it lasted.");
+        if (!IsImgurLink(call))
+            throw new OrderValidationException("The Discord call screenshot must be an Imgur link, such as https://imgur.com/abc123.");
+        if (game is null && await NeedsGameScreenshot(order))
+            throw new OrderValidationException("Add a screenshot of the last game's result, showing the win or loss.");
+        if (game is not null && !IsImgurLink(game))
+            throw new OrderValidationException("The game result screenshot must be an Imgur link, such as https://imgur.com/abc123.");
+        if (game is not null && ImgurImage(call) == ImgurImage(game))
+            throw new OrderValidationException("Both links point to the same screenshot. Use one Imgur link for the Discord call and another for the game result.");
         if (await db.TicketSessions.CountAsync(s => s.OrderId == order.Id) >= 200)
             throw new OrderValidationException("This ticket has the most sessions one ticket can log.");
 
@@ -101,9 +103,8 @@ public class TicketEvidenceService(AppDbContext db, AccountService accounts, IHt
             HeldAt = heldAt,
             Minutes = request.Minutes,
             Summary = Cut(summary, 1000)!,
-            VodUrl = vod,
-            DiscordUrl = discord,
-            DiscordLog = log,
+            CallScreenshotUrl = call,
+            GameScreenshotUrl = game,
             CreatedAt = now,
         };
         db.TicketSessions.Add(session);
@@ -127,6 +128,8 @@ public class TicketEvidenceService(AppDbContext db, AccountService accounts, IHt
             HeldAt = r.HeldAt,
             Minutes = r.Minutes,
             Summary = r.Summary,
+            CallScreenshotUrl = r.CallScreenshotUrl,
+            GameScreenshotUrl = r.GameScreenshotUrl,
             VodUrl = r.VodUrl,
             DiscordUrl = r.DiscordUrl,
             DiscordLog = r.DiscordLog,
@@ -172,18 +175,27 @@ public class TicketEvidenceService(AppDbContext db, AccountService accounts, IHt
         return context.Connection.RemoteIpAddress?.ToString();
     }
 
-    // "VOD link, Discord log": which proof the coach attached
+    // hourly coaching is played, so its last game has a result. A VOD review or a custom ticket may have no game
+    private async Task<bool> NeedsGameScreenshot(Order order) =>
+        !order.IsCustom && await db.Services.AnyAsync(s => s.Id == order.ServiceId && s.Kind == ServiceKind.Hourly);
+
+    // "Discord call screenshot, game result screenshot": which proof the coach attached
     private static string ProofNames(TicketSession s) => string.Join(", ", new[]
     {
-        s.VodUrl is null ? null : "VOD link",
-        s.DiscordUrl is null ? null : "Discord link",
-        s.DiscordLog is null ? null : "Discord log",
+        s.CallScreenshotUrl is null ? null : "Discord call screenshot",
+        s.GameScreenshotUrl is null ? null : "game result screenshot",
     }.OfType<string>());
 
-    private static bool IsDiscordLink(string link) =>
-        Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme == "https"
-        && new[] { "discord.com", "discordapp.com" }.Any(h =>
-            uri.Host.Equals(h, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase));
+    private static bool IsImgurLink(string link) =>
+        link.Length <= 500 && Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.UserInfo == ""
+        && (uri.Host == "imgur.com" || uri.Host.EndsWith(".imgur.com", StringComparison.Ordinal)) && uri.AbsolutePath.Trim('/') != "";
+
+    // the same picture has several addresses: imgur.com/abc and i.imgur.com/abc.png. Pictures in an album differ after the #
+    private static string ImgurImage(string link)
+    {
+        var uri = new Uri(link);
+        return Path.GetFileNameWithoutExtension(uri.AbsolutePath.TrimEnd('/')) + uri.Fragment;
+    }
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

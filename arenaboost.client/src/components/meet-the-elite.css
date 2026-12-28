@@ -29,16 +29,15 @@
   mask: linear-gradient(#000 74%, rgba(0,0,0,.6) 88%, transparent), linear-gradient(90deg, rgba(0,0,0,.35), #000 7%, #000 84%, rgba(0,0,0,.3));
   mask-composite: intersect; }
 
-/* Awaken's head rises above the card. The MP4's top band is black apart from the head, and mix-blend-mode: lighten
-   hides that black against this dark page. Do NOT put clip-path, filter, opacity<1, transform or isolation on
-   .mte-awaken-above: any of them isolates the blend and the black comes back. (On the canvas itself they're fine.) */
+/* Awaken's head rises above the card. The MP4's top band is black apart from the head; MeetTheElite.tsx makes that black
+   transparent. Don't go back to hiding it with mix-blend-mode: phones don't always apply it, and the black shows. */
 .mte-media-awaken { overflow: visible; }
 /* the decoded video stays in the page (some browsers stop decoding hidden ones) but can't be seen */
 .mte-awaken-source { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .mte-media-awaken canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 /* up to 200px of the band above the card, plus 1px into it. Only the character (38% to 84% across) uses that pixel */
 .mte-awaken-above { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 200px; overflow: hidden; pointer-events: none; }
-.mte-awaken-above canvas { mix-blend-mode: lighten; --e: calc(100% - 1px);
+.mte-awaken-above canvas { --e: calc(100% - 1px);
   clip-path: polygon(0 0, 100% 0, 100% var(--e), 84% var(--e), 84% 100%, 38% 100%, 38% var(--e), 0 var(--e)); }
 /* inside the card: the scene, clipped to the card's rounded top like Dopamine's banner and faded into the card */
 .mte-awaken-inside { position: absolute; inset: 0; overflow: hidden; border-radius: 13px 13px 0 0; pointer-events: none; }

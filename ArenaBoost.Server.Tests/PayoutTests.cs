@@ -85,7 +85,7 @@ public sealed class PayoutTests : IDisposable
                 db.TicketSessions.Add(new TicketSession
                 {
                     OrderId = order.Id, CoachId = coaches[0], OtherCoachId = order.SecondCoachId, HeldAt = DateTimeOffset.UtcNow.AddHours(-5),
-                    Minutes = 120, Summary = "Openers", DiscordLog = "20:01 joined", CreatedAt = DateTimeOffset.UtcNow,
+                    Minutes = 120, Summary = "Openers", CallScreenshotUrl = "https://imgur.com/a/call123", GameScreenshotUrl = "https://i.imgur.com/game123.png", CreatedAt = DateTimeOffset.UtcNow,
                 });
             return await db.SaveChangesAsync();
         });
@@ -199,7 +199,8 @@ public sealed class PayoutTests : IDisposable
             if (problem == "outside") o.StripePaymentIntentId = null;
         });
         if (problem == "questioned") await Db(db => db.TicketSessions.Where(s => s.OrderId == t.Id).ExecuteUpdateAsync(x => x.SetProperty(s => s.QuestionedAt, DateTimeOffset.UtcNow)));
-        if (problem == "no proof") await Db(db => db.TicketSessions.Where(s => s.OrderId == t.Id).ExecuteUpdateAsync(x => x.SetProperty(s => s.DiscordLog, (string?)null)));
+        if (problem == "no proof") await Db(db => db.TicketSessions.Where(s => s.OrderId == t.Id).ExecuteUpdateAsync(x => x
+            .SetProperty(s => s.CallScreenshotUrl, (string?)null).SetProperty(s => s.GameScreenshotUrl, (string?)null)));
         if (problem == "unsettled") app.Stripe.SetCharge(t.Intent, null);
         if (problem == "currency") app.Stripe.SetCharge(t.Intent, new ChargeMoney(t.Charge, 10000, 320, 9680, "eur", null));
         if (problem == "off") app.Stripe.Enabled = false;
@@ -219,6 +220,26 @@ public sealed class PayoutTests : IDisposable
             var page = await TestPlayer.Read<AdminOrderPageDto>(await admin.Http.GetAsync("/api/Admin/GetOrders?pageSize=100"));
             Assert.False(string.IsNullOrWhiteSpace(page.Items.Single(o => o.Reference == t.Reference).CompleteBlocker));
         }
+    }
+
+    // new sessions carry screenshots; ones logged before that have a VOD link, a Discord link or a Discord log instead
+    [Theory]
+    [InlineData("call only")]
+    [InlineData("vod")]
+    [InlineData("discord link")]
+    [InlineData("discord log")]
+    public async Task Any_proof_a_session_was_logged_with_counts(string proof)
+    {
+        var admin = await Player(RoleNames.Admin);
+        var t = await Paid([(await Payee()).Id]);
+        await Db(db => db.TicketSessions.Where(s => s.OrderId == t.Id).ExecuteUpdateAsync(x => x
+            .SetProperty(s => s.CallScreenshotUrl, proof == "call only" ? "https://imgur.com/a/call123" : null)
+            .SetProperty(s => s.GameScreenshotUrl, (string?)null)
+            .SetProperty(s => s.VodUrl, proof == "vod" ? "https://youtu.be/abc" : null)
+            .SetProperty(s => s.DiscordUrl, proof == "discord link" ? "https://discord.com/channels/1/2/3" : null)
+            .SetProperty(s => s.DiscordLog, proof == "discord log" ? "20:01 Coach joined the call" : null)));
+        Assert.Equal(OrderStatus.Completed, (await Complete(admin, t)).Status);
+        Assert.Single(app.Stripe.Made(t.Group));
     }
 
     [Theory]

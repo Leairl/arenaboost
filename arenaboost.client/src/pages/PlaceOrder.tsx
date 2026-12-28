@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
-  Button, Callout, Code, Flex, SegmentedControl, Text, TextArea, TextField,
+  Button, Callout, Flex, SegmentedControl, Text, TextArea, TextField,
 } from "@radix-ui/themes";
 import type { AdvertisedTicketDto, BoostService, OrderStatusDto } from "../clients/ArenaBoost";
 import { catalogClient, errorMessage, formatPrice, orderClient, paymentClient } from "../api";
@@ -11,6 +11,7 @@ import { describeTicket } from "../tickets";
 import { ASIDE, COLUMNS, PANEL, SOFT } from "../components/bookingPanel";
 import { Choice, Row, SecurePayment, SummaryLine, SummaryService, Total } from "../components/bookingForm";
 import BookingPage from "../components/BookingPage";
+import PaymentLink from "../components/PaymentLink";
 import PolicyConsent from "../components/PolicyConsent";
 import { isFullName, NO_CONSENT } from "../consent";
 import AgreementSignature from "../components/AgreementSignature";
@@ -175,7 +176,6 @@ export default function PlaceOrder() {
   }
 
   if (placedForCustomer) {
-    const link = `${window.location.origin}/track/${placedForCustomer.trackingCode}`;
     const back = !placedForCustomer.isCustom ? { to: "/advertiser", label: "Back to my tickets" }
       : can(P.adminTickets) ? { to: "/admin", label: "Back to tickets" }
       : { to: "/coach", label: "Back to my jobs" };
@@ -189,16 +189,12 @@ export default function PlaceOrder() {
           ...(placedForCustomer.earning != null ? [["You earn", formatPrice(placedForCustomer.earning)] as [string, string]] : []),
         ]}
         total={placedForCustomer.quotedPrice}>
-        <div>
-          <h2 className="text-base font-semibold text-white">Payment link</h2>
-          <p className="mt-1.5 text-sm leading-6 text-white/70 text-pretty">
-            It shows them the price and what they get. They can pay and message you there without an account. Anyone with
-            the link can see the ticket, so send it only to them.
-          </p>
-        </div>
-        <Code size="3" className="break-all !px-3 !py-2.5">{link}</Code>
-        <Flex gap="3" wrap="wrap">
-          <Button size="3" onClick={() => navigator.clipboard.writeText(link)}>Copy link</Button>
+        <PaymentLink trackingCode={placedForCustomer.trackingCode!} />
+        <p className="text-sm leading-6 text-white/70 text-pretty">
+          It shows them the price and what they get. They can
+          {placedForCustomer.isCustom ? " pay there without an account." : " pay and message you there without an account."}
+        </p>
+        <Flex>
           <Button size="3" asChild variant="soft" color="gray"><Link to={back.to}>{back.label}</Link></Button>
         </Flex>
       </Opened>

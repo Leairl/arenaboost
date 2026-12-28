@@ -9,8 +9,9 @@ import { Section } from "./TicketParts";
 // the coach logs new ones. Kept as a record in case the payment is ever disputed.
 export default function TicketSessions(props:
   | { mode: "customer"; trackingCode: string }
-  // onCount hears how many sessions are logged, once loaded and after each new one
-  | { mode: "coach"; reference: string; canLog: boolean; onCount?: (n: number) => void }
+  // onCount hears how many sessions are logged, once loaded and after each new one.
+  // gameOptional: the ticket doesn't need a screenshot of the last game (VOD reviews and custom tickets)
+  | { mode: "coach"; reference: string; canLog: boolean; gameOptional?: boolean; onCount?: (n: number) => void }
 ) {
   const [sessions, setSessions] = useState<TicketSessionDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,16 +46,17 @@ export default function TicketSessions(props:
               : undefined} />
         ))}
         {props.mode === "coach" && props.canLog && (
-          <LogSession reference={props.reference} onLogged={setSessions} />
+          <LogSession reference={props.reference} gameOptional={props.gameOptional} onLogged={setSessions} />
         )}
       </Flex>
     </Section>
   );
 }
 
-// where the session can be checked: its recording, the Discord message or call, and the pasted Discord log
+// where the session can be checked: screenshots of the Discord call and of the last game's result.
+// Older sessions have a recording, a Discord link or a pasted Discord log instead.
 export function SessionProof({ s, printable }: { s: TicketSessionDto; printable?: boolean }) {
-  if (!s.vodUrl && !s.discordUrl && !s.discordLog) return null;
+  if (!s.callScreenshotUrl && !s.gameScreenshotUrl && !s.vodUrl && !s.discordUrl && !s.discordLog) return null;
   // on paper a link needs its address written out
   const link = (label: string, url: string) => (
     <Text as="div" size="1">
@@ -66,6 +68,8 @@ export function SessionProof({ s, printable }: { s: TicketSessionDto; printable?
   const log = <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{s.discordLog}</pre>;
   return (
     <div className="mt-2 flex flex-col gap-1">
+      {s.callScreenshotUrl && link("Discord call", s.callScreenshotUrl)}
+      {s.gameScreenshotUrl && link("Last game result", s.gameScreenshotUrl)}
       {s.vodUrl && link("Recording", s.vodUrl)}
       {s.discordUrl && link("Discord", s.discordUrl)}
       {s.discordLog && (printable
@@ -150,36 +154,45 @@ function localNow() {
   return d.toISOString().slice(0, 16);
 }
 
-function LogSession({ reference, onLogged }: { reference: string; onLogged: (s: TicketSessionDto[]) => void }) {
+// the server checks the same: https, on imgur.com or a subdomain
+function isImgurLink(value: string) {
+  try {
+    const { protocol, hostname, pathname } = new URL(value);
+    return protocol === "https:" && (hostname === "imgur.com" || hostname.endsWith(".imgur.com")) && pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
+function LogSession({ reference, gameOptional, onLogged }: { reference: string; gameOptional?: boolean; onLogged: (s: TicketSessionDto[]) => void }) {
   const [heldAt, setHeldAt] = useState(localNow);
   const [minutes, setMinutes] = useState("60");
   const [summary, setSummary] = useState("");
-  const [vodUrl, setVodUrl] = useState("");
-  const [discordUrl, setDiscordUrl] = useState("");
-  const [discordLog, setDiscordLog] = useState("");
+  const [callUrl, setCallUrl] = useState("");
+  const [gameUrl, setGameUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const proof = {
-      vodUrl: vodUrl.trim() || undefined, discordUrl: discordUrl.trim() || undefined, discordLog: discordLog.trim() || undefined,
-    };
-    if (!proof.vodUrl && !proof.discordUrl && !proof.discordLog) {
-      setError("Add a Discord link or the Discord log. A VOD link works too, but isn't required.");
+    const callScreenshotUrl = callUrl.trim();
+    const gameScreenshotUrl = gameUrl.trim() || undefined;
+    const wrong = !isImgurLink(callScreenshotUrl) ? "Discord call"
+      : gameScreenshotUrl && !isImgurLink(gameScreenshotUrl) ? "last game result" : null;
+    if (wrong) {
+      setError(`The ${wrong} screenshot needs an Imgur link, like https://imgur.com/abc123. Upload it at imgur.com and copy the link.`);
       return;
     }
     setBusy(true);
     try {
       const r = await ticketBoardClient.logSession({
-        reference, heldAt: new Date(heldAt).toISOString(), minutes: Number(minutes), summary, ...proof,
+        reference, heldAt: new Date(heldAt).toISOString(), minutes: Number(minutes), summary, callScreenshotUrl, gameScreenshotUrl,
       });
       onLogged(r.sessions ?? []);
       setSummary("");
-      setVodUrl("");
-      setDiscordUrl("");
-      setDiscordLog("");
+      setCallUrl("");
+      setGameUrl("");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -203,21 +216,21 @@ function LogSession({ reference, onLogged }: { reference: string; onLogged: (s: 
         </Flex>
         <TextArea value={summary} onChange={(e) => setSummary(e.target.value)} required minLength={10} maxLength={1000}
           aria-label="What the session covered" placeholder="What you covered with the customer" />
-        <Text as="div" size="1" color="gray" mt="1">Proof the session took place: a Discord link or log is enough.</Text>
+        <Text as="div" size="1" color="gray" mt="1">
+          Proof the session took place: upload each screenshot at{" "}
+          <Link href="https://imgur.com/upload" target="_blank" rel="noopener noreferrer">imgur.com</Link>, then copy its link and paste it here.
+        </Text>
         <label>
-          <Text as="div" size="1" color="gray" mb="1">Discord link</Text>
-          <TextField.Root type="url" maxLength={500} value={discordUrl} onChange={(e) => setDiscordUrl(e.target.value)}
-            placeholder="https://discord.com/channels/…" />
+          <Text as="div" size="1" color="gray" mb="1">Discord call screenshot</Text>
+          <TextField.Root type="url" required maxLength={500} value={callUrl} onChange={(e) => setCallUrl(e.target.value)}
+            placeholder="https://imgur.com/…" />
+          <Text as="div" size="1" color="gray" mt="1">Must show your call with the customer and how long it lasted.</Text>
         </label>
         <label>
-          <Text as="div" size="1" color="gray" mb="1">Discord log</Text>
-          <TextArea maxLength={8000} rows={3} value={discordLog} onChange={(e) => setDiscordLog(e.target.value)}
-            placeholder="Paste the messages with the customer around the session, with names and times" />
-        </label>
-        <label>
-          <Text as="div" size="1" color="gray" mb="1">VOD link (not required)</Text>
-          <TextField.Root type="url" maxLength={500} value={vodUrl} onChange={(e) => setVodUrl(e.target.value)}
-            placeholder="https://… (recording or stream)" />
+          <Text as="div" size="1" color="gray" mb="1">Last game result screenshot{gameOptional && " (optional)"}</Text>
+          <TextField.Root type="url" required={!gameOptional} maxLength={500} value={gameUrl} onChange={(e) => setGameUrl(e.target.value)}
+            placeholder="https://imgur.com/…" />
+          <Text as="div" size="1" color="gray" mt="1">Must show the win or loss of the last game you played{gameOptional && ", if you played one"}.</Text>
         </label>
         {error && <Text size="1" color="red">{error}</Text>}
         <Button type="submit" size="2" className="self-start" disabled={busy}>{busy ? "Logging…" : "Log session"}</Button>

@@ -127,7 +127,7 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
             Paragraphs =
             [
                 $"Your custom ticket {order.Reference} ({OrderService.Describe(order)}) was paid: {order.QuotedPrice:0.00}.",
-                "Before the first session, check on your ticket that the coaching agreement is signed. Log each session with its proof of delivery: a Discord link or log is enough.",
+                "Before the first session, check on your ticket that the coaching agreement is signed. Log each session with Imgur screenshots as proof: the Discord call showing its length, and the last game's result if a game was played.",
             ],
             ButtonLabel = "See your jobs",
             ButtonUrl = $"{Site}/coach",
@@ -181,7 +181,7 @@ public class NotificationService(AccountService accounts, EmailQueue email, ICon
             QuoteBy = "Their reply",
             ButtonLabel = "View your ticket",
             ButtonUrl = TicketLink(order),
-            Footnote = "Questions? Message us on the ticket.",
+            Footnote = order.IsCustom ? "Questions? Email support@conquestcoaching.io." : "Questions? Message us on the ticket.",
         });
     }
 

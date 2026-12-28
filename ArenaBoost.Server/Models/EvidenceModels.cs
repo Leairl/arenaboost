@@ -50,7 +50,10 @@ public class TicketSessionDto
     public DateTimeOffset HeldAt { get; set; }
     public int Minutes { get; set; }
     public string Summary { get; set; } = "";
-    // proof that it took place
+    // proof that it took place: screenshots on Imgur
+    public string? CallScreenshotUrl { get; set; }
+    public string? GameScreenshotUrl { get; set; }
+    // the proof on sessions logged before the screenshots
     public string? VodUrl { get; set; }
     public string? DiscordUrl { get; set; }
     public string? DiscordLog { get; set; }
@@ -73,18 +76,14 @@ public class LogSessionRequest
     [Required, StringLength(1000, MinimumLength = 10)]
     public string Summary { get; set; } = "";
 
-    // proof that it took place; at least one of these three is needed
-    // a recording, such as a YouTube or Twitch link
+    // proof that it took place, as Imgur links
+    // the Discord call, showing how long it lasted; always needed
     [StringLength(500)]
-    public string? VodUrl { get; set; }
+    public string? CallScreenshotUrl { get; set; }
 
-    // a link to the session's message or channel on Discord
+    // the last game's win or loss; needed on hourly tickets
     [StringLength(500)]
-    public string? DiscordUrl { get; set; }
-
-    // the chat or call log, pasted from Discord
-    [StringLength(8000)]
-    public string? DiscordLog { get; set; }
+    public string? GameScreenshotUrl { get; set; }
 }
 
 // the customer confirms a logged session, or says it didn't happen as logged

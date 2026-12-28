@@ -8,6 +8,7 @@ import { useAuth } from "../../auth/context";
 import { P } from "../../permissions";
 import { describeTicket, formatDate, formatMinutes, kindLabel, timeGuarantee } from "../../tickets";
 import Paginator from "../../components/Paginator";
+import PaymentLink from "../../components/PaymentLink";
 import UnreadBadge from "../../components/UnreadBadge";
 import TicketMessages from "../TicketMessages";
 import { Field, Money, Section } from "../../components/TicketParts";
@@ -112,7 +113,7 @@ export default function AdminOrders() {
       ))}
 
       <Dialog.Root open={open !== null} onOpenChange={(v) => { if (!v) setOpen(null); }}>
-        <Dialog.Content maxWidth="1120px">
+        <Dialog.Content maxWidth={open?.isCustom ? "720px" : "1120px"}>
           {open && <ManageTicket order={open} onChange={changed} />}
         </Dialog.Content>
       </Dialog.Root>
@@ -190,7 +191,7 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
                 <Table.Cell>
                   <Flex gap="2" align="center">
                     <span className="font-mono">{o.reference}</span>
-                    <UnreadBadge count={o.unreadMessages} />
+                    {!o.isCustom && <UnreadBadge count={o.unreadMessages} />}
                   </Flex>
                   <Text as="div" size="1" color="gray">{formatDate(o.createdAt)}</Text>
                 </Table.Cell>
@@ -223,7 +224,11 @@ function StatusSection({ status, total, kind, sort, onSort, refundsOnly, version
                 </Table.Cell>
                 <Table.Cell>
                   {/* the whole row opens the ticket; this button is the keyboard way in */}
-                  <Button size="1" variant="soft" onClick={(e) => { e.stopPropagation(); manage(o); }}>Open</Button>
+                  <Flex direction="column" gap="2" align="start">
+                    <Button size="1" variant="soft" onClick={(e) => { e.stopPropagation(); manage(o); }}>Open</Button>
+                    {/* the opened ticket shows the whole link, to copy by hand */}
+                    {needsPaymentLink(o) && <CopyLink trackingCode={o.trackingCode!} onRefused={() => manage(o)} />}
+                  </Flex>
                 </Table.Cell>
               </Table.Row>
             );
@@ -289,10 +294,12 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         </Flex>
       </Flex>
 
-      {/* the ticket on the left, its conversation on the right */}
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-start">
+      {/* the ticket on the left, its conversation on the right; custom tickets have no messages */}
+      <div className={`grid gap-4 items-start ${order.isCustom ? "" : "md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"}`}>
       <Flex direction="column" gap="4" className="min-w-0">
       {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+
+      {needsPaymentLink(order) && <div className="panel p-4"><PaymentLink trackingCode={order.trackingCode!} /></div>}
 
       {order.disputeStatus && <DisputeBanner order={order} />}
 
@@ -332,6 +339,9 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
         <Field label="Ticket page">
           <RouterLink className="underline" to={`/track/${order.trackingCode}`}>See it as the customer does</RouterLink>
         </Field>
+        {order.isCustom && !needsPaymentLink(order) && (
+          <Field label="Customer's ticket link"><CopyLink trackingCode={order.trackingCode!} /></Field>
+        )}
       </Section>
 
       <Section title="Payment">
@@ -469,14 +479,43 @@ function ManageTicket({ order, onChange }: { order: AdminOrderDto; onChange: (o:
       </Section>
       </Flex>
 
-      <div className="min-w-0 md:sticky md:top-0">
-        <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"}
-          hint="Talk with the customer and their coach here. New messages show up on their own." />
-      </div>
+      {!order.isCustom && (
+        <div className="min-w-0 md:sticky md:top-0">
+          <TicketMessages trackingCode={order.trackingCode} closed={order.status === "Cancelled"}
+            hint="Talk with the customer and their coach here. New messages show up on their own." />
+        </div>
+      )}
       </div>
 
       <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>
     </Flex>
+  );
+}
+
+// a custom ticket the customer still has to pay for; a bank payment that's clearing is already on its way
+const needsPaymentLink = (o: AdminOrderDto) => !!o.isCustom && o.status === "AwaitingPayment" && !o.paymentProcessing;
+
+// copies the link to the customer's ticket page; shows it to copy by hand if the browser refuses
+function CopyLink({ trackingCode, onRefused }: { trackingCode: string; onRefused?: () => void }) {
+  const link = `${window.location.origin}/track/${trackingCode}`;
+  const [result, setResult] = useState<"copied" | "refused" | null>(null);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setResult("copied");
+      setTimeout(() => setResult(null), 2000);
+    } catch {
+      if (onRefused) onRefused();
+      else setResult("refused");
+    }
+  }
+
+  if (result === "refused") return <span className="select-all break-all">{link}</span>;
+  return (
+    <Button size="1" variant="soft" color="gray" className="!whitespace-nowrap" onClick={(e) => { e.stopPropagation(); copy(); }}>
+      {result === "copied" ? "Copied" : "Copy link"}
+    </Button>
   );
 }
 

@@ -142,7 +142,7 @@ function MyJobs() {
   const [data, setData] = useState<BoosterJobsDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // the job whose conversation is open
+  // the job that is open, with its conversation (custom ones have none)
   const [chat, setChat] = useState<BoosterJobDto | null>(null);
   const jobPager = usePage(data?.jobs);
 
@@ -196,7 +196,7 @@ function MyJobs() {
                 <Table.Cell>
                   <Flex gap="2" align="center">
                     <span className="font-mono">{j.reference}</span>
-                    <UnreadBadge count={j.unreadMessages} />
+                    {!j.isCustom && <UnreadBadge count={j.unreadMessages} />}
                   </Flex>
                 </Table.Cell>
                 <Table.Cell>
@@ -243,7 +243,7 @@ function MyJobs() {
       )}
 
       <Dialog.Root open={chat !== null} onOpenChange={(open) => { if (!open) setChat(null); }}>
-        <Dialog.Content maxWidth="1040px">
+        <Dialog.Content maxWidth={chat?.isCustom ? "640px" : "1040px"}>
           {chat && <JobTicket job={data?.jobs?.find((j) => j.reference === chat.reference) ?? chat}
             showEarning={!!data?.earnings} error={error} busy={busy === chat.reference} onFinish={() => finish(chat.reference!)} />}
         </Dialog.Content>
@@ -252,7 +252,8 @@ function MyJobs() {
   );
 }
 
-// one job opened from the list: what the coach needs to know on the left, the conversation on the right
+// one job opened from the list: what the coach needs to know on the left, the conversation on the right.
+// Custom tickets have no messages, so theirs is a single column
 function JobTicket({ job, showEarning, error, busy, onFinish }: {
   job: BoosterJobDto;
   showEarning: boolean;
@@ -277,7 +278,7 @@ function JobTicket({ job, showEarning, error, busy, onFinish }: {
         </Flex>
       </Flex>
 
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start">
+      <div className={`grid gap-4 items-start ${job.isCustom ? "" : "md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"}`}>
         <Flex direction="column" gap="4" className="min-w-0">
           <Section title="Job">
             <Field label="Service">{job.serviceName}{job.serviceKind && <Text color="gray"> ({kindLabel[job.serviceKind]})</Text>}</Field>
@@ -309,7 +310,7 @@ function JobTicket({ job, showEarning, error, busy, onFinish }: {
             {job.status === "InProgress" && (
               <Field label="Finished">
                 {job.coachFinishedAt
-                  ? <Badge color="blue">Marked {formatDate(job.coachFinishedAt)}, waiting for admin</Badge>
+                  ? <Badge color="blue" className="!whitespace-normal">Marked {formatDate(job.coachFinishedAt)}, waiting for admin</Badge>
                   : (
                     <Flex direction="column" gap="1" align="start">
                       <Button size="1" disabled={busy || !logged} onClick={onFinish}>Mark finished</Button>
@@ -321,14 +322,16 @@ function JobTicket({ job, showEarning, error, busy, onFinish }: {
             {error && <Text as="p" size="1" color="red" mt="2">{error}</Text>}
           </Section>
 
-          <TicketSessions mode="coach" reference={job.reference!}
+          <TicketSessions mode="coach" reference={job.reference!} gameOptional={job.isCustom || job.serviceKind === "VodReview"}
             canLog={job.status === "Open" || job.status === "InProgress" || job.status === "Completed"} onCount={setLogged} />
         </Flex>
 
-        <div className="min-w-0 md:sticky md:top-0">
-          <TicketMessages reference={job.reference} closed={job.status === "Cancelled"}
-            hint="Talk with the customer and our admins here. New messages show up on their own." />
-        </div>
+        {!job.isCustom && (
+          <div className="min-w-0 md:sticky md:top-0">
+            <TicketMessages reference={job.reference} closed={job.status === "Cancelled"}
+              hint="Talk with the customer and our admins here. New messages show up on their own." />
+          </div>
+        )}
       </div>
 
       <Flex justify="end"><Dialog.Close><Button variant="soft" color="gray">Close</Button></Dialog.Close></Flex>

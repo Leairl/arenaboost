@@ -40,7 +40,8 @@ export default function TicketEvidence() {
   const o = ev.order!;
   const a = ev.agreement;
   const disputeOpen = !!o.disputeStatus && !["won", "lost", "warning_closed", "under_review", "warning_under_review"].includes(o.disputeStatus);
-  const proven = ev.sessions?.filter((s) => s.vodUrl || s.discordUrl || s.discordLog).length ?? 0;
+  // screenshots, or what older sessions were proven with
+  const proven = ev.sessions?.filter((s) => s.callScreenshotUrl || s.gameScreenshotUrl || s.vodUrl || s.discordUrl || s.discordLog).length ?? 0;
   const confirmed = ev.sessions?.filter((s) => s.confirmedAt).length ?? 0;
 
   return (
@@ -87,7 +88,7 @@ export default function TicketEvidence() {
           detail={!o.policyAcceptedAt ? "no" : `version ${o.policyVersion}${o.refundTermsAcceptedAt ? ", refund terms in their own box" : ""}`} />
         <Check ok={confirmed > 0} label="Sessions confirmed"
           detail={`${confirmed} of ${ev.sessions?.length ?? 0} by the customer`} />
-        <Check ok={proven > 0} label="Proof of delivery" detail={`${proven} of ${ev.sessions?.length ?? 0} with a VOD or Discord record`} />
+        <Check ok={proven > 0} label="Proof of delivery" detail={`${proven} of ${ev.sessions?.length ?? 0} with screenshots, a VOD or a Discord record`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2 items-start">

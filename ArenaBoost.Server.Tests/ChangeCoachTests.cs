@@ -115,7 +115,8 @@ public class ChangeCoachTests(AppFactory app)
         coach.Http.PostAsJsonAsync("/api/TicketBoard/LogSession", new LogSessionRequest
         {
             Reference = ticket.Reference, HeldAt = DateTimeOffset.UtcNow.AddHours(-hoursAgo), Minutes = minutes,
-            Summary = "Worked on opener timing.", DiscordLog = "20:01 Coach joined the call",
+            Summary = "Worked on opener timing.",
+            CallScreenshotUrl = "https://imgur.com/a/call123", GameScreenshotUrl = "https://i.imgur.com/game123.png",
         }, TestPlayer.Json);
 
     private static async Task<BoosterJobsDto> Jobs(TestPlayer coach) =>

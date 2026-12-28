@@ -361,7 +361,7 @@ public class PayoutService(AppDbContext db, IConnectGateway stripe, CatalogServi
     // the tickets with a session on record that has proof and that the customer didn't question
     private async Task<HashSet<long>> DeliveredAmong(List<long> orderIds) =>
         (await db.TicketSessions.Where(s => orderIds.Contains(s.OrderId) && s.QuestionedAt == null
-            && (s.VodUrl != null || s.DiscordUrl != null || s.DiscordLog != null)).Select(s => s.OrderId).Distinct().ToListAsync()).ToHashSet();
+            && (s.CallScreenshotUrl != null || s.VodUrl != null || s.DiscordUrl != null || s.DiscordLog != null)).Select(s => s.OrderId).Distinct().ToListAsync()).ToHashSet();
 
     private async Task<HashSet<long>> Ready(List<long> userIds) =>
         (await db.Users.Where(u => userIds.Contains(u.Id) && u.StripeAccountId != null && u.StripePayoutsEnabled && u.StripeTransfersActive)
